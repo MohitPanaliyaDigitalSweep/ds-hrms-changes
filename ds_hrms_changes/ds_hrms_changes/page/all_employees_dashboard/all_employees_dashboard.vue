@@ -369,8 +369,17 @@ onMounted(load);
 	text-align: left;
 	vertical-align: middle;
 	white-space: nowrap;
-	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
 	box-sizing: border-box;
+}
+.ae-table th {
+	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
+}
+/* An inset line draws at exactly the same height in every cell, including the
+   Employee cell whose contents are a flex row. */
+.ae-table tbody td {
+	height: 44px;
+	border-bottom: 0 !important;
+	box-shadow: inset 0 -1px 0 var(--outline-gray-3, #e5e7eb);
 }
 .ae-table th {
 	position: sticky;

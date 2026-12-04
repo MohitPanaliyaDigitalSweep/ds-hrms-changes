@@ -177,6 +177,7 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 				**emp,
 				"attendance": att.name if att else None,
 				"status": status,
+				"leave_type": att.leave_type if att else None,
 				"in_time": str(att.in_time) if att and att.in_time else None,
 				"out_time": str(att.out_time) if att and att.out_time else None,
 				"working_hours": att.working_hours if att else 0,
@@ -192,7 +193,7 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 	# On leave today: attendance marks first, then approved leave applications.
 	on_leave_today = [
 		{
-			"employee": row["employee"],
+			"employee": row["name"],
 			"employee_name": row["employee_name"],
 			"leave_type": row.get("leave_type"),
 			"leave_application": None,
