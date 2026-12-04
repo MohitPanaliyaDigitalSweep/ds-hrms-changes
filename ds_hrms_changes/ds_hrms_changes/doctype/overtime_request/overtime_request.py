@@ -1,0 +1,363 @@
+# Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and Contributors
+# License: MIT. See LICENSE
+"""Overtime requests with an HR-set threshold and justification decision."""
+
+from datetime import datetime, time, timedelta
+
+import frappe
+from frappe import _
+from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.model.document import Document
+from frappe.utils import (
+	cint,
+	flt,
+	get_datetime,
+	get_first_day,
+	get_last_day,
+	getdate,
+	nowdate,
+)
+
+DECISIONS = ("Justified", "Partially Justified", "Not Justified")
+HR_ROLES = {"HR Manager", "HR User", "System Manager"}
+
+EMPLOYEE_CUSTOM_FIELDS = {
+	"Employee": [
+		{
+			"fieldname": "overtime_performance_section",
+			"fieldtype": "Section Break",
+			"insert_after": "status",
+			"label": "Overtime Performance",
+		},
+		{
+			"fieldname": "overtime_justified_hours",
+			"fieldtype": "Float",
+			"insert_after": "overtime_performance_section",
+			"label": "Justified Overtime Hours",
+			"read_only": 1,
+		},
+		{
+			"fieldname": "overtime_partially_justified_hours",
+			"fieldtype": "Float",
+			"insert_after": "overtime_justified_hours",
+			"label": "Partially Justified Overtime Hours",
+			"read_only": 1,
+		},
+		{
+			"fieldname": "overtime_not_justified_hours",
+			"fieldtype": "Float",
+			"insert_after": "overtime_partially_justified_hours",
+			"label": "Not Justified Overtime Hours",
+			"read_only": 1,
+		},
+		{
+			"fieldname": "overtime_requests_count",
+			"fieldtype": "Int",
+			"insert_after": "overtime_not_justified_hours",
+			"label": "Overtime Requests",
+			"read_only": 1,
+		},
+		{
+			"fieldname": "overtime_performance_score",
+			"fieldtype": "Float",
+			"insert_after": "overtime_requests_count",
+			"label": "Overtime Performance Score",
+			"read_only": 1,
+		},
+	]
+}
+
+
+def create_employee_custom_fields() -> None:
+	"""Idempotent; called from after_migrate."""
+	create_custom_fields(EMPLOYEE_CUSTOM_FIELDS, ignore_validate=True)
+
+
+def _is_hr(user=None) -> bool:
+	return bool(HR_ROLES & set(frappe.get_roles(user or frappe.session.user)))
+
+
+def get_permission_query_conditions(user=None) -> str:
+	user = user or frappe.session.user
+	if _is_hr(user):
+		return ""
+	employee = frappe.db.get_value("Employee", {"user_id": user})
+	if not employee:
+		return "1=0"
+	return f"`tabOvertime Request`.employee = {frappe.db.escape(employee)}"
+
+
+def has_permission(doc, user=None, permission_type=None) -> bool:
+	user = user or frappe.session.user
+	if _is_hr(user):
+		return True
+	employee = frappe.db.get_value("Employee", {"user_id": user})
+	return bool(employee and doc.employee == employee)
+
+
+def get_threshold(shift: str) -> int:
+	per_shift = cint(frappe.db.get_value("Shift Type", shift, "overtime_threshold_minutes"))
+	if per_shift > 0:
+		return per_shift
+	return cint(
+		frappe.db.get_single_value("HR Settings", "overtime_threshold_minutes")
+	) or 15
+
+
+def _on_date(value, date) -> datetime:
+	if isinstance(value, time):
+		t = value
+	else:
+		t = datetime.strptime(str(value)[:8], "%H:%M:%S").time()
+	return datetime.combine(getdate(date), t)
+
+
+def rebuild_performance(employee: str, year: int, month: int) -> None:
+	"""Recompute the employee's month record and running Employee fields."""
+	requests = frappe.get_all(
+		"Overtime Request",
+		filters=[
+			["employee", "=", employee],
+			["docstatus", "=", 1],
+			["date", "between", [get_first_day(f"{year}-{month:02d}-01"), get_last_day(f"{year}-{month:02d}-01")]],
+		],
+		fields=["overtime_hours", "hr_decision"],
+	)
+
+	totals = {decision: {"hours": 0.0, "count": 0} for decision in DECISIONS}
+	total_hours = 0.0
+	for request in requests:
+		hours = flt(request.overtime_hours)
+		total_hours += hours
+		if request.hr_decision in totals:
+			totals[request.hr_decision]["hours"] += hours
+			totals[request.hr_decision]["count"] += 1
+
+	score = round(
+		totals["Justified"]["hours"] + totals["Partially Justified"]["hours"] * 0.5, 2
+	)
+	name = f"PERF-{employee}-{year}-{month}"
+	record = frappe.db.exists("Employee Performance Record", name)
+	values = {
+		"employee": employee,
+		"year": year,
+		"month": month,
+		"total_overtime_hours": round(total_hours, 2),
+		"justified_hours": round(totals["Justified"]["hours"], 2),
+		"justified_count": totals["Justified"]["count"],
+		"partially_justified_hours": round(totals["Partially Justified"]["hours"], 2),
+		"partially_justified_count": totals["Partially Justified"]["count"],
+		"not_justified_hours": round(totals["Not Justified"]["hours"], 2),
+		"not_justified_count": totals["Not Justified"]["count"],
+		"overall_score": score,
+	}
+	if record:
+		doc = frappe.get_doc("Employee Performance Record", name)
+	else:
+		doc = frappe.new_doc("Employee Performance Record")
+	doc.update(values)
+	doc.save(ignore_permissions=True)
+
+	frappe.db.set_value(
+		"Employee",
+		employee,
+		{
+			"overtime_justified_hours": values["justified_hours"],
+			"overtime_partially_justified_hours": values["partially_justified_hours"],
+			"overtime_not_justified_hours": values["not_justified_hours"],
+			"overtime_requests_count": len(requests),
+			"overtime_performance_score": score,
+		},
+	)
+
+
+class OvertimeRequest(Document):
+	def validate(self):
+		self.calculate_overtime()
+		self.validate_reason()
+		self.validate_decision_permissions()
+		self.validate_duplicate()
+
+	def calculate_overtime(self):
+		if not self.shift:
+			frappe.throw(_("Select the shift for which overtime is claimed"))
+		shift_end = frappe.db.get_value("Shift Type", self.shift, "end_time")
+		if not shift_end:
+			frappe.throw(_("Shift {0} has no end time configured").format(self.shift))
+
+		self.shift_end = shift_end
+		self.threshold_minutes = get_threshold(self.shift)
+		end = _on_date(shift_end, self.date)
+		check_out = _on_date(self.check_out, self.date)
+		if check_out <= end:
+			frappe.throw(_("Check out must be after the shift end time"))
+
+		extra_minutes = int((check_out - end).total_seconds() // 60)
+		self.overtime_minutes = max(0, extra_minutes - self.threshold_minutes)
+		self.overtime_hours = round(self.overtime_minutes / 60, 2)
+		if self.overtime_minutes <= 0:
+			frappe.throw(
+				_(
+					"No overtime to claim. Shift ends at {0} and the threshold is {1} minutes."
+				).format(shift_end, self.threshold_minutes)
+			)
+
+	def validate_reason(self):
+		if self.docstatus == 0:
+			if self.reason and self.status == "Pending Reason":
+				self.status = "Pending HR"
+			return
+		if not (self.reason or "").strip():
+			frappe.throw(_("Please write the reason for working overtime before approval"))
+
+	def validate_decision_permissions(self):
+		if not _is_hr() and self.hr_decision != "Pending":
+			frappe.throw(_("Only HR can set the HR Decision"), frappe.PermissionError)
+
+	def validate_duplicate(self):
+		duplicate = frappe.db.exists(
+			"Overtime Request",
+			{
+				"employee": self.employee,
+				"date": self.date,
+				"docstatus": 1,
+				"name": ["!=", self.name or ""],
+			},
+		)
+		if duplicate:
+			frappe.throw(_("An approved overtime request already exists for {0}").format(self.date))
+
+	def on_submit(self):
+		if self.hr_decision not in DECISIONS:
+			frappe.throw(_("HR must set a decision before approving the request"))
+		self.db_set("status", "Approved")
+		date = getdate(self.date)
+		rebuild_performance(self.employee, date.year, date.month)
+
+	def on_cancel(self):
+		self.db_set("status", "Cancelled")
+		date = getdate(self.date)
+		rebuild_performance(self.employee, date.year, date.month)
+
+
+def _as_datetime(value, date) -> datetime | None:
+	if not value:
+		return None
+	if isinstance(value, datetime):
+		return value
+	text = str(value)
+	return get_datetime(text) if len(text) > 10 else _on_date(text, date)
+
+
+def create_from_checkin(doc, method=None) -> None:
+	"""Auto-create an overtime request when an OUT punch passes shift end + threshold."""
+	if (
+		getattr(frappe.flags, "in_install", False)
+		or getattr(frappe.flags, "in_migrate", False)
+		or getattr(frappe.flags, "in_test", False)
+	):
+		return
+	if doc.log_type != "OUT" or (doc.get("docstatus") or 0) == 2 or not doc.time:
+		return
+
+	employee = doc.employee
+	if not employee:
+		return
+	date = getdate(doc.time)
+	checkin_time = _as_datetime(doc.time, date)
+	if not checkin_time:
+		return
+
+	shift = doc.get("shift")
+	end_time = _as_datetime(doc.get("shift_end"), date)
+	if not shift or not end_time:
+		shift = frappe.db.get_value(
+			"Shift Assignment",
+			{"employee": employee, "docstatus": 1, "start_date": ["<=", date]},
+			"shift_type",
+			order_by="start_date desc",
+		)
+		if not shift:
+			return
+		end_time = _as_datetime(
+			frappe.db.get_value("Shift Type", shift, "end_time"), date
+		)
+	if not shift or not end_time:
+		return
+
+	extra_minutes = int((checkin_time - end_time).total_seconds() // 60)
+	threshold = get_threshold(shift)
+	if extra_minutes <= threshold:
+		return
+
+	if frappe.db.exists(
+		"Overtime Request", {"employee": employee, "date": date, "docstatus": ["!=", 2]}
+	):
+		return
+
+	request = frappe.new_doc("Overtime Request")
+	request.update(
+		{
+			"employee": employee,
+			"date": date,
+			"shift": shift,
+			"check_out": checkin_time.strftime("%H:%M:%S"),
+			"status": "Pending Reason",
+			"created_automatically": 1,
+			"employee_checkin": doc.name,
+		}
+	)
+	request.insert(ignore_permissions=True)
+
+	user = frappe.db.get_value("Employee", employee, "user_id")
+	if user and user != "Guest":
+		message = _(
+			"Overtime of {0} minutes was recorded for {1}. Please add a reason in Overtime Request {2}."
+		).format(extra_minutes - threshold, date, request.name)
+		frappe.get_doc(
+			{
+				"doctype": "ToDo",
+				"allocated_to": user,
+				"description": message,
+				"reference_type": "Overtime Request",
+				"reference_name": request.name,
+				"date": date,
+				"priority": "Medium",
+				"assigned_by": frappe.session.user,
+			}
+		).insert(ignore_permissions=True)
+		frappe.publish_realtime("msgprint", {"message": message, "indicator": "blue"}, user=user)
+
+
+@frappe.whitelist()
+def get_overtime_summary(employee: str, date: str | None = None) -> dict:
+	"""Current month's overtime performance for the Drone View."""
+	if not frappe.has_permission("Employee", "read", employee):
+		frappe.throw(_("Not permitted to view this employee"), frappe.PermissionError)
+	date = getdate(date or nowdate())
+	name = f"PERF-{employee}-{date.year}-{date.month}"
+	if not frappe.db.exists("Employee Performance Record", name):
+		return {
+			"total_hours": 0,
+			"justified_hours": 0,
+			"partially_justified_hours": 0,
+			"not_justified_hours": 0,
+			"overall_score": 0,
+			"requests": 0,
+		}
+	record = frappe.get_doc("Employee Performance Record", name)
+	return {
+		"total_hours": record.total_overtime_hours,
+		"justified_hours": record.justified_hours,
+		"partially_justified_hours": record.partially_justified_hours,
+		"not_justified_hours": record.not_justified_hours,
+		"overall_score": record.overall_score,
+		"requests": frappe.db.count(
+			"Overtime Request",
+			{
+				"employee": employee,
+				"docstatus": 1,
+				"date": ["between", [get_first_day(date), get_last_day(date)]],
+			},
+		),
+	}

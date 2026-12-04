@@ -279,3 +279,30 @@ app_license = "mit"
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+# This app extends HRMS; upstream HRMS stays upgradeable.
+required_apps = ["hrms"]
+
+# Desk dashboards mount their islands through this override.
+override_doctype_class = {
+	"Dashboard": "ds_hrms_changes.overrides.dashboard_overrides.EmployeeDroneViewDashboard",
+}
+
+# Auto-create Overtime Requests from check-out punches.
+doc_events = {
+	"Employee Checkin": {
+		"after_insert": "ds_hrms_changes.ds_hrms_changes.doctype.overtime_request.overtime_request.create_from_checkin",
+		"on_update": "ds_hrms_changes.ds_hrms_changes.doctype.overtime_request.overtime_request.create_from_checkin",
+	},
+}
+
+# Custom fields live in this app, not in edited upstream DocType JSON.
+after_migrate = [
+	"ds_hrms_changes.setup.create_ds_custom_fields",
+	"ds_hrms_changes.setup.apply_hrms_frontend_overrides",
+]
+
+# Re-apply the HRMS frontend overrides after every build (survives HRMS upgrades).
+after_app_build = [
+	"ds_hrms_changes.setup.apply_hrms_frontend_overrides",
+]
+

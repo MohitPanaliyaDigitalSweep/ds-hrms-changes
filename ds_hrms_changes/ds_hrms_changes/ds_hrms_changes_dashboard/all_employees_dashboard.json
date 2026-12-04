@@ -1,0 +1,32 @@
+{
+ "cards": [
+  {
+   "card": "Total Employees"
+  },
+  {
+   "card": "New Hires (This Year)"
+  }
+ ],
+ "charts": [
+  {
+   "chart": "Department Wise Employee Count",
+   "width": "Half"
+  },
+  {
+   "chart": "Employees by Age",
+   "width": "Half"
+  }
+ ],
+ "creation": "2026-12-03 11:00:00.000000",
+ "dashboard_name": "All Employees Dashboard",
+ "docstatus": 0,
+ "doctype": "Dashboard",
+ "idx": 0,
+ "is_default": 0,
+ "is_standard": 1,
+ "modified": "2026-12-03 11:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DS HRMS Changes",
+ "name": "All Employees Dashboard",
+ "owner": "Administrator"
+}

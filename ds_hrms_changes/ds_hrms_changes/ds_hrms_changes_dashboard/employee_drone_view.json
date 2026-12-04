@@ -1,0 +1,38 @@
+{
+ "cards": [
+  {
+   "card": "Total Present (This Month)"
+  },
+  {
+   "card": "Total Absent (This Month)"
+  },
+  {
+   "card": "Late Entry (This Month)"
+  },
+  {
+   "card": "Early Exit (This Month)"
+  }
+ ],
+ "charts": [
+  {
+   "chart": "Attendance Count",
+   "width": "Full"
+  },
+  {
+   "chart": "Check In",
+   "width": "Full"
+  }
+ ],
+ "creation": "2026-12-03 07:10:00.000000",
+ "dashboard_name": "Employee Drone View",
+ "docstatus": 0,
+ "doctype": "Dashboard",
+ "idx": 0,
+ "is_default": 0,
+ "is_standard": 1,
+ "modified": "2026-12-03 07:10:00.000000",
+ "modified_by": "Administrator",
+ "module": "DS HRMS Changes",
+ "name": "Employee Drone View",
+ "owner": "Administrator"
+}

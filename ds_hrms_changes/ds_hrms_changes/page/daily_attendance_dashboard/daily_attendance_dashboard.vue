@@ -1,0 +1,471 @@
+<template>
+	<div class="dd">
+		<header class="dd-header">
+			<div>
+				<h1 class="dd-title">Daily Attendance Dashboard</h1>
+				<p class="dd-subtitle">
+					A single-day view of every employee's attendance and check-ins
+				</p>
+			</div>
+			<div class="dd-filters">
+				<label class="dd-label" for="dd-date">Date</label>
+				<input id="dd-date" v-model="date" type="date" class="dd-input" @change="load" />
+				<input
+					v-model="search"
+					type="text"
+					class="dd-input dd-search"
+					placeholder="Search employee, designation or department"
+				/>
+				<Button @click="load" :loading="loading">Refresh</Button>
+			</div>
+		</header>
+
+		<div v-if="loading && !data" class="dd-state"><LoadingIndicator /></div>
+		<div v-else-if="error" class="dd-state dd-error">{{ error }}</div>
+
+		<template v-else-if="data">
+			<section class="dd-section">
+				<div class="dd-kpi-grid">
+					<div v-for="kpi in kpis" :key="kpi.label" class="dd-card dd-kpi">
+						<div class="dd-kpi-label">{{ kpi.label }}</div>
+						<div class="dd-kpi-value" :style="{ color: kpi.color }">
+							{{ kpi.value }}
+						</div>
+						<div class="dd-kpi-hint">{{ kpi.hint }}</div>
+					</div>
+				</div>
+			</section>
+
+			<section class="dd-section">
+				<div class="dd-heading">
+					<h2 class="dd-section-title">Pending manual attendance requests</h2>
+					<span v-if="data.requests.length" class="dd-count">{{
+						data.requests.length
+					}}</span>
+				</div>
+				<div v-if="data.requests.length" class="dd-card dd-table-wrap">
+					<table class="dd-table">
+						<thead>
+							<tr>
+								<th>Employee</th>
+								<th>Date</th>
+								<th>Check In</th>
+								<th>Check Out</th>
+								<th>Reason</th>
+								<th>Override</th>
+								<th>Action</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr v-for="request in data.requests" :key="request.name">
+								<td>
+									{{ request.employee_name }}
+									<span class="dd-muted">{{ request.employee }}</span>
+								</td>
+								<td>{{ formatDate(request.date) }}</td>
+								<td>{{ request.check_in }}</td>
+								<td>{{ request.check_out }}</td>
+								<td>{{ request.reason }}</td>
+								<td>
+									<Badge
+										v-if="request.override_monthly_limit"
+										theme="purple"
+										variant="subtle"
+									>
+										HR override
+									</Badge>
+									<span v-else class="dd-muted">—</span>
+								</td>
+								<td class="dd-actions">
+									<Button variant="solid" @click="action(request, 'approve')"
+										>Approve</Button
+									>
+									<Button @click="action(request, 'reject')">Reject</Button>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+				<div v-else class="dd-card dd-empty">No requests awaiting approval.</div>
+			</section>
+
+			<section class="dd-section">
+				<div class="dd-heading">
+					<h2 class="dd-section-title">
+						Shifts &amp; holidays · {{ formatDate(data.date) }}
+					</h2>
+					<div class="dd-chips">
+						<span v-for="shift in data.shifts" :key="shift.shift" class="dd-chip">
+							{{ shift.shift }} · {{ shift.count }}
+						</span>
+						<span class="dd-chip dd-chip-holiday"
+							>{{ data.kpis.holidays }} on holiday / weekly off</span
+						>
+					</div>
+				</div>
+			</section>
+
+			<section class="dd-section">
+				<div class="dd-heading">
+					<h2 class="dd-section-title">Employee-wise attendance</h2>
+					<span class="dd-count">{{ filteredEmployees.length }} employees</span>
+				</div>
+				<div class="dd-card dd-table-wrap">
+					<table class="dd-table">
+						<thead>
+							<tr>
+								<th>Employee</th>
+								<th>Designation</th>
+								<th>Department</th>
+								<th>Shift</th>
+								<th>Status</th>
+								<th>Att. In</th>
+								<th>Att. Out</th>
+								<th>Check-in log</th>
+								<th>Check-out log</th>
+								<th>Hours</th>
+								<th>Flags</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr
+								v-for="emp in filteredEmployees"
+								:key="emp.name"
+								class="dd-row"
+								@click="openDrone(emp.name)"
+							>
+								<td class="dd-employee">
+									<Avatar
+										:image="emp.image"
+										:label="emp.employee_name"
+										size="sm"
+									/>
+									<span>
+										{{ emp.employee_name }}
+										<span class="dd-muted">{{ emp.name }}</span>
+									</span>
+								</td>
+								<td>{{ emp.designation }}</td>
+								<td>{{ emp.department }}</td>
+								<td>{{ emp.shift || "—" }}</td>
+								<td>
+									<Badge variant="subtle" :theme="statusTheme(emp.status)">{{
+										emp.status
+									}}</Badge>
+								</td>
+								<td>{{ emp.in_time || "—" }}</td>
+								<td>{{ emp.out_time || "—" }}</td>
+								<td>{{ emp.check_in || "—" }}</td>
+								<td>{{ emp.check_out || "—" }}</td>
+								<td>{{ emp.working_hours || "—" }}</td>
+								<td>
+									<span v-if="emp.late_entry" class="dd-flag dd-flag-late"
+										>Late</span
+									>
+									<span v-if="emp.early_exit" class="dd-flag dd-flag-early"
+										>Early</span
+									>
+									<span v-if="emp.holiday" class="dd-flag">{{
+										emp.holiday
+									}}</span>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+		</template>
+	</div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from "vue";
+import { Avatar, Badge, Button, LoadingIndicator } from "frappe-ui";
+
+const API = "ds_hrms_changes.api.employee_dashboards";
+const date = ref(new Date().toISOString().slice(0, 10));
+const search = ref("");
+const data = ref(null);
+const loading = ref(false);
+const error = ref("");
+
+const filteredEmployees = computed(() => {
+	const term = search.value.trim().toLowerCase();
+	if (!term || !data.value) return data.value?.employees || [];
+	return data.value.employees.filter((emp) =>
+		[emp.employee_name, emp.name, emp.designation, emp.department].some((value) =>
+			String(value || "")
+				.toLowerCase()
+				.includes(term)
+		)
+	);
+});
+
+const kpis = computed(() => {
+	const k = data.value?.kpis || {};
+	return [
+		{
+			label: "Active employees",
+			value: k.total_employees ?? 0,
+			hint: "on this site",
+			color: "#374151",
+		},
+		{ label: "Present", value: k.present ?? 0, hint: "including WFH", color: "#0f9d58" },
+		{ label: "Absent", value: k.absent ?? 0, hint: "marked", color: "#dc2626" },
+		{ label: "Half day", value: k.half_day ?? 0, hint: "marked", color: "#b7791f" },
+		{ label: "On leave", value: k.on_leave ?? 0, hint: "marked", color: "#2563eb" },
+		{
+			label: "Not marked",
+			value: k.not_marked ?? 0,
+			hint: "no attendance yet",
+			color: "#6b7280",
+		},
+		{
+			label: "Late entries",
+			value: k.late_entries ?? 0,
+			hint: "attendance flags",
+			color: "#b45309",
+		},
+		{
+			label: "Early exits",
+			value: k.early_exits ?? 0,
+			hint: "attendance flags",
+			color: "#7c3aed",
+		},
+		{
+			label: "Pending requests",
+			value: k.pending_requests ?? 0,
+			hint: "need HR approval",
+			color: "#1d4ed8",
+		},
+	];
+});
+
+function formatDate(value) {
+	if (!value) return "";
+	const [y, m, d] = String(value).split(" ")[0].split("-").map(Number);
+	return `${d} ${new Date(y, m - 1, 1).toLocaleDateString("en", { month: "short" })} ${y}`;
+}
+
+function statusTheme(status) {
+	return (
+		{
+			Present: "green",
+			"Work From Home": "green",
+			"Half Day": "orange",
+			"On Leave": "blue",
+			Absent: "red",
+			Holiday: "gray",
+			"Weekly Off": "gray",
+			"Not Marked": "gray",
+		}[status] || "gray"
+	);
+}
+
+function openDrone(employee) {
+	window.localStorage.setItem("drone_employee", employee);
+	window.frappe?.set_route("dashboard-view", "Employee Drone View");
+}
+
+async function load() {
+	loading.value = true;
+	error.value = "";
+	try {
+		data.value = await window.frappe.xcall(`${API}.get_daily_dashboard`, { date: date.value });
+	} catch (e) {
+		error.value = e?.message || "Could not load the dashboard";
+		data.value = null;
+	} finally {
+		loading.value = false;
+	}
+}
+
+async function action(request, act) {
+	if (!window.confirm(`${act === "approve" ? "Approve" : "Reject"} this request?`)) return;
+	await window.frappe.xcall(`${API}.update_request_status`, { name: request.name, action: act });
+	await load();
+}
+
+onMounted(load);
+</script>
+
+<style scoped>
+.dd {
+	box-sizing: border-box;
+	height: 100%;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 1.25rem;
+	color: var(--ink-gray-8, #1f2937);
+	font-size: 13px;
+}
+.dd-header {
+	position: sticky;
+	top: -1.25rem;
+	z-index: 10;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 1rem;
+	margin: -1.25rem 0 1rem;
+	padding: 1.25rem 0 0.75rem;
+	background: var(--surface-modal, #fff);
+	box-shadow: 0 1px 0 var(--outline-gray-3, #e5e7eb);
+}
+.dd-title {
+	font-size: 20px;
+	font-weight: 700;
+	margin: 0;
+}
+.dd-subtitle {
+	margin: 4px 0 0;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dd-filters {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+.dd-label {
+	font-weight: 600;
+}
+.dd-input {
+	height: 30px;
+	padding: 0 8px;
+	border: 1px solid var(--outline-gray-4, #d1d5db);
+	border-radius: 6px;
+	background: var(--surface-modal, #fff);
+	color: inherit;
+}
+.dd-search {
+	width: 260px;
+}
+.dd-state {
+	padding: 3rem;
+	text-align: center;
+}
+.dd-error {
+	color: #b91c1c;
+}
+.dd-section {
+	margin-bottom: 1.25rem;
+}
+.dd-heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-bottom: 0.5rem;
+}
+.dd-section-title {
+	font-size: 15px;
+	font-weight: 700;
+	margin: 0;
+}
+.dd-count {
+	font-size: 11px;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dd-card {
+	background: var(--surface-modal, #fff);
+	border: 1px solid var(--outline-gray-3, #e5e7eb);
+	border-radius: 10px;
+	padding: 0.85rem;
+}
+.dd-kpi-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 0.75rem;
+}
+.dd-kpi-label {
+	color: var(--ink-gray-6, #6b7280);
+}
+.dd-kpi-value {
+	font-size: 24px;
+	font-weight: 700;
+	margin: 4px 0;
+}
+.dd-kpi-hint {
+	font-size: 11px;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dd-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+.dd-chip {
+	padding: 3px 8px;
+	border-radius: 999px;
+	background: var(--surface-gray-2, #f3f4f6);
+	font-size: 11px;
+}
+.dd-chip-holiday {
+	background: #e5e7eb;
+}
+.dd-table-wrap {
+	overflow-x: auto;
+	padding: 0;
+}
+.dd-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+}
+.dd-table th,
+.dd-table td {
+	padding: 8px 10px;
+	text-align: left;
+	white-space: nowrap;
+	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
+}
+.dd-table th {
+	position: sticky;
+	top: 0;
+	background: var(--surface-gray-2, #f9fafb);
+	font-weight: 600;
+	z-index: 1;
+}
+.dd-row {
+	cursor: pointer;
+}
+.dd-row:hover {
+	background: var(--surface-gray-2, #f9fafb);
+}
+.dd-employee {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+.dd-muted {
+	color: var(--ink-gray-6, #6b7280);
+	font-size: 11px;
+}
+.dd-actions {
+	display: flex;
+	gap: 0.5rem;
+}
+.dd-flag {
+	display: inline-block;
+	margin-right: 4px;
+	padding: 2px 6px;
+	border-radius: 999px;
+	background: #f3f4f6;
+	font-size: 10px;
+}
+.dd-flag-late {
+	background: #fef3c7;
+	color: #92400e;
+}
+.dd-flag-early {
+	background: #ede9fe;
+	color: #6d28d9;
+}
+.dd-empty {
+	color: var(--ink-gray-6, #6b7280);
+}
+</style>

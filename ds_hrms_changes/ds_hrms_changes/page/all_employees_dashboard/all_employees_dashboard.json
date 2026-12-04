@@ -1,0 +1,31 @@
+{
+ "content": null,
+ "creation": "2026-12-03 11:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-12-03 11:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DS HRMS Changes",
+ "name": "all-employees-dashboard",
+ "owner": "Administrator",
+ "page_name": "all-employees-dashboard",
+ "roles": [
+  {
+   "role": "HR User"
+  },
+  {
+   "role": "HR Manager"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "script": null,
+ "shared_page": 0,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "All Employees Dashboard",
+ "type": "Frappe UI"
+}

@@ -1,0 +1,276 @@
+# Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and Contributors
+# License: MIT. See LICENSE
+"""Data for the Employee Drone View dashboard.
+
+One call returns everything the dashboard needs for an employee and a calendar
+year: profile, leave balances, attendance KPIs and a day-by-day event map for
+the twelve month calendar.
+"""
+
+from datetime import time
+
+import frappe
+from frappe import _
+from frappe.utils import cint, flt, getdate, get_time, nowdate
+
+from hrms.hr.doctype.leave_application.leave_application import get_leave_details
+from ds_hrms_changes.ds_hrms_changes.doctype.manual_attendance_checkin_request.manual_attendance_checkin_request import (
+	get_quota as get_manual_request_quota,
+)
+from ds_hrms_changes.ds_hrms_changes.doctype.overtime_request.overtime_request import get_overtime_summary
+from hrms.utils.holiday_list import get_holiday_dates_between_range
+
+EVENT_STATUS = ("Present", "Work From Home", "Half Day", "On Leave", "Absent")
+
+
+def _check_employee_access(employee: str) -> None:
+	if not employee:
+		frappe.throw(_("Select an employee"))
+	if not frappe.has_permission("Employee", "read", employee):
+		frappe.throw(_("Not permitted to view this employee"), frappe.PermissionError)
+
+	# An Employee may only open their own drone view. HR users can open any.
+	roles = set(frappe.get_roles())
+	if "Employee" in roles and not ({"HR Manager", "HR User"} & roles):
+		own = frappe.db.get_value("Employee", {"user_id": frappe.session.user})
+		if own and own != employee:
+			frappe.throw(_("Not permitted to view this employee"), frappe.PermissionError)
+
+
+def _as_seconds(value) -> int | None:
+	if not value:
+		return None
+	t = get_time(value)
+	if isinstance(t, time):
+		return t.hour * 3600 + t.minute * 60 + t.second
+	return None
+
+
+def _format_seconds(seconds: int | None) -> str | None:
+	if seconds is None:
+		return None
+	seconds = int(seconds)
+	return f"{seconds // 3600:02d}:{(seconds % 3600) // 60:02d}"
+
+
+@frappe.whitelist()
+def get_employee_options() -> list[dict]:
+	"""Employees the current user may pick in the dashboard's first input."""
+	return frappe.get_list(
+		"Employee",
+		filters={"status": "Active"},
+		fields=["name", "employee_name", "image", "designation", "user_id"],
+		order_by="employee_name asc",
+		limit_page_length=1000,
+	)
+
+
+@frappe.whitelist()
+def get_years() -> list[int]:
+	"""Years that have attendance, newest first, plus the current year."""
+	years = frappe.db.sql(
+		"""SELECT DISTINCT YEAR(attendance_date) AS y
+		FROM `tabAttendance` WHERE docstatus = 1 ORDER BY y DESC""",
+		pluck=True,
+	)
+	current = getdate(nowdate()).year
+	return sorted({int(y) for y in years if y} | {current}, reverse=True)
+
+
+@frappe.whitelist()
+def get_drone_view(employee: str, year: int | str | None = None) -> dict:
+	"""Everything the Employee Drone View needs for one employee and year."""
+	_check_employee_access(employee)
+
+	year = cint(year) if year else getdate(nowdate()).year
+	if year < 2000 or year > 2100:
+		frappe.throw(_("Invalid year"))
+
+	from_date = f"{year}-01-01"
+	to_date = f"{year}-12-31"
+	today = getdate(nowdate())
+	as_of = min(getdate(to_date), today)
+
+	emp = frappe.get_doc("Employee", employee)
+	profile = {
+		"name": emp.name,
+		"employee_name": emp.employee_name,
+		"image": emp.image,
+		"designation": emp.designation,
+		"department": emp.department,
+		"company": emp.company,
+		"status": emp.status,
+		"date_of_joining": emp.date_of_joining,
+		"reports_to": emp.reports_to,
+		"branch": emp.get("branch"),
+		"user_id": emp.user_id,
+	}
+
+	attendance = frappe.get_list(
+		"Attendance",
+		filters={
+			"employee": employee,
+			"attendance_date": ["between", [from_date, to_date]],
+			"docstatus": 1,
+		},
+		fields=[
+			"name",
+			"attendance_date",
+			"status",
+			"late_entry",
+			"early_exit",
+			"in_time",
+			"out_time",
+			"working_hours",
+			"half_day_status",
+			"leave_type",
+			"leave_application",
+		],
+		order_by="attendance_date asc",
+		limit_page_length=0,
+	)
+
+	events = {}
+	counts = {status: 0 for status in EVENT_STATUS}
+	late_entries = early_exits = half_days_absent = 0
+	in_seconds, out_seconds, total_hours, worked_days = [], [], 0.0, 0
+
+	for log in attendance:
+		date = str(log.attendance_date)
+		status = log.status
+		if status in counts:
+			counts[status] += 1
+
+		late = cint(log.late_entry)
+		early = cint(log.early_exit)
+		late_entries += late
+		early_exits += early
+		half_days_absent += int(status == "Half Day" and log.half_day_status == "Absent")
+
+		ins, outs = _as_seconds(log.in_time), _as_seconds(log.out_time)
+		if ins is not None:
+			in_seconds.append(ins)
+		if outs is not None:
+			out_seconds.append(outs)
+		if log.working_hours:
+			total_hours += flt(log.working_hours)
+
+		events[date] = {
+			"status": status,
+			"late": late,
+			"early": early,
+			"in_time": _format_seconds(ins),
+			"out_time": _format_seconds(outs),
+			"hours": flt(log.working_hours),
+			"leave_type": log.leave_type,
+			"doctype": "Attendance",
+			"name": log.name,
+		}
+
+	# Leave applications fill days where attendance was not marked.
+	leaves = frappe.get_list(
+		"Leave Application",
+		filters={
+			"employee": employee,
+			"docstatus": 1,
+			"status": "Approved",
+			"from_date": ["<=", to_date],
+			"to_date": [">=", from_date],
+		},
+		fields=["name", "leave_type", "from_date", "to_date"],
+		limit_page_length=0,
+	)
+	for leave in leaves:
+		date = getdate(leave.from_date)
+		end = getdate(leave.to_date)
+		while date <= end:
+			key = str(date)
+			if key not in events:
+				events[key] = {
+					"status": "On Leave",
+					"leave_type": leave.leave_type,
+					"doctype": "Leave Application",
+					"name": leave.name,
+				}
+			date = frappe.utils.add_days(date, 1)
+
+	# Non-working days from the employee's assigned Holiday List.
+	try:
+		holidays = get_holiday_dates_between_range(
+			employee, from_date, to_date, as_dict=True, raise_exception_for_holiday_list=False
+		)
+	except Exception:
+		holidays = []
+	for holiday in holidays:
+		key = str(holiday.holiday_date)
+		if key not in events:
+			events[key] = {
+				"status": "Weekly Off" if cint(holiday.weekly_off) else "Holiday",
+				"description": holiday.description,
+				"doctype": "Holiday List",
+				"name": holiday.parent,
+			}
+
+	worked = (
+		counts["Present"]
+		+ counts["Work From Home"]
+		+ (counts["Half Day"] - half_days_absent) * 0.5
+	)
+	working_days = counts["Present"] + counts["Work From Home"] + counts["Half Day"] + counts["Absent"]
+	counted = counts["Present"] + counts["Work From Home"] + counts["Half Day"]
+
+	kpis = {
+		"present": counts["Present"] + counts["Work From Home"],
+		"half_day": counts["Half Day"],
+		"absent": counts["Absent"],
+		"on_leave": counts["On Leave"],
+		"late_entries": late_entries,
+		"early_exits": early_exits,
+		"avg_in_time": _format_seconds(sum(in_seconds) / len(in_seconds)) if in_seconds else None,
+		"avg_out_time": _format_seconds(sum(out_seconds) / len(out_seconds)) if out_seconds else None,
+		"total_hours": round(total_hours, 1),
+		"avg_hours": round(total_hours / counted, 1) if counted else 0,
+		"attendance_rate": round(worked / working_days * 100, 1) if working_days else 0,
+		"marked_days": sum(counts.values()),
+	}
+
+	try:
+		allocation = get_leave_details(employee, as_of).get("leave_allocation", {})
+	except Exception:
+		allocation = {}
+	leaves_balance = [
+		{
+			"leave_type": leave_type,
+			"allocated": flt(data.get("total_leaves")),
+			"taken": flt(data.get("leaves_taken")),
+			"balance": flt(data.get("remaining_leaves")),
+		}
+		for leave_type, data in allocation.items()
+	]
+
+	manual_quota = get_manual_request_quota(employee, as_of)
+	manual_quota["recent"] = frappe.get_list(
+		"Manual Attendance CheckIn Request",
+		filters={"employee": employee},
+		fields=[
+			"name",
+			"date",
+			"check_in",
+			"check_out",
+			"status",
+			"reason",
+			"override_monthly_limit",
+		],
+		order_by="date desc",
+		limit=5,
+	)
+
+	return {
+		"profile": profile,
+		"year": year,
+		"events": events,
+		"kpis": kpis,
+		"leaves": leaves_balance,
+		"manual_requests": manual_quota,
+		"overtime": get_overtime_summary(employee, str(as_of)),
+	}
