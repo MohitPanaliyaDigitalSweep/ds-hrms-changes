@@ -295,6 +295,7 @@ def create_from_checkin(doc, method=None) -> None:
 	):
 		return
 
+	user = frappe.db.get_value("Employee", employee, "user_id")
 	request = frappe.new_doc("Overtime Request")
 	request.update(
 		{
@@ -305,11 +306,11 @@ def create_from_checkin(doc, method=None) -> None:
 			"status": "Pending Reason",
 			"created_automatically": 1,
 			"employee_checkin": doc.name,
+			"owner": user or frappe.session.user,
 		}
 	)
 	request.insert(ignore_permissions=True)
 
-	user = frappe.db.get_value("Employee", employee, "user_id")
 	if user and user != "Guest":
 		message = _(
 			"Overtime of {0} minutes was recorded for {1}. Please add a reason in Overtime Request {2}."

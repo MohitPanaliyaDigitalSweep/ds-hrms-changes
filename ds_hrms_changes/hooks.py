@@ -287,6 +287,15 @@ override_doctype_class = {
 	"Dashboard": "ds_hrms_changes.overrides.dashboard_overrides.EmployeeDroneViewDashboard",
 }
 
+# Employees may only see their own overtime requests, even though the system
+# creates them. Controller functions enforce this in list queries and on documents.
+permission_query_conditions = {
+	"Overtime Request": "ds_hrms_changes.ds_hrms_changes.doctype.overtime_request.overtime_request.get_permission_query_conditions",
+}
+has_permission = {
+	"Overtime Request": "ds_hrms_changes.ds_hrms_changes.doctype.overtime_request.overtime_request.has_permission",
+}
+
 # Auto-create Overtime Requests from check-out punches.
 doc_events = {
 	"Employee Checkin": {
