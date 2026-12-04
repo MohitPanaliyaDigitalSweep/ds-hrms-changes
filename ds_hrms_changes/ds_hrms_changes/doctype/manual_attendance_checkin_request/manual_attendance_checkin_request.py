@@ -101,10 +101,20 @@ class ManualAttendanceCheckInRequest(Document):
 			frappe.throw(_("Check Out must be after Check In"))
 
 	def validate_override_permission(self):
-		if self.override_monthly_limit and not _is_hr():
+		if not self.override_monthly_limit:
+			return
+		if not _is_hr():
 			frappe.throw(
 				_("Only HR users can override the monthly request limit"),
 				frappe.PermissionError,
+			)
+		quota = get_quota(self.employee, self.date, exclude_name=self.name)
+		if quota["used"] < quota["limit"]:
+			frappe.throw(
+				_(
+					"Override can only be used after the monthly limit of {0} requests is reached. "
+					"Currently {1} have been used."
+				).format(quota["limit"], quota["used"])
 			)
 
 	def validate_monthly_quota(self):
