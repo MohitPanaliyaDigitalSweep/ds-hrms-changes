@@ -48,22 +48,24 @@ def has_permission(doc, user=None, permission_type=None) -> bool:
 	return bool(employee and doc.employee == employee)
 
 
-def get_quota(employee: str, on_date=None) -> dict:
-	"""Used / remaining manual requests for the employee's calendar month."""
+def get_quota(employee: str, on_date=None, exclude_name: str | None = None) -> dict:
+	"""Used / remaining manual requests for the employee's calendar month.
+
+	Only submitted requests consume a chance. Drafts can be saved/edited freely,
+	and HR-overridden requests never consume one.
+	"""
 	on_date = getdate(on_date or nowdate())
 	limit = cint(frappe.db.get_single_value("HR Settings", "manual_attendance_request_limit"))
 	limit = limit if limit > 0 else 3
-	used = cint(
-		frappe.db.count(
-			"Manual Attendance CheckIn Request",
-			filters=[
-				["employee", "=", employee],
-				["date", "between", [get_first_day(on_date), get_last_day(on_date)]],
-				["docstatus", "!=", 2],
-				["override_monthly_limit", "=", 0],
-			],
-		)
-	)
+	filters = [
+		["employee", "=", employee],
+		["date", "between", [get_first_day(on_date), get_last_day(on_date)]],
+		["docstatus", "=", 1],
+		["override_monthly_limit", "=", 0],
+	]
+	if exclude_name:
+		filters.append(["name", "!=", exclude_name])
+	used = cint(frappe.db.count("Manual Attendance CheckIn Request", filters=filters))
 	return {"limit": limit, "used": used, "remaining": max(0, limit - used)}
 
 
@@ -108,7 +110,7 @@ class ManualAttendanceCheckInRequest(Document):
 	def validate_monthly_quota(self):
 		if self.override_monthly_limit:
 			return
-		quota = get_quota(self.employee, self.date)
+		quota = get_quota(self.employee, self.date, exclude_name=self.name)
 		if quota["used"] >= quota["limit"]:
 			frappe.throw(
 				_(
