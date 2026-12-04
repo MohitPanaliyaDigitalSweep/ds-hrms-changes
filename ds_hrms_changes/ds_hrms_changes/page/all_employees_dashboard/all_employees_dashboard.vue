@@ -66,12 +66,18 @@
 							class="ae-row"
 							@click="openDrone(emp.name)"
 						>
-							<td class="ae-employee">
-								<Avatar :image="emp.image" :label="emp.employee_name" size="sm" />
-								<span>
-									{{ emp.employee_name }}
-									<span class="ae-muted">{{ emp.name }}</span>
-								</span>
+							<td>
+								<div class="ae-employee">
+									<Avatar
+										:image="emp.image"
+										:label="emp.employee_name"
+										size="sm"
+									/>
+									<span>
+										{{ emp.employee_name }}
+										<span class="ae-muted">{{ emp.name }}</span>
+									</span>
+								</div>
 							</td>
 							<td>{{ emp.designation }}</td>
 							<td>{{ emp.department }}</td>
@@ -361,8 +367,10 @@ onMounted(load);
 .ae-table td {
 	padding: 8px 10px;
 	text-align: left;
+	vertical-align: middle;
 	white-space: nowrap;
 	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
+	box-sizing: border-box;
 }
 .ae-table th {
 	position: sticky;
