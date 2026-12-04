@@ -29,20 +29,18 @@
 		<div v-else-if="error" class="ae-state ae-error">{{ error }}</div>
 
 		<template v-else-if="data">
-			<div class="ae-summary">
-				<span
-					><b>{{ filtered.length }}</b> employees shown</span
-				>
-				<span
-					><b>{{ present }}</b> present today</span
-				>
-				<span
-					><b>{{ late }}</b> late entries</span
-				>
-				<span
-					><b>{{ absent }}</b> absent / not marked</span
-				>
-			</div>
+			<section class="ae-section">
+				<h2 class="ae-section-title">Overview · {{ formatDate(data.date) }}</h2>
+				<div class="ae-kpi-grid">
+					<div v-for="kpi in kpis" :key="kpi.label" class="ae-card ae-kpi">
+						<div class="ae-kpi-label">{{ kpi.label }}</div>
+						<div class="ae-kpi-value" :style="{ color: kpi.color }">
+							{{ kpi.value }}
+						</div>
+						<div class="ae-kpi-hint">{{ kpi.hint }}</div>
+					</div>
+				</div>
+			</section>
 			<div class="ae-card ae-table-wrap">
 				<table class="ae-table">
 					<thead>
@@ -55,7 +53,8 @@
 							<th>Joined</th>
 							<th>Shift</th>
 							<th>Today's state</th>
-							<th>Check in / out</th>
+							<th>Att. in / out</th>
+							<th>Check-in log</th>
 							<th>Leave balance</th>
 							<th></th>
 						</tr>
@@ -100,17 +99,13 @@
 									>Early</span
 								>
 							</td>
-							<td>
-								<span
-									:title="`Log: ${emp.check_in || '—'} / ${
-										emp.check_out || '—'
-									}`"
-								>
-									{{ shortTime(emp.check_in) }} / {{ shortTime(emp.check_out) }}
-								</span>
-							</td>
+							<td>{{ shortTime(emp.in_time) }} / {{ shortTime(emp.out_time) }}</td>
+							<td>{{ shortTime(emp.check_in) }} / {{ shortTime(emp.check_out) }}</td>
 							<td :title="leaveTitle(emp.leave)">
 								<b>{{ emp.leave?.total ?? 0 }}</b> days left
+								<span v-if="emp.leave_type" class="ae-muted">{{
+									emp.leave_type
+								}}</span>
 							</td>
 							<td>
 								<Button variant="ghost" @click.stop="openDrone(emp.name)"
@@ -154,16 +149,61 @@ const filtered = computed(() => {
 	});
 });
 
-const present = computed(
-	() =>
-		filtered.value.filter((e) => ["Present", "Work From Home"].includes(e.attendance_status))
-			.length
-);
-const late = computed(() => filtered.value.filter((e) => e.late_entry).length);
-const absent = computed(
-	() =>
-		filtered.value.filter((e) => ["Absent", "Not Marked"].includes(e.attendance_status)).length
-);
+const kpis = computed(() => {
+	const k = data.value?.kpis || {};
+	return [
+		{ label: "Employees", value: k.total_employees ?? 0, hint: "active", color: "#374151" },
+		{
+			label: "Present today",
+			value: k.present ?? 0,
+			hint: "including WFH",
+			color: "#0f9d58",
+		},
+		{
+			label: "On leave",
+			value: k.on_leave ?? 0,
+			hint: "today",
+			color: "#2563eb",
+		},
+		{ label: "Absent", value: k.absent ?? 0, hint: "marked", color: "#dc2626" },
+		{
+			label: "Not marked",
+			value: k.not_marked ?? 0,
+			hint: "no attendance yet",
+			color: "#6b7280",
+		},
+		{
+			label: "Half day",
+			value: k.half_day ?? 0,
+			hint: "marked",
+			color: "#b7791f",
+		},
+		{
+			label: "Late entries",
+			value: k.late_entries ?? 0,
+			hint: "attendance flags",
+			color: "#b45309",
+		},
+		{
+			label: "Early exits",
+			value: k.early_exits ?? 0,
+			hint: "attendance flags",
+			color: "#7c3aed",
+		},
+		{
+			label: "Departments",
+			value: k.departments ?? 0,
+			hint: "with active employees",
+			color: "#1d4ed8",
+		},
+		{
+			label: "Avg leave balance",
+			value: k.avg_leave_balance ?? 0,
+			hint: "days per employee",
+			color: "#0f766e",
+		},
+	];
+});
 
 function formatDate(value) {
 	if (!value) return "—";
@@ -268,12 +308,34 @@ onMounted(load);
 .ae-search {
 	width: 300px;
 }
-.ae-summary {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 1.5rem;
-	margin-bottom: 0.75rem;
+.ae-section {
+	margin-bottom: 1rem;
+}
+.ae-section-title {
+	font-size: 15px;
+	font-weight: 700;
+	margin: 0 0 0.5rem;
+}
+.ae-kpi-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+	gap: 0.75rem;
+}
+.ae-kpi {
+	padding: 0.75rem;
+}
+.ae-kpi-label {
 	color: var(--ink-gray-6, #6b7280);
+	font-size: 11px;
+}
+.ae-kpi-value {
+	font-size: 22px;
+	font-weight: 700;
+	margin: 3px 0;
+}
+.ae-kpi-hint {
+	color: var(--ink-gray-6, #6b7280);
+	font-size: 10px;
 }
 .ae-state {
 	padding: 3rem;

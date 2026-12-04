@@ -4,7 +4,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import getdate, nowdate
+from frappe.utils import add_days, getdate, nowdate
 
 from hrms.hr.doctype.leave_application.leave_application import get_leave_details
 from hrms.utils.holiday_list import get_holiday_dates_between_range
@@ -74,6 +74,29 @@ def _checkins_by_employee(date: str) -> dict[str, dict]:
 	return result
 
 
+def _approved_leaves(from_date: str, to_date: str) -> list[dict]:
+	return frappe.get_list(
+		"Leave Application",
+		filters={
+			"docstatus": 1,
+			"status": "Approved",
+			"from_date": ["<=", to_date],
+			"to_date": [">=", from_date],
+		},
+		fields=[
+			"name",
+			"employee",
+			"employee_name",
+			"leave_type",
+			"from_date",
+			"to_date",
+			"total_leave_days",
+		],
+		order_by="from_date asc",
+		limit_page_length=0,
+	)
+
+
 def _pending_requests() -> list[dict]:
 	return frappe.get_list(
 		DOCTYPE,
@@ -118,11 +141,16 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 				"early_exit",
 				"shift",
 				"half_day_status",
+				"leave_type",
 			],
 			limit_page_length=0,
 		)
 	}
 	checkins = _checkins_by_employee(date)
+	leaves_today = _approved_leaves(date, date)
+	leaves_next_week = _approved_leaves(
+		str(add_days(getdate(date), 1)), str(add_days(getdate(date), 7))
+	)
 
 	rows = []
 	counts = {status: 0 for status in ("Present", "Work From Home", "Half Day", "On Leave", "Absent")}
@@ -161,11 +189,38 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 			}
 		)
 
+	# On leave today: attendance marks first, then approved leave applications.
+	on_leave_today = [
+		{
+			"employee": row["employee"],
+			"employee_name": row["employee_name"],
+			"leave_type": row.get("leave_type"),
+			"leave_application": None,
+			"source": "Attendance",
+		}
+		for row in rows
+		if row["status"] == "On Leave"
+	]
+	seen = {item["employee"] for item in on_leave_today}
+	for leave in leaves_today:
+		if leave.employee not in seen:
+			on_leave_today.append(
+				{
+					"employee": leave.employee,
+					"employee_name": leave.employee_name,
+					"leave_type": leave.leave_type,
+					"leave_application": leave.name,
+					"source": "Leave Application",
+				}
+			)
+			seen.add(leave.employee)
+
 	kpis = {
 		"total_employees": len(employees),
 		"present": counts["Present"] + counts["Work From Home"],
 		"half_day": counts["Half Day"],
-		"on_leave": counts["On Leave"],
+		"on_leave": len(on_leave_today),
+		"on_leave_next_week": len(leaves_next_week),
 		"absent": counts["Absent"],
 		"not_marked": sum(1 for row in rows if row["status"] == "Not Marked"),
 		"late_entries": late,
@@ -179,6 +234,8 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 		"employees": rows,
 		"kpis": kpis,
 		"requests": _pending_requests(),
+		"on_leave_today": on_leave_today,
+		"on_leave_next_week": leaves_next_week,
 		"shifts": [{"shift": name, "count": count} for name, count in shifts.items()],
 	}
 
@@ -217,20 +274,30 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 				"late_entry",
 				"early_exit",
 				"shift",
+				"leave_type",
 			],
 			limit_page_length=0,
 		)
 	}
 	checkins = _checkins_by_employee(date)
+	leaves_today = {leave.employee: leave.leave_type for leave in _approved_leaves(date, date)}
 
 	rows = []
 	for emp in employees:
 		att = attendance.get(emp.name)
 		logs = checkins.get(emp.name, {})
+		holiday = _holiday_for(emp.name, date)
+		leave_type = (att and att.leave_type) or leaves_today.get(emp.name)
+		status = att.status if att else ("On Leave" if leave_type else (holiday or "Not Marked"))
 		rows.append(
 			{
 				**emp,
-				"attendance_status": att.status if att else "Not Marked",
+				"attendance_status": status,
+				"leave_type": leave_type,
+				"holiday": holiday,
+				"in_time": str(att.in_time) if att and att.in_time else None,
+				"out_time": str(att.out_time) if att and att.out_time else None,
+				"working_hours": att.working_hours if att else 0,
 				"check_in": logs.get("last_in"),
 				"check_out": logs.get("last_out"),
 				"late_entry": bool(att and frappe.utils.cint(att.late_entry)),
@@ -240,7 +307,24 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 			}
 		)
 
-	return {"date": date, "employees": rows}
+	kpis = {
+		"total_employees": len(rows),
+		"present": sum(
+			1 for row in rows if row["attendance_status"] in ("Present", "Work From Home")
+		),
+		"on_leave": sum(1 for row in rows if row["attendance_status"] == "On Leave"),
+		"absent": sum(1 for row in rows if row["attendance_status"] == "Absent"),
+		"not_marked": sum(1 for row in rows if row["attendance_status"] == "Not Marked"),
+		"half_day": sum(1 for row in rows if row["attendance_status"] == "Half Day"),
+		"late_entries": sum(1 for row in rows if row["late_entry"]),
+		"early_exits": sum(1 for row in rows if row["early_exit"]),
+		"departments": len({row["department"] for row in rows if row["department"]}),
+		"avg_leave_balance": round(
+			sum(row["leave"]["total"] for row in rows) / len(rows), 1
+		) if rows else 0,
+	}
+
+	return {"date": date, "employees": rows, "kpis": kpis}
 
 
 @frappe.whitelist()

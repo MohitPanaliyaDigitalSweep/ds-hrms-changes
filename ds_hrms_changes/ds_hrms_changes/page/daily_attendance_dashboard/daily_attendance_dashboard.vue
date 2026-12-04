@@ -91,6 +91,85 @@
 
 			<section class="dd-section">
 				<div class="dd-heading">
+					<h2 class="dd-section-title">On leave today</h2>
+					<span class="dd-count">{{ data.on_leave_today.length }}</span>
+				</div>
+				<div v-if="data.on_leave_today.length" class="dd-card dd-table-wrap">
+					<table class="dd-table">
+						<thead>
+							<tr>
+								<th>Employee</th>
+								<th>Leave type</th>
+								<th>Source</th>
+								<th>Request</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr v-for="leave in data.on_leave_today" :key="leave.employee">
+								<td>
+									{{ leave.employee_name }}
+									<span class="dd-muted">{{ leave.employee }}</span>
+								</td>
+								<td>{{ leave.leave_type || "—" }}</td>
+								<td>{{ leave.source }}</td>
+								<td>
+									<span
+										v-if="leave.leave_application"
+										class="dd-link"
+										@click="
+											openDoc('Leave Application', leave.leave_application)
+										"
+										>View request</span
+									>
+									<span v-else class="dd-muted">—</span>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+				<div v-else class="dd-card dd-empty">No one is on leave today.</div>
+			</section>
+
+			<section class="dd-section">
+				<div class="dd-heading">
+					<h2 class="dd-section-title">On leave next 7 days</h2>
+					<span class="dd-count">{{ data.on_leave_next_week.length }}</span>
+				</div>
+				<div v-if="data.on_leave_next_week.length" class="dd-card dd-table-wrap">
+					<table class="dd-table">
+						<thead>
+							<tr>
+								<th>Employee</th>
+								<th>Leave type</th>
+								<th>From</th>
+								<th>To</th>
+								<th>Days</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr
+								v-for="leave in data.on_leave_next_week"
+								:key="leave.name"
+								class="dd-row"
+								@click="openDoc('Leave Application', leave.name)"
+							>
+								<td>
+									{{ leave.employee_name }}
+									<span class="dd-muted">{{ leave.employee }}</span>
+								</td>
+								<td>{{ leave.leave_type }}</td>
+								<td>{{ formatDate(leave.from_date) }}</td>
+								<td>{{ formatDate(leave.to_date) }}</td>
+								<td>{{ leave.total_leave_days }}</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+				<div v-else class="dd-card dd-empty">No approved leave in the next 7 days.</div>
+			</section>
+
+			<section class="dd-section">
+				<div class="dd-heading">
 					<h2 class="dd-section-title">
 						Shifts &amp; holidays · {{ formatDate(data.date) }}
 					</h2>
@@ -213,7 +292,13 @@ const kpis = computed(() => {
 		{ label: "Present", value: k.present ?? 0, hint: "including WFH", color: "#0f9d58" },
 		{ label: "Absent", value: k.absent ?? 0, hint: "marked", color: "#dc2626" },
 		{ label: "Half day", value: k.half_day ?? 0, hint: "marked", color: "#b7791f" },
-		{ label: "On leave", value: k.on_leave ?? 0, hint: "marked", color: "#2563eb" },
+		{ label: "On leave", value: k.on_leave ?? 0, hint: "today", color: "#2563eb" },
+		{
+			label: "On leave next week",
+			value: k.on_leave_next_week ?? 0,
+			hint: "approved leave applications",
+			color: "#60a5fa",
+		},
 		{
 			label: "Not marked",
 			value: k.not_marked ?? 0,
@@ -260,6 +345,10 @@ function statusTheme(status) {
 			"Not Marked": "gray",
 		}[status] || "gray"
 	);
+}
+
+function openDoc(doctype, name) {
+	if (name && window.frappe) window.frappe.set_route("Form", doctype, name);
 }
 
 function openDrone(employee) {
@@ -444,6 +533,11 @@ onMounted(load);
 .dd-muted {
 	color: var(--ink-gray-6, #6b7280);
 	font-size: 11px;
+}
+.dd-link {
+	color: #2563eb;
+	cursor: pointer;
+	text-decoration: underline;
 }
 .dd-actions {
 	display: flex;
