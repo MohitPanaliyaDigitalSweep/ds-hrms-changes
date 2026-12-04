@@ -173,10 +173,32 @@ def rebuild_performance(employee: str, year: int, month: int) -> None:
 
 class OvertimeRequest(Document):
 	def validate(self):
+		self.validate_employee_edits()
 		self.calculate_overtime()
 		self.validate_reason()
 		self.validate_decision_permissions()
 		self.validate_duplicate()
+
+	def validate_employee_edits(self):
+		"""Employees may only fill in the Reason on their own request."""
+		if _is_hr() or self.is_new():
+			return
+		before = self.get_doc_before_save()
+		if not before:
+			return
+		# Computed fields are rewritten server-side on every validate.
+		computed = {"shift_end", "threshold_minutes", "overtime_minutes", "overtime_hours"}
+		for field in self.meta.fields:
+			if field.fieldtype in ("Section Break", "Column Break", "Tab Break", "Table"):
+				continue
+			name = field.fieldname
+			if name in computed or name == "reason":
+				continue
+			if self.get(name) != before.get(name):
+				frappe.throw(
+					_("Employees can only edit the Reason field on an overtime request"),
+					frappe.PermissionError,
+				)
 
 	def calculate_overtime(self):
 		if not self.shift:
@@ -204,8 +226,6 @@ class OvertimeRequest(Document):
 
 	def validate_reason(self):
 		if self.docstatus == 0:
-			if self.reason and self.status == "Pending Reason":
-				self.status = "Pending HR"
 			return
 		if not (self.reason or "").strip():
 			frappe.throw(_("Please write the reason for working overtime before approval"))
@@ -226,6 +246,10 @@ class OvertimeRequest(Document):
 		)
 		if duplicate:
 			frappe.throw(_("An approved overtime request already exists for {0}").format(self.date))
+
+	def on_update(self):
+		if self.docstatus == 0 and self.reason and self.status == "Pending Reason":
+			self.db_set("status", "Pending HR")
 
 	def on_submit(self):
 		if self.hr_decision not in DECISIONS:
