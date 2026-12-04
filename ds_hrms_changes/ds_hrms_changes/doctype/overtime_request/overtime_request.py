@@ -314,16 +314,16 @@ def create_from_checkin(doc, method=None) -> None:
 		message = _(
 			"Overtime of {0} minutes was recorded for {1}. Please add a reason in Overtime Request {2}."
 		).format(extra_minutes - threshold, date, request.name)
+		# The HRMS app reads PWA Notification, so create both the desk and app
+		# notifications, each pointing straight at the overtime request.
 		frappe.get_doc(
 			{
-				"doctype": "ToDo",
-				"allocated_to": user,
-				"description": message,
-				"reference_type": "Overtime Request",
-				"reference_name": request.name,
-				"date": date,
-				"priority": "Medium",
-				"assigned_by": frappe.session.user,
+				"doctype": "PWA Notification",
+				"to_user": user,
+				"from_user": frappe.session.user,
+				"message": message,
+				"reference_document_type": "Overtime Request",
+				"reference_document_name": request.name,
 			}
 		).insert(ignore_permissions=True)
 		frappe.get_doc(
