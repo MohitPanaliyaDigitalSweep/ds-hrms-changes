@@ -326,6 +326,17 @@ def create_from_checkin(doc, method=None) -> None:
 				"assigned_by": frappe.session.user,
 			}
 		).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{
+				"doctype": "Notification Log",
+				"title": _("Overtime request needs your reason"),
+				"description": message,
+				"document_type": "Overtime Request",
+				"document_name": request.name,
+				"for_user": user,
+				"from_user": frappe.session.user,
+			}
+		).insert(ignore_permissions=True)
 		frappe.publish_realtime("msgprint", {"message": message, "indicator": "blue"}, user=user)
 
 
