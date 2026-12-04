@@ -96,6 +96,94 @@ def create_ds_custom_fields():
 	create_custom_fields(get_custom_fields(), ignore_validate=True)
 
 
+def _add_sidebar_item(doc, after_label, item):
+	if any(
+		row.type == "Link"
+		and row.link_type == item.get("link_type")
+		and row.link_to == item.get("link_to")
+		and row.label == item.get("label")
+		for row in doc.items
+	):
+		return False
+	row = doc.append("items", item)
+	doc.items.remove(row)
+	position = next(
+		(i + 1 for i, existing in enumerate(doc.items) if existing.label == after_label), None
+	)
+	if position is None:
+		doc.items.append(row)
+	else:
+		doc.items.insert(position, row)
+	for index, existing in enumerate(doc.items):
+		existing.idx = index + 1
+	return True
+
+
+def add_sidebar_links():
+	"""Keep the custom doctypes and dashboards visible in the HR sidebar."""
+	if not frappe.db.exists("Sidebar", "Shift & Attendance"):
+		return
+	attendance = frappe.get_doc("Sidebar", "Shift & Attendance")
+	changed = _add_sidebar_item(
+		attendance,
+		"Attendance Request",
+		{
+			"type": "Link",
+			"link_type": "DocType",
+			"link_to": "Manual Attendance CheckIn Request",
+			"label": "Manual Attendance CheckIn Request",
+		},
+	)
+	changed |= _add_sidebar_item(
+		attendance,
+		"Overtime Slip",
+		{
+			"type": "Link",
+			"link_type": "DocType",
+			"link_to": "Overtime Request",
+			"label": "Overtime Request",
+		},
+	)
+	if changed:
+		attendance.save(ignore_permissions=True)
+
+	if not frappe.db.exists("Sidebar", "Performance"):
+		return
+	performance = frappe.get_doc("Sidebar", "Performance")
+	changed = _add_sidebar_item(
+		performance,
+		"Employee Promotion",
+		{
+			"type": "Section Break",
+			"link_type": "DocType",
+			"label": "Employee Performance",
+		},
+	)
+	changed |= _add_sidebar_item(
+		performance,
+		"Employee Performance",
+		{
+			"type": "Link",
+			"link_type": "DocType",
+			"link_to": "Employee Performance Record",
+			"label": "Employee Performance Record",
+		},
+	)
+	changed |= _add_sidebar_item(
+		performance,
+		"Employee Performance Record",
+		{"type": "Section Break", "link_type": "DocType", "label": "Dashboards"},
+	)
+	for name in ("Employee Drone View", "Daily Attendance Dashboard", "All Employees Dashboard"):
+		changed |= _add_sidebar_item(
+			performance,
+			"Dashboards",
+			{"type": "Link", "link_type": "Dashboard", "link_to": name, "label": name},
+		)
+	if changed:
+		performance.save(ignore_permissions=True)
+
+
 def apply_hrms_frontend_overrides(built_apps=None):
 	"""Re-apply our overrides of HRMS Vue files after HRMS is restored/upgraded."""
 	app_path = Path(frappe.get_app_path("ds_hrms_changes"))
