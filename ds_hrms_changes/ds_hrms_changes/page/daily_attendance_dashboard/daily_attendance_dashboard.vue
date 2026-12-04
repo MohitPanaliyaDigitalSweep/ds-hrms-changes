@@ -26,13 +26,60 @@
 		<template v-else-if="data">
 			<section class="dd-section">
 				<div class="dd-kpi-grid">
-					<div v-for="kpi in kpis" :key="kpi.label" class="dd-card dd-kpi">
+					<div
+						v-for="kpi in kpis"
+						:key="kpi.label"
+						class="dd-card dd-kpi dd-kpi-clickable"
+						@click="showDetail(kpi)"
+					>
 						<div class="dd-kpi-label">{{ kpi.label }}</div>
 						<div class="dd-kpi-value" :style="{ color: kpi.color }">
 							{{ kpi.value }}
 						</div>
 						<div class="dd-kpi-hint">{{ kpi.hint }}</div>
 					</div>
+				</div>
+			</section>
+
+			<section v-if="activeKpi" class="dd-section dd-detail">
+				<div class="dd-heading">
+					<h2 class="dd-section-title">{{ activeKpi.label }} · details</h2>
+					<Button variant="ghost" @click="activeKpi = null">Close</Button>
+				</div>
+				<div class="dd-card dd-table-wrap">
+					<table class="dd-table">
+						<thead>
+							<tr>
+								<th>Employee</th>
+								<th>Designation</th>
+								<th>Department</th>
+								<th>Status</th>
+								<th>Details</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr
+								v-for="row in detailRows"
+								:key="row.key"
+								class="dd-row"
+								@click="openDetailRow(row)"
+							>
+								<td>
+									{{ row.employee_name }}
+									<span class="dd-muted">{{ row.employee }}</span>
+								</td>
+								<td>{{ row.designation || "—" }}</td>
+								<td>{{ row.department || "—" }}</td>
+								<td>{{ row.status }}</td>
+								<td>{{ row.detail || "—" }}</td>
+							</tr>
+							<tr v-if="!detailRows.length">
+								<td colspan="5" class="dd-muted">
+									Nothing to show for this card.
+								</td>
+							</tr>
+						</tbody>
+					</table>
 				</div>
 			</section>
 
@@ -284,40 +331,77 @@ const kpis = computed(() => {
 	const k = data.value?.kpis || {};
 	return [
 		{
+			key: "all",
 			label: "Active employees",
 			value: k.total_employees ?? 0,
 			hint: "on this site",
 			color: "#374151",
 		},
-		{ label: "Present", value: k.present ?? 0, hint: "including WFH", color: "#0f9d58" },
-		{ label: "Absent", value: k.absent ?? 0, hint: "marked", color: "#dc2626" },
-		{ label: "Half day", value: k.half_day ?? 0, hint: "marked", color: "#b7791f" },
-		{ label: "On leave", value: k.on_leave ?? 0, hint: "today", color: "#2563eb" },
 		{
+			key: "present",
+			label: "Present",
+			value: k.present ?? 0,
+			hint: "including WFH",
+			color: "#0f9d58",
+		},
+		{
+			key: "absent",
+			label: "Absent",
+			value: k.absent ?? 0,
+			hint: "marked",
+			color: "#dc2626",
+		},
+		{
+			key: "half_day",
+			label: "Half day",
+			value: k.half_day ?? 0,
+			hint: "marked",
+			color: "#b7791f",
+		},
+		{
+			key: "on_leave",
+			label: "On leave",
+			value: k.on_leave ?? 0,
+			hint: "today",
+			color: "#2563eb",
+		},
+		{
+			key: "on_leave_next_week",
 			label: "On leave next week",
 			value: k.on_leave_next_week ?? 0,
 			hint: "approved leave applications",
 			color: "#60a5fa",
 		},
 		{
+			key: "not_marked",
 			label: "Not marked",
 			value: k.not_marked ?? 0,
 			hint: "no attendance yet",
 			color: "#6b7280",
 		},
 		{
+			key: "late",
 			label: "Late entries",
 			value: k.late_entries ?? 0,
 			hint: "attendance flags",
 			color: "#b45309",
 		},
 		{
+			key: "early",
 			label: "Early exits",
 			value: k.early_exits ?? 0,
 			hint: "attendance flags",
 			color: "#7c3aed",
 		},
 		{
+			key: "holidays",
+			label: "Holiday / weekly off",
+			value: k.holidays ?? 0,
+			hint: "from holiday list",
+			color: "#6b7280",
+		},
+		{
+			key: "requests",
 			label: "Pending requests",
 			value: k.pending_requests ?? 0,
 			hint: "need HR approval",
@@ -325,6 +409,94 @@ const kpis = computed(() => {
 		},
 	];
 });
+
+const activeKpi = ref(null);
+
+const detailRows = computed(() => {
+	const rows = data.value?.employees || [];
+	const key = activeKpi.value?.key;
+	const employeeRow = (row, status, detail) => ({
+		key: `${key}-${row.name}`,
+		employee: row.name,
+		employee_name: row.employee_name,
+		designation: row.designation,
+		department: row.department,
+		status,
+		detail,
+		drone: true,
+	});
+	if (key === "all")
+		return rows.map((r) =>
+			employeeRow(r, r.status, `${r.check_in || "—"} / ${r.check_out || "—"}`)
+		);
+	if (key === "present")
+		return rows
+			.filter((r) => ["Present", "Work From Home"].includes(r.status))
+			.map((r) => employeeRow(r, r.status, `${r.in_time || "—"} / ${r.out_time || "—"}`));
+	if (key === "absent")
+		return rows.filter((r) => r.status === "Absent").map((r) => employeeRow(r, "Absent", ""));
+	if (key === "half_day")
+		return rows
+			.filter((r) => r.status === "Half Day")
+			.map((r) => employeeRow(r, "Half Day", r.half_day_status || ""));
+	if (key === "on_leave")
+		return (data.value?.on_leave_today || []).map((l) => ({
+			key: `leave-${l.employee}`,
+			employee: l.employee,
+			employee_name: l.employee_name,
+			status: "On Leave",
+			detail: `${l.leave_type || "—"} · ${l.source}`,
+			doctype: "Leave Application",
+			name: l.leave_application,
+			drone: !l.leave_application,
+		}));
+	if (key === "on_leave_next_week")
+		return (data.value?.on_leave_next_week || []).map((l) => ({
+			key: `next-${l.name}`,
+			employee: l.employee,
+			employee_name: l.employee_name,
+			status: "On Leave",
+			detail: `${l.leave_type} · ${formatDate(l.from_date)} – ${formatDate(l.to_date)} · ${
+				l.total_leave_days
+			}d`,
+			doctype: "Leave Application",
+			name: l.name,
+		}));
+	if (key === "not_marked")
+		return rows
+			.filter((r) => r.status === "Not Marked")
+			.map((r) => employeeRow(r, "Not Marked", ""));
+	if (key === "late")
+		return rows
+			.filter((r) => r.late_entry)
+			.map((r) => employeeRow(r, "Present", `In ${r.in_time || "—"}`));
+	if (key === "early")
+		return rows
+			.filter((r) => r.early_exit)
+			.map((r) => employeeRow(r, "Present", `Out ${r.out_time || "—"}`));
+	if (key === "holidays")
+		return rows.filter((r) => r.holiday).map((r) => employeeRow(r, r.holiday, ""));
+	if (key === "requests")
+		return (data.value?.requests || []).map((r) => ({
+			key: `req-${r.name}`,
+			employee: r.employee,
+			employee_name: r.employee_name,
+			status: "Pending HR",
+			detail: `${r.check_in} – ${r.check_out} · ${r.reason}`,
+			doctype: "Manual Attendance CheckIn Request",
+			name: r.name,
+		}));
+	return [];
+});
+
+function showDetail(kpi) {
+	activeKpi.value = activeKpi.value?.key === kpi.key ? null : kpi;
+}
+
+function openDetailRow(row) {
+	if (row.doctype && row.name) openDoc(row.doctype, row.name);
+	else if (row.drone) openDrone(row.employee);
+}
 
 function formatDate(value) {
 	if (!value) return "";
@@ -431,6 +603,17 @@ onMounted(load);
 }
 .dd-search {
 	width: 260px;
+}
+.dd-kpi-clickable {
+	cursor: pointer;
+	transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.dd-kpi-clickable:hover {
+	border-color: var(--outline-gray-5, #9ca3af);
+	box-shadow: 0 1px 4px rgb(0 0 0 / 8%);
+}
+.dd-detail {
+	margin-top: -0.25rem;
 }
 .dd-state {
 	padding: 3rem;
