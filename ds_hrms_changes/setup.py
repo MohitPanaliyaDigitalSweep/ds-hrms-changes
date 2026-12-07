@@ -221,6 +221,15 @@ def add_biometric_navigation():
 		)
 	else:
 		sidebar = frappe.get_doc("Sidebar", "Biometric Devices")
+	# The HR dock only lists sidebars whose `app` is hrms. Keep the biometric
+	# sidebar in that app/module so the dock renders it; the doctypes and code
+	# still live in ds_hrms_changes.
+	sidebar_needs_save = (
+		sidebar.app != "hrms" or sidebar.module != "Shift and Attendance"
+	)
+	sidebar.app = "hrms"
+	sidebar.module = "Shift and Attendance"
+	sidebar.title = "Biometric Devices"
 
 	items = [
 		("Section Break", "DocType", None, "Devices"),
@@ -240,7 +249,7 @@ def add_biometric_navigation():
 			continue
 		sidebar.append("items", {"type": type_, "link_type": link_type, "link_to": link_to, "label": label})
 		changed = True
-	if changed:
+	if changed or sidebar_needs_save:
 		sidebar.save(ignore_permissions=True)
 
 	if frappe.db.exists("Dock", "hrms"):
