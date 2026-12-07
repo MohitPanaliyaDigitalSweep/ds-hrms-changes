@@ -1,184 +1,1429 @@
 # Copyright (c) 2026, Digital Sweep
 # License: MIT. See license.txt
-"""Biometric device webhook.
-
-Devices (or a middleware) push attendance logs over HTTP. Each log is turned
-into a stock HRMS ``Employee Checkin``; stock Shift Type automation then marks
-Attendance. Nothing in HRMS is patched.
-"""
-
-import hmac
-import json
+"""Ported from the working server-side scripts on the ESP32 backend."""
 
 import frappe
-from frappe import _
-from frappe.utils import now_datetime
-
-from hrms.hr.doctype.employee_checkin.employee_checkin import add_log_based_on_employee_field
-
-DEVICE = "Biometric Device"
-SYNC_LOG = "Biometric Sync Log"
-
-
-def _get_token():
-	try:
-		header_token = frappe.get_request_header("X-Device-Token")
-	except Exception:
-		header_token = None
-	return header_token or frappe.form_dict.get("token")
-
-
-def _authenticate(device_code: str):
-	device = frappe.db.get_value(
-		DEVICE, {"device_code": device_code, "is_active": 1}, ["name", "secret_key"], as_dict=True
-	)
-	if not device:
-		frappe.throw(_("Unknown or inactive biometric device"), frappe.PermissionError)
-	token = _get_token()
-	if not token or not device.secret_key or not hmac.compare_digest(str(token), str(device.secret_key)):
-		frappe.throw(_("Invalid device token"), frappe.PermissionError)
-	return device
-
-
-def _employee_for_user(device_name: str, device_user_id: str) -> str | None:
-	mapping = frappe.db.get_value(
-		"Biometric Device Employee",
-		{"parent": device_name, "device_user_id": str(device_user_id), "active": 1},
-		"employee",
-	)
-	if mapping:
-		return mapping
-	return frappe.db.get_value("Employee", {"attendance_device_id": str(device_user_id)}) or None
-
-
-def _log_type(employee: str, timestamp, requested: str | None) -> str:
-	if requested in ("IN", "OUT"):
-		return requested
-	date = str(timestamp)[:10]
-	count = frappe.db.count(
-		"Employee Checkin",
-		filters=[["employee", "=", employee], ["time", "between", [f"{date} 00:00:00", f"{date} 23:59:59"]]],
-	)
-	return "IN" if count % 2 == 0 else "OUT"
-
-
-def _process(device, logs: list) -> dict:
-	created = failed = 0
-	messages = []
-	for index, log in enumerate(logs):
-		try:
-			user_id = log.get("user_id") or log.get("employee_field_value") or log.get("device_user_id")
-			timestamp = log.get("timestamp") or log.get("time")
-			if not user_id or not timestamp:
-				raise ValueError("user_id and timestamp are required")
-			employee = _employee_for_user(device.name, str(user_id))
-			if not employee:
-				raise ValueError(f"No employee mapped to device user {user_id}")
-			log_type = _log_type(employee, timestamp, log.get("log_type"))
-			add_log_based_on_employee_field(
-				employee_field_value=employee,
-				timestamp=timestamp,
-				device_id=log.get("device_id") or device.name,
-				log_type=log_type,
-				employee_fieldname="name",
-			)
-			created += 1
-		except Exception as e:
-			failed += 1
-			messages.append(f"Row {index + 1}: {e}")
-	return {"created": created, "failed": failed, "message": "\n".join(messages)}
-
-
-def _write_log(device, device_code, logs, result):
-	status = "Success" if not result["failed"] else ("Partial" if result["created"] else "Failed")
-	frappe.get_doc(
-		{
-			"doctype": SYNC_LOG,
-			"device": device.name,
-			"device_code": device_code,
-			"status": status,
-			"synced_at": now_datetime(),
-			"total_logs": len(logs),
-			"created_logs": result["created"],
-			"failed_logs": result["failed"],
-			"message": result["message"],
-			"payload": json.dumps(logs, default=str),
-		}
-	).insert(ignore_permissions=True)
-	frappe.db.set_value(DEVICE, device.name, {"last_sync_at": now_datetime(), "last_sync_status": status})
-	return status
 
 
 @frappe.whitelist()
-def heartbeat(**kwargs):
-	"""POST /api/method/biometric_heartbeat (mapped via override_whitelisted_methods)."""
-	from ds_hrms_changes.api.biometric_protocol import heartbeat as _heartbeat
+def biometric_delete_test():
+    current_user = frappe.session.user
 
-	args = kwargs or frappe.form_dict
-	return _heartbeat(
-		args.get("device_id"),
-		ip_address=args.get("ip_address"),
-		sensor=args.get("sensor"),
-		capacity=args.get("capacity"),
-		used_slots=args.get("used_slots"),
-		wifi_rssi=args.get("wifi_rssi"),
-		firmware_version=args.get("firmware_version"),
-		busy=args.get("busy", 0),
-	)
+    if current_user != "Administrator":
 
+        authorized = frappe.db.exists(
+            "Has Role",
+            {
+                "parent": current_user,
+                "parenttype": "User",
+                "role": "System Manager"
+            }
+        )
 
-@frappe.whitelist()
-def get_command(device_id: str | None = None):
-	"""GET /api/method/biometric_get_command?device_id=..."""
-	from ds_hrms_changes.api.biometric_protocol import command_payload
+        if not authorized:
+            frappe.throw("Unauthorized")
 
-	device_id = device_id or frappe.form_dict.get("device_id")
-	return command_payload(device_id, claim=False)
+    result = {}
 
+    test_doc = frappe.get_doc({
+        "doctype": "ToDo",
+        "description": "DIGITALSWEEP Temporary Deletion Test",
+        "status": "Open"
+    })
 
-@frappe.whitelist(allow_guest=True)
-def receive_logs(device_code: str | None = None, logs: str | list | None = None):
-	"""HTTP endpoint for devices. Auth via X-Device-Token header or token param."""
-	device_code = device_code or frappe.form_dict.get("device_code")
-	device = _authenticate(device_code)
-	if isinstance(logs, str):
-		try:
-			logs = json.loads(logs)
-		except Exception:
-			frappe.throw(_("logs must be a JSON array"))
-	if not isinstance(logs, list) or not logs:
-		frappe.throw(_("No attendance logs received"))
+    test_doc.insert(ignore_permissions=True)
 
-	frappe.set_user("Administrator")
-	result = _process(device, logs)
-	status = _write_log(device, device_code, logs, result)
-	return {"status": status, "created": result["created"], "failed": result["failed"], "message": result["message"]}
+    test_name = test_doc.name
 
+    result["test_record_created"] = bool(
+        frappe.db.exists("ToDo", test_name)
+    )
 
-@frappe.whitelist()
-def retry_sync(name: str):
-	"""Replay a failed/partial sync log after fixing the mapping."""
-	if not ({"HR Manager", "HR User", "System Manager"} & set(frappe.get_roles())):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	log = frappe.get_doc(SYNC_LOG, name)
-	device = frappe.get_doc(DEVICE, log.device)
-	logs = json.loads(log.payload or "[]")
-	result = _process(device, logs)
-	status = _write_log(device, log.device_code, logs, result)
-	return {"status": status, "created": result["created"], "failed": result["failed"]}
+    frappe.delete_doc(
+        "ToDo",
+        test_name,
+        ignore_permissions=True
+    )
+
+    result["test_record_deleted"] = not bool(
+        frappe.db.exists("ToDo", test_name)
+    )
+
+    result["success"] = (
+        result["test_record_created"]
+        and result["test_record_deleted"]
+    )
+
+    frappe.response["message"] = result
+    return frappe.response.get("message")
 
 
 @frappe.whitelist()
-def test_device(device_code: str):
-	"""Check that the device exists and return the webhook URL for testing."""
-	if not ({"HR Manager", "HR User", "System Manager"} & set(frappe.get_roles())):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	device = frappe.db.get_value(DEVICE, {"device_code": device_code}, ["name", "is_active", "secret_key"], as_dict=True)
-	if not device:
-		frappe.throw(_("Device not found"))
-	return {
-		"device": device.name,
-		"active": bool(device.is_active),
-		"endpoint": "/api/method/ds_hrms_changes.api.biometric.receive_logs",
-		"token_configured": bool(device.secret_key),
-	}
+def biometric_method_test():
+    current_user = frappe.session.user
+
+    frappe.response["message"] = {
+        "success": True,
+        "current_user": current_user,
+        "request_method": str(frappe.request.method)
+    }
+    return frappe.response.get("message")
+
+
+@frappe.whitelist()
+def biometric_get_device_status():
+
+    # =============================================
+    # DIGITALSWEEP - GET DEVICE STATUS API
+    # =============================================
+
+    current_user = frappe.session.user
+
+    # =============================================
+    # AUTHENTICATION
+    # =============================================
+
+    if current_user == "Guest":
+        frappe.throw("Authentication required")
+
+    # =============================================
+    # AUTHORIZATION
+    # =============================================
+
+    if current_user != "Administrator":
+
+        authorized = frappe.db.exists(
+            "Has Role",
+            {
+                "parent": current_user,
+                "parenttype": "User",
+                "role": "System Manager"
+            }
+        )
+
+        if not authorized:
+            frappe.throw("Unauthorized biometric access")
+
+    # =============================================
+    # REQUEST PARAMETERS
+    # =============================================
+
+    device_id = frappe.form_dict.get("device_id")
+
+    if not device_id:
+        frappe.throw("Device ID is required")
+
+    # =============================================
+    # FETCH DEVICE
+    # =============================================
+
+    if not frappe.db.exists(
+        "Biometric Device",
+        device_id
+    ):
+        frappe.throw("Biometric device not found")
+
+    device = frappe.get_doc(
+        "Biometric Device",
+        device_id
+    )
+
+    # =============================================
+    # DEVICE CONNECTIVITY
+    # =============================================
+
+    online = False
+    heartbeat_age = None
+    device_status = "OFFLINE"
+
+    if device.last_heartbeat:
+
+        heartbeat_age = frappe.utils.time_diff_in_seconds(
+            frappe.utils.now_datetime(),
+            device.last_heartbeat
+        )
+
+        if heartbeat_age >= 0 and heartbeat_age <= 90:
+            online = True
+
+    if not device.enabled:
+
+        device_status = "DISABLED"
+        online = False
+
+    elif online:
+
+        if device.busy or device.active_command:
+            device_status = "BUSY"
+
+        else:
+            device_status = "ONLINE"
+
+    # =============================================
+    # SENSOR STORAGE
+    # =============================================
+
+    capacity = frappe.utils.cint(device.capacity)
+
+    used_slots = frappe.utils.cint(device.used_slots)
+
+    free_slots = frappe.utils.cint(device.free_slots)
+
+    usable_capacity = max(0, capacity - 1)
+
+    usage_percentage = 0
+
+    if capacity > 0:
+
+        usage_percentage = round(
+            (used_slots * 100.0) / capacity,
+            2
+        )
+
+    # =============================================
+    # FINGERPRINT MAPPING STATISTICS
+    # =============================================
+
+    mappings = frappe.get_all(
+        "Fingerprint Mapping",
+        filters={
+            "device": device_id
+        },
+        fields=[
+            "employee",
+            "slot_id"
+        ],
+        limit_page_length=0
+    )
+
+    registered_employees = []
+
+    for mapping in mappings:
+
+        if mapping.employee not in registered_employees:
+
+            registered_employees.append(
+                mapping.employee
+            )
+
+    total_registered_employees = len(
+        registered_employees
+    )
+
+    total_fingerprints = len(mappings)
+
+    # =============================================
+    # DATABASE COUNT COMPARISON
+    # =============================================
+
+    count_matches = (
+        total_fingerprints == used_slots
+    )
+
+    # =============================================
+    # ACTIVE COMMAND INFORMATION
+    # =============================================
+
+    active_command = None
+
+    if device.active_command:
+
+        if frappe.db.exists(
+            "Biometric Device Command",
+            device.active_command
+        ):
+
+            command = frappe.get_doc(
+                "Biometric Device Command",
+                device.active_command
+            )
+
+            if command.device == device_id:
+
+                active_command = {
+                    "command_id": command.name,
+                    "action": command.action,
+                    "status": command.status,
+                    "employee_id": command.employee,
+                    "employee_name": command.employee_name,
+                    "finger": command.finger,
+                    "slot_id": command.slot_id,
+                    "status_message": command.status_message
+                }
+
+                if command.status == "SYNC_REQUIRED":
+
+                    device_status = "SYNC_REQUIRED"
+
+    # =============================================
+    # WIFI SIGNAL QUALITY
+    # =============================================
+
+    wifi_rssi = frappe.utils.cint(device.wifi_rssi)
+
+    wifi_quality = "Unknown"
+
+    if online and wifi_rssi < 0:
+
+        if wifi_rssi >= -50:
+
+            wifi_quality = "Excellent"
+
+        elif wifi_rssi >= -60:
+
+            wifi_quality = "Very Good"
+
+        elif wifi_rssi >= -70:
+
+            wifi_quality = "Good"
+
+        elif wifi_rssi >= -80:
+
+            wifi_quality = "Weak"
+
+        else:
+
+            wifi_quality = "Poor"
+
+    # =============================================
+    # RETURN RESPONSE
+    # =============================================
+
+    frappe.response["message"] = {
+
+        "success": True,
+
+        "device_id": device.device_id,
+
+        "device_name": device.device_name,
+
+        "enabled": bool(device.enabled),
+
+        "online": online,
+
+        "status": device_status,
+
+        "busy": bool(
+            device.busy or device.active_command
+        ),
+
+        "ip_address": device.ip_address,
+
+        "sensor": device.sensor,
+
+        "capacity": capacity,
+
+        "usable_capacity": usable_capacity,
+
+        "used_slots": used_slots,
+
+        "free_slots": free_slots,
+
+        "usage_percentage": usage_percentage,
+
+        "wifi_rssi": wifi_rssi,
+
+        "wifi_quality": wifi_quality,
+
+        "last_heartbeat": (
+            str(device.last_heartbeat)
+            if device.last_heartbeat
+            else None
+        ),
+
+        "heartbeat_age_seconds": heartbeat_age,
+
+        "firmware_version": device.firmware_version,
+
+        "total_registered_employees":
+            total_registered_employees,
+
+        "total_fingerprints":
+            total_fingerprints,
+
+        "count_matches": count_matches,
+
+        "active_command": active_command
+
+    }
+    return frappe.response.get("message")
+
+
+@frappe.whitelist()
+def biometric_get_fingerprints():
+
+    # =============================================
+    # DIGITALSWEEP - GET EMPLOYEE FINGERPRINTS API
+    # =============================================
+
+    current_user = frappe.session.user
+
+    # =============================================
+    # AUTHENTICATION
+    # =============================================
+
+    if current_user == "Guest":
+        frappe.throw("Authentication required")
+
+    # =============================================
+    # AUTHORIZATION
+    # =============================================
+
+    if current_user != "Administrator":
+
+        authorized = frappe.db.exists(
+            "Has Role",
+            {
+                "parent": current_user,
+                "parenttype": "User",
+                "role": "System Manager"
+            }
+        )
+
+        if not authorized:
+            frappe.throw("Unauthorized biometric access")
+
+    # =============================================
+    # REQUEST PARAMETERS
+    # =============================================
+
+    device_id = frappe.form_dict.get("device_id")
+    employee_id = frappe.form_dict.get("employee_id")
+
+    if not device_id:
+        frappe.throw("Device ID is required")
+
+    if not employee_id:
+        frappe.throw("Employee ID is required")
+
+    # =============================================
+    # VALIDATE DEVICE
+    # =============================================
+
+    if not frappe.db.exists(
+        "Biometric Device",
+        device_id
+    ):
+        frappe.throw("Biometric device not found")
+
+    # =============================================
+    # VALIDATE EMPLOYEE
+    # =============================================
+
+    if not frappe.db.exists(
+        "Employee",
+        employee_id
+    ):
+        frappe.throw("Employee not found")
+
+    employee = frappe.get_doc(
+        "Employee",
+        employee_id
+    )
+
+    # =============================================
+    # FETCH REGISTERED FINGERPRINTS
+    # =============================================
+
+    fingerprints = frappe.get_all(
+        "Fingerprint Mapping",
+        filters={
+            "device": device_id,
+            "employee": employee_id
+        },
+        fields=[
+            "name",
+            "finger",
+            "slot_id",
+            "registered_on",
+            "registered_by"
+        ],
+        order_by="slot_id asc",
+        limit_page_length=0
+    )
+
+    # =============================================
+    # CALCULATE REGISTERED FINGERS
+    # =============================================
+
+    valid_fingers = [
+        "Left Thumb",
+        "Left Index",
+        "Left Middle",
+        "Left Ring",
+        "Left Little",
+        "Right Thumb",
+        "Right Index",
+        "Right Middle",
+        "Right Ring",
+        "Right Little"
+    ]
+
+    registered_fingers = []
+
+    for fingerprint in fingerprints:
+
+        registered_fingers.append(
+            fingerprint.finger
+        )
+
+    available_fingers = []
+
+    for finger_name in valid_fingers:
+
+        if finger_name not in registered_fingers:
+
+            available_fingers.append(
+                finger_name
+            )
+
+    # =============================================
+    # RETURN RESPONSE
+    # =============================================
+
+    frappe.response["message"] = {
+        "success": True,
+        "device_id": device_id,
+        "employee_id": employee_id,
+        "employee_name": employee.employee_name,
+        "total_registered": len(fingerprints),
+        "total_available": len(available_fingers),
+        "registered_fingers": registered_fingers,
+        "available_fingers": available_fingers,
+        "fingerprints": fingerprints
+    }
+    return frappe.response.get("message")
+
+
+@frappe.whitelist()
+def biometric_update_command():
+
+    # =============================================
+    # DIGITALSWEEP - BIOMETRIC UPDATE COMMAND API
+    # =============================================
+
+    current_user = frappe.session.user
+
+    if current_user == "Guest":
+        frappe.throw("Authentication required")
+
+
+    # =============================================
+    # REQUEST PARAMETERS
+    # =============================================
+
+    device_id = frappe.form_dict.get("device_id")
+    command_id = frappe.form_dict.get("command_id")
+    new_status = frappe.form_dict.get("status")
+
+    status_message = str(
+        frappe.form_dict.get("status_message") or ""
+    )[:500]
+
+    reported_slot = frappe.utils.cint(
+        frappe.form_dict.get("slot_id", 0)
+    )
+
+    if not device_id or not command_id:
+        frappe.throw("Device ID and Command ID required")
+
+    # =============================================
+    # DEVICE AUTHENTICATION
+    # =============================================
+
+    if not frappe.db.exists("Biometric Device", device_id):
+        frappe.throw("Unknown biometric device")
+
+    device = frappe.get_doc(
+        "Biometric Device",
+        device_id
+    )
+
+    if device.api_user != current_user:
+        frappe.throw("Unauthorized device access")
+
+    if not device.enabled:
+        frappe.throw("Biometric device is disabled")
+
+    # =============================================
+    # COMMAND VALIDATION
+    # =============================================
+
+    if not frappe.db.exists(
+        "Biometric Device Command",
+        command_id
+    ):
+        frappe.throw("Command not found")
+
+    command = frappe.get_doc(
+        "Biometric Device Command",
+        command_id
+    )
+
+    if command.device != device_id:
+        frappe.throw("Command belongs to another device")
+
+    valid_statuses = [
+        "SCANNING_FIRST",
+        "REMOVE_FINGER",
+        "SCANNING_SECOND",
+        "STORING",
+        "DELETING",
+        "COMPLETED",
+        "FAILED",
+        "SYNC_REQUIRED"
+    ]
+
+    if new_status not in valid_statuses:
+        frappe.throw("Invalid command status")
+
+    # =============================================
+    # HANDLE REPEATED COMPLETION REPORTS
+    # =============================================
+
+    if command.status == "COMPLETED":
+
+        if new_status != "COMPLETED":
+            frappe.throw("Command already completed")
+
+        if reported_slot != command.slot_id:
+            frappe.throw("Slot ID mismatch")
+
+        frappe.response["message"] = {
+            "accepted": True,
+            "command_id": command_id,
+            "status": "COMPLETED"
+        }
+
+    else:
+
+        # =========================================
+        # VERIFY ACTIVE COMMAND
+        # =========================================
+
+        if device.active_command != command_id:
+            frappe.throw("Command is not active")
+
+        if command.status in [
+            "FAILED",
+            "CANCELLED",
+            "SYNC_REQUIRED"
+        ]:
+            frappe.throw("Command requires review")
+
+        if command.action not in ["REGISTER", "DELETE"]:
+            frappe.throw("Unsupported command action")
+
+        # =========================================
+        # VALIDATE SLOT
+        # =========================================
+
+        if command.slot_id <= 0:
+            frappe.throw("Invalid allocated slot")
+
+        if command.slot_id >= device.capacity:
+            frappe.throw("Slot outside sensor range")
+
+        if reported_slot and reported_slot != command.slot_id:
+            frappe.throw("Reported slot does not match command")
+
+        # =========================================
+        # VALIDATE STATUS TRANSITION
+        # =========================================
+
+        transitions = {}
+
+        if command.action == "REGISTER":
+
+            transitions = {
+                "PROCESSING": [
+                    "SCANNING_FIRST",
+                    "FAILED",
+                    "SYNC_REQUIRED"
+                ],
+                "SCANNING_FIRST": [
+                    "REMOVE_FINGER",
+                    "FAILED",
+                    "SYNC_REQUIRED"
+                ],
+                "REMOVE_FINGER": [
+                    "SCANNING_SECOND",
+                    "FAILED",
+                    "SYNC_REQUIRED"
+                ],
+                "SCANNING_SECOND": [
+                    "STORING",
+                    "FAILED",
+                    "SYNC_REQUIRED"
+                ],
+                "STORING": [
+                    "COMPLETED",
+                    "FAILED",
+                    "SYNC_REQUIRED"
+                ]
+            }
+
+        elif command.action == "DELETE":
+
+            transitions = {
+                "PROCESSING": [
+                    "DELETING",
+                    "FAILED",
+                    "SYNC_REQUIRED"
+                ],
+                "DELETING": [
+                    "COMPLETED",
+                    "FAILED",
+                    "SYNC_REQUIRED"
+                ]
+            }
+
+        allowed = transitions.get(command.status, [])
+
+        if new_status != command.status:
+            if new_status not in allowed:
+                frappe.throw("Invalid command status transition")
+
+        if new_status == "COMPLETED":
+            if reported_slot != command.slot_id:
+                frappe.throw("Completion requires matching slot ID")
+
+        # =========================================
+        # PREPARE MAPPING KEYS
+        # =========================================
+
+        mapping_key = (
+            device_id + "|" +
+            command.employee + "|" +
+            command.finger
+        )
+
+        slot_key = (
+            device_id + "|" +
+            str(command.slot_id)
+        )
+
+        final_status = new_status
+        final_message = status_message
+
+        # =========================================
+        # SUCCESSFUL REGISTRATION
+        # =========================================
+
+        if new_status == "COMPLETED":
+
+            if command.action == "REGISTER":
+
+                existing_mapping = frappe.db.exists(
+                    "Fingerprint Mapping",
+                    {
+                        "mapping_key": mapping_key
+                    }
+                )
+
+                existing_slot = frappe.db.exists(
+                    "Fingerprint Mapping",
+                    {
+                        "slot_key": slot_key
+                    }
+                )
+
+                if existing_mapping or existing_slot:
+
+                    final_status = "SYNC_REQUIRED"
+                    final_message = (
+                        "Fingerprint mapping conflict. "
+                        "Manual verification required."
+                    )
+
+                else:
+
+                    mapping = frappe.get_doc({
+                        "doctype": "Fingerprint Mapping",
+                        "employee": command.employee,
+                        "employee_name": command.employee_name,
+                        "device": device_id,
+                        "finger": command.finger,
+                        "slot_id": command.slot_id,
+                        "mapping_key": mapping_key,
+                        "slot_key": slot_key,
+                        "registered_on": frappe.utils.now_datetime(),
+                        "registered_by": command.requested_by
+                    })
+
+                    mapping.insert(ignore_permissions=True)
+
+            # =====================================
+            # SUCCESSFUL DELETION
+            # =====================================
+
+            elif command.action == "DELETE":
+
+                mapping_name = frappe.db.get_value(
+                    "Fingerprint Mapping",
+                    {
+                        "device": device_id,
+                        "employee": command.employee,
+                        "finger": command.finger,
+                        "slot_id": command.slot_id
+                    },
+                    "name"
+                )
+
+                if mapping_name:
+
+                    frappe.delete_doc(
+                        "Fingerprint Mapping",
+                        mapping_name,
+                        ignore_permissions=True
+                    )
+
+                else:
+
+                    final_status = "SYNC_REQUIRED"
+                    final_message = (
+                        "Fingerprint mapping not found. "
+                        "Manual verification required."
+                    )
+
+        # =========================================
+        # HANDLE UNCERTAIN SENSOR OPERATIONS
+        # =========================================
+
+        if new_status == "FAILED":
+
+            if command.status in ["STORING", "DELETING"]:
+
+                final_status = "SYNC_REQUIRED"
+
+                final_message = (
+                    "Sensor operation requires verification. "
+                    + status_message
+                )
+
+        # =========================================
+        # UPDATE COMMAND RECORD
+        # =========================================
+
+        command.status = final_status
+        command.status_message = final_message
+        command.last_updated_on = frappe.utils.now_datetime()
+
+        if final_status in ["FAILED", "SYNC_REQUIRED"]:
+            command.error_message = final_message
+
+        if final_status in ["COMPLETED", "FAILED"]:
+            command.completed_on = frappe.utils.now_datetime()
+
+        command.save(ignore_permissions=True)
+
+        # =========================================
+        # RELEASE DEVICE AFTER TERMINAL STATUS
+        # =========================================
+
+        if final_status in ["COMPLETED", "FAILED"]:
+
+            frappe.db.set_value(
+                "Biometric Device",
+                device_id,
+                {
+                    "active_command": None,
+                    "busy": 0
+                }
+            )
+
+        # Keep active command reserved when
+        # synchronization is required.
+
+        # =========================================
+        # RESPONSE TO ESP32
+        # =========================================
+
+        frappe.response["message"] = {
+            "accepted": final_status == new_status,
+            "command_id": command_id,
+            "status": final_status,
+            "status_message": final_message,
+            "slot_id": command.slot_id
+        }
+    return frappe.response.get("message")
+
+
+@frappe.whitelist()
+def biometric_create_command():
+    doc = frappe.new_doc("Biometric Device Command")
+
+    # =============================================
+    # DIGITALSWEEP - BIOMETRIC COMMAND VALIDATION
+    # Document Event: Before Insert
+    # =============================================
+
+    current_user = frappe.session.user
+
+    # =============================================
+    # AUTHENTICATION AND AUTHORIZATION
+    # =============================================
+
+    if current_user == "Guest":
+        frappe.throw("Authentication required")
+
+    if current_user != "Administrator":
+
+        authorized = frappe.db.exists(
+            "Has Role",
+            {
+                "parent": current_user,
+                "parenttype": "User",
+                "role": "System Manager"
+            }
+        )
+
+        if not authorized:
+            frappe.throw("Unauthorized biometric operation")
+
+    # =============================================
+    # COMMAND PARAMETERS
+    # =============================================
+
+    device_id = doc.device
+    employee_id = doc.employee
+    action = doc.action
+    finger_name = doc.finger
+
+    valid_fingers = [
+        "Left Thumb",
+        "Left Index",
+        "Left Middle",
+        "Left Ring",
+        "Left Little",
+        "Right Thumb",
+        "Right Index",
+        "Right Middle",
+        "Right Ring",
+        "Right Little"
+    ]
+
+    # =============================================
+    # BASIC VALIDATION
+    # =============================================
+
+    if not device_id:
+        frappe.throw("Device ID is required")
+
+    if not employee_id:
+        frappe.throw("Employee ID is required")
+
+    if action not in ["REGISTER", "DELETE"]:
+        frappe.throw("Unsupported biometric action")
+
+    if finger_name not in valid_fingers:
+        frappe.throw("Invalid finger selection")
+
+    if not frappe.db.exists(
+        "Biometric Device",
+        device_id
+    ):
+        frappe.throw("Biometric device not found")
+
+    if not frappe.db.exists(
+        "Employee",
+        employee_id
+    ):
+        frappe.throw("Employee not found")
+
+    device = frappe.get_doc(
+        "Biometric Device",
+        device_id
+    )
+
+    employee = frappe.get_doc(
+        "Employee",
+        employee_id
+    )
+
+    # =============================================
+    # DEVICE VALIDATION
+    # =============================================
+
+    if not device.enabled:
+        frappe.throw("Biometric device is disabled")
+
+    if not device.last_heartbeat:
+        frappe.throw("Device has not connected yet")
+
+    heartbeat_age = frappe.utils.time_diff_in_seconds(
+        frappe.utils.now_datetime(),
+        device.last_heartbeat
+    )
+
+    if heartbeat_age < 0 or heartbeat_age > 90:
+        frappe.throw("Biometric device is offline")
+
+    if device.busy or device.active_command:
+        frappe.throw("Biometric device is busy")
+
+    # =============================================
+    # EMPLOYEE VALIDATION
+    # =============================================
+
+    if action == "REGISTER":
+
+        if employee.status != "Active":
+            frappe.throw("Employee is not active")
+
+    # =============================================
+    # CHECK ACTIVE COMMANDS
+    # =============================================
+
+    active_statuses = [
+        "PENDING",
+        "PROCESSING",
+        "SCANNING_FIRST",
+        "REMOVE_FINGER",
+        "SCANNING_SECOND",
+        "STORING",
+        "DELETING",
+        "SYNC_REQUIRED"
+    ]
+
+    active_command = frappe.db.exists(
+        "Biometric Device Command",
+        {
+            "device": device_id,
+            "status": ["in", active_statuses]
+        }
+    )
+
+    if active_command:
+        frappe.throw(
+            "Another biometric command is pending "
+            "or requires attention"
+        )
+
+    # =============================================
+    # SENSOR CAPACITY
+    # =============================================
+
+    capacity = frappe.utils.cint(
+        device.capacity
+    )
+
+    used_slots = frappe.utils.cint(
+        device.used_slots
+    )
+
+    if capacity <= 1:
+        frappe.throw("Invalid sensor capacity")
+
+    if used_slots < 0 or used_slots > capacity:
+        frappe.throw("Invalid sensor slot count")
+
+    # =============================================
+    # CHECK DATABASE CONSISTENCY
+    # =============================================
+
+    mapping_count = frappe.db.count(
+        "Fingerprint Mapping",
+        {
+            "device": device_id
+        }
+    )
+
+    if mapping_count != used_slots:
+
+        frappe.throw(
+            "Fingerprint database count mismatch. "
+            "Synchronization required."
+        )
+
+    # =============================================
+    # CHECK EXISTING FINGERPRINT
+    # =============================================
+
+    existing_mapping = frappe.db.get_value(
+        "Fingerprint Mapping",
+        {
+            "device": device_id,
+            "employee": employee_id,
+            "finger": finger_name
+        },
+        ["name", "slot_id"],
+        as_dict=True
+    )
+
+    slot_id = 0
+
+    # =============================================
+    # REGISTRATION VALIDATION
+    # =============================================
+
+    if action == "REGISTER":
+
+        if existing_mapping:
+
+            frappe.throw(
+                "Selected finger is already registered"
+            )
+
+        # Slot zero is reserved
+
+        if used_slots >= capacity - 1:
+
+            frappe.throw(
+                "Fingerprint sensor is full"
+            )
+
+        # Slot will be assigned during polling
+
+        slot_id = 0
+
+    # =============================================
+    # DELETION VALIDATION
+    # =============================================
+
+    elif action == "DELETE":
+
+        if not existing_mapping:
+
+            frappe.throw(
+                "Selected finger is not registered"
+            )
+
+        slot_id = frappe.utils.cint(
+            existing_mapping.slot_id
+        )
+
+        if slot_id <= 0 or slot_id >= capacity:
+
+            frappe.throw(
+                "Invalid fingerprint slot"
+            )
+
+    # =============================================
+    # INITIALIZE COMMAND
+    # =============================================
+
+    now = frappe.utils.now_datetime()
+
+    doc.status = "PENDING"
+
+    doc.employee_name = employee.employee_name
+
+    doc.attendance_device_id = (
+        employee.attendance_device_id
+    )
+
+    doc.slot_id = slot_id
+
+    doc.requested_by = current_user
+
+    doc.requested_on = now
+
+    doc.last_updated_on = now
+
+    doc.started_on = None
+
+    doc.completed_on = None
+
+    doc.error_message = ""
+
+    doc.status_message = (
+        "Waiting for biometric device"
+    )
+    doc.insert(ignore_permissions=True)
+
+    return frappe.response.get("message")
+
+
+@frappe.whitelist()
+def biometric_get_command():
+
+    # =============================================
+    # DIGITALSWEEP - COMMAND AVAILABILITY API
+    # =============================================
+
+    current_user = frappe.session.user
+
+    if current_user == "Guest":
+        frappe.throw("Authentication required")
+
+    device_id = frappe.form_dict.get("device_id")
+
+    if not device_id:
+        frappe.throw("Device ID required")
+
+    # =============================================
+    # DEVICE AUTHENTICATION
+    # =============================================
+
+    if not frappe.db.exists(
+        "Biometric Device",
+        device_id
+    ):
+        frappe.throw("Unknown biometric device")
+
+    device = frappe.get_doc(
+        "Biometric Device",
+        device_id
+    )
+
+    if device.api_user != current_user:
+        frappe.throw("Unauthorized device access")
+
+    if not device.enabled:
+        frappe.throw("Biometric device is disabled")
+
+    # =============================================
+    # DEFAULT RESPONSE
+    # =============================================
+
+    response = {
+        "success": True,
+        "device_id": device_id,
+        "command_available": False,
+        "busy": False,
+        "sync_required": False
+    }
+
+    # =============================================
+    # CHECK ACTIVE COMMAND
+    # =============================================
+
+    if device.active_command:
+
+        response["busy"] = True
+
+        active_status = frappe.db.get_value(
+            "Biometric Device Command",
+            device.active_command,
+            "status"
+        )
+
+        if active_status == "SYNC_REQUIRED":
+            response["sync_required"] = True
+
+    elif device.busy:
+
+        response["busy"] = True
+
+    else:
+
+        active_statuses = [
+            "PROCESSING",
+            "SCANNING_FIRST",
+            "REMOVE_FINGER",
+            "SCANNING_SECOND",
+            "STORING",
+            "DELETING",
+            "SYNC_REQUIRED"
+        ]
+
+        existing_active = frappe.db.exists(
+            "Biometric Device Command",
+            {
+                "device": device_id,
+                "status": ["in", active_statuses]
+            }
+        )
+
+        if existing_active:
+
+            response["busy"] = True
+
+            active_status = frappe.db.get_value(
+                "Biometric Device Command",
+                existing_active,
+                "status"
+            )
+
+            if active_status == "SYNC_REQUIRED":
+                response["sync_required"] = True
+
+        else:
+
+            pending_command = frappe.db.exists(
+                "Biometric Device Command",
+                {
+                    "device": device_id,
+                    "status": "PENDING"
+                }
+            )
+
+            if pending_command:
+                response["command_available"] = True
+
+    # =============================================
+    # RETURN RESPONSE
+    # =============================================
+
+    frappe.response["message"] = response
+    return frappe.response.get("message")
+
+
+@frappe.whitelist()
+def biometric_heartbeat():
+
+    # ==================================================
+    # DIGITALSWEEP - BIOMETRIC HEARTBEAT
+    # Version 2.2
+    # ==================================================
+
+    current_user = frappe.session.user
+
+    device_id = frappe.form_dict.get("device_id")
+
+    # ==================================================
+    # AUTHENTICATION
+    # ==================================================
+
+    if current_user == "Guest":
+        frappe.throw("Authentication required")
+
+    if not device_id:
+        frappe.throw("Device ID is required")
+
+    if not frappe.db.exists(
+        "Biometric Device",
+        device_id
+    ):
+        frappe.throw("Unknown biometric device")
+
+    # ==================================================
+    # LOCK DEVICE RECORD
+    # ==================================================
+
+    device = frappe.db.get_value(
+        "Biometric Device",
+        device_id,
+        [
+            "name",
+            "api_user",
+            "enabled",
+            "active_command"
+        ],
+        as_dict=True,
+        for_update=True
+    )
+
+    if not device:
+        frappe.throw("Device not found")
+
+    if device.api_user != current_user:
+        frappe.throw("Unauthorized device access")
+
+    if not device.enabled:
+        frappe.throw("Biometric device is disabled")
+
+    # ==================================================
+    # READ SENSOR INFORMATION
+    # ==================================================
+
+    capacity = frappe.utils.cint(
+        frappe.form_dict.get("capacity", 0)
+    )
+
+    used_slots = frappe.utils.cint(
+        frappe.form_dict.get("used_slots", 0)
+    )
+
+    wifi_rssi = frappe.utils.cint(
+        frappe.form_dict.get("wifi_rssi", 0)
+    )
+
+    reported_busy = frappe.utils.cint(
+        frappe.form_dict.get("busy", 0)
+    )
+
+    firmware_version = str(
+        frappe.form_dict.get("firmware_version") or ""
+    )[:50]
+
+    ip_address = str(
+        frappe.form_dict.get("ip_address") or ""
+    )[:100]
+
+    sensor = str(
+        frappe.form_dict.get("sensor") or "R307"
+    )[:50]
+
+    # ==================================================
+    # VALIDATION
+    # ==================================================
+
+    if capacity <= 0:
+        frappe.throw("Invalid sensor capacity")
+
+    if used_slots < 0 or used_slots > capacity:
+        frappe.throw("Invalid used slot count")
+
+    if reported_busy not in [0, 1]:
+        frappe.throw("Invalid busy status")
+
+    # ==================================================
+    # PRESERVE ACTIVE COMMAND RESERVATION
+    # ==================================================
+
+    busy = 0
+
+    if device.active_command or reported_busy:
+        busy = 1
+
+    free_slots = capacity - used_slots
+
+    now = frappe.utils.now_datetime()
+
+    # ==================================================
+    # UPDATE HEARTBEAT FIELDS ONLY
+    # ==================================================
+
+    values = {
+        "ip_address": ip_address,
+        "sensor": sensor,
+        "capacity": capacity,
+        "used_slots": used_slots,
+        "free_slots": free_slots,
+        "wifi_rssi": wifi_rssi,
+        "busy": busy,
+        "last_heartbeat": now
+    }
+
+    if firmware_version:
+        values["firmware_version"] = firmware_version
+
+    frappe.db.set_value(
+        "Biometric Device",
+        device_id,
+        values
+    )
+
+    # ==================================================
+    # DETERMINE DEVICE STATUS
+    # ==================================================
+
+    device_status = "ONLINE"
+
+    if busy:
+        device_status = "BUSY"
+
+    # ==================================================
+    # RETURN RESPONSE
+    # ==================================================
+
+    frappe.response["message"] = {
+        "success": True,
+        "device_id": device_id,
+        "status": device_status,
+        "capacity": capacity,
+        "used_slots": used_slots,
+        "free_slots": free_slots,
+        "busy": busy,
+        "firmware_version": firmware_version,
+        "active_command": device.active_command,
+        "last_heartbeat": str(now)
+    }
+
+    # ==================================================
+    # END
+    # ==================================================
+    return frappe.response.get("message")
+

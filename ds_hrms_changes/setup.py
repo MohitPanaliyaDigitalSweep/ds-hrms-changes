@@ -185,14 +185,18 @@ def add_sidebar_links():
 
 
 def ensure_biometric_user():
-	"""Create the device API user matching the ESP32 firmware credentials."""
-	if not frappe.db.exists("Role", "Biometric Device"):
-		frappe.get_doc({"doctype": "Role", "role_name": "Biometric Device", "desk_access": 0}).insert(
-			ignore_permissions=True
-		)
-	email = "biometric.device@digital-sweep.com"
+	"""Create the device API user/role matching the ESP32 firmware credentials."""
+	if not frappe.db.exists("Role", "Biometric Device API"):
+		frappe.get_doc(
+			{"doctype": "Role", "role_name": "Biometric Device API", "desk_access": 0}
+		).insert(ignore_permissions=True)
+	email = "biometric@digital-sweep.com"
+	# Remove the earlier test user so the firmware API key stays unique.
+	old = frappe.db.get_value("User", {"api_key": "1c81fe4e6ccd43c"})
+	if old and old != email and frappe.db.exists("User", old):
+		frappe.delete_doc("User", old, force=True, ignore_permissions=True)
 	if not frappe.db.exists("User", email):
-		user = frappe.get_doc(
+		frappe.get_doc(
 			{
 				"doctype": "User",
 				"email": email,
@@ -201,10 +205,25 @@ def ensure_biometric_user():
 				"send_welcome_email": 0,
 				"api_key": "1c81fe4e6ccd43c",
 				"api_secret": "a8909ffb82f65f0",
-				"roles": [{"role": "Biometric Device"}],
+				"roles": [{"role": "Biometric Device API"}],
 			}
-		)
-		user.insert(ignore_permissions=True)
+		).insert(ignore_permissions=True)
+
+
+def ensure_fingerprint_webpage():
+	"""Ship the Fingerprint Registration web page with the custom app."""
+	import json
+
+	fixture = Path(frappe.get_app_path("ds_hrms_changes")) / "fixtures" / "fingerprint_registration.json"
+	if not fixture.exists():
+		return
+	values = json.loads(fixture.read_text())
+	if frappe.db.exists("Web Page", values["name"]):
+		page = frappe.get_doc("Web Page", values["name"])
+	else:
+		page = frappe.get_doc(values)
+	page.update(values)
+	page.save(ignore_permissions=True)
 
 
 def add_biometric_navigation():
@@ -234,16 +253,19 @@ def add_biometric_navigation():
 	items = [
 		("Section Break", "DocType", None, "Devices"),
 		("Link", "DocType", "Biometric Device", "Biometric Device"),
-		("Link", "DocType", "Biometric Sync Log", "Sync Log"),
 		("Link", "DocType", "Biometric Device Request", "Device Requests"),
 		("Section Break", "DocType", None, "Fingerprints"),
-		("Link", "DocType", "Biometric Fingerprint Mapping", "Fingerprint Mapping"),
-		("Link", "DocType", "Biometric Command", "Device Commands"),
+		("Link", "DocType", "Fingerprint Mapping", "Fingerprint Mapping"),
+		("Link", "DocType", "Biometric Device Command", "Device Commands"),
 		("Section Break", "DocType", None, "Sync"),
 		("Link", "Page", "biometric-sync", "Test & Sync"),
 		("Link", "DocType", "Employee Checkin", "Employee Checkin"),
 	]
-	changed = False
+	# Drop links to doctypes that were replaced by the server-port.
+	stale = {"Biometric Sync Log", "Biometric Fingerprint Mapping", "Biometric Command"}
+	existing_links = {row.link_to for row in sidebar.items}
+	changed = bool(stale & existing_links)
+	sidebar.items = [row for row in sidebar.items if row.link_to not in stale]
 	for type_, link_type, link_to, label in items:
 		if any(row.label == label for row in sidebar.items):
 			continue
