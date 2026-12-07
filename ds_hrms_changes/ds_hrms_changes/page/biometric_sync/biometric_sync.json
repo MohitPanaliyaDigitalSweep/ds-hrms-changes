@@ -12,12 +12,6 @@
  "page_name": "biometric-sync",
  "roles": [
   {
-   "role": "HR Manager"
-  },
-  {
-   "role": "HR User"
-  },
-  {
    "role": "System Manager"
   }
  ],
