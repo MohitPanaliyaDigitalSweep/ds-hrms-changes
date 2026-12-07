@@ -210,6 +210,25 @@ def ensure_biometric_user():
 		).insert(ignore_permissions=True)
 
 
+def ensure_biometric_server_scripts():
+	"""Create the original Server Script records in the local site."""
+	import json
+
+	fixture = Path(frappe.get_app_path("ds_hrms_changes")) / "fixtures" / "biometric_server_scripts.json"
+	if not fixture.exists():
+		return
+	for values in json.loads(fixture.read_text()):
+		name = values.get("name")
+		if not name:
+			continue
+		if frappe.db.exists("Server Script", name):
+			doc = frappe.get_doc("Server Script", name)
+		else:
+			doc = frappe.get_doc(values)
+		doc.update(values)
+		doc.save(ignore_permissions=True)
+
+
 def ensure_fingerprint_webpage():
 	"""Ship the Fingerprint Registration web page with the custom app."""
 	import json
