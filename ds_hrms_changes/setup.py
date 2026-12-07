@@ -184,6 +184,80 @@ def add_sidebar_links():
 		performance.save(ignore_permissions=True)
 
 
+def ensure_biometric_user():
+	"""Create the device API user matching the ESP32 firmware credentials."""
+	if not frappe.db.exists("Role", "Biometric Device"):
+		frappe.get_doc({"doctype": "Role", "role_name": "Biometric Device", "desk_access": 0}).insert(
+			ignore_permissions=True
+		)
+	email = "biometric.device@digital-sweep.com"
+	if not frappe.db.exists("User", email):
+		user = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": email,
+				"first_name": "Biometric Device",
+				"user_type": "System User",
+				"send_welcome_email": 0,
+				"api_key": "1c81fe4e6ccd43c",
+				"api_secret": "a8909ffb82f65f0",
+				"roles": [{"role": "Biometric Device"}],
+			}
+		)
+		user.insert(ignore_permissions=True)
+
+
+def add_biometric_navigation():
+	"""A Biometric Devices sidebar plus a dock entry on the HR dock."""
+	if not frappe.db.exists("Sidebar", "Biometric Devices"):
+		sidebar = frappe.get_doc(
+			{
+				"doctype": "Sidebar",
+				"title": "Biometric Devices",
+				"module": "DS HRMS Changes",
+				"app": "ds_hrms_changes",
+				"items": [],
+			}
+		)
+	else:
+		sidebar = frappe.get_doc("Sidebar", "Biometric Devices")
+
+	items = [
+		("Section Break", "DocType", None, "Devices"),
+		("Link", "DocType", "Biometric Device", "Biometric Device"),
+		("Link", "DocType", "Biometric Sync Log", "Sync Log"),
+		("Link", "DocType", "Biometric Device Request", "Device Requests"),
+		("Section Break", "DocType", None, "Fingerprints"),
+		("Link", "DocType", "Biometric Fingerprint Mapping", "Fingerprint Mapping"),
+		("Link", "DocType", "Biometric Command", "Device Commands"),
+		("Section Break", "DocType", None, "Sync"),
+		("Link", "Page", "biometric-sync", "Test & Sync"),
+		("Link", "DocType", "Employee Checkin", "Employee Checkin"),
+	]
+	changed = False
+	for type_, link_type, link_to, label in items:
+		if any(row.label == label for row in sidebar.items):
+			continue
+		sidebar.append("items", {"type": type_, "link_type": link_type, "link_to": link_to, "label": label})
+		changed = True
+	if changed:
+		sidebar.save(ignore_permissions=True)
+
+	if frappe.db.exists("Dock", "hrms"):
+		dock = frappe.get_doc("Dock", "hrms")
+		if not any(row.link_type == "Sidebar" and row.link_to == "Biometric Devices" for row in dock.items):
+			dock.append(
+				"items",
+				{
+					"link_type": "Sidebar",
+					"link_to": "Biometric Devices",
+					"title": "Biometric Devices",
+					"icon": "time-clock-soft",
+				},
+			)
+			dock.save(ignore_permissions=True)
+
+
 def apply_hrms_frontend_overrides(built_apps=None):
 	"""Re-apply our overrides of HRMS Vue files after HRMS is restored/upgraded."""
 	app_path = Path(frappe.get_app_path("ds_hrms_changes"))

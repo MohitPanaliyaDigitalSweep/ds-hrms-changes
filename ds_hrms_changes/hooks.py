@@ -296,6 +296,12 @@ has_permission = {
 	"Overtime Request": "ds_hrms_changes.ds_hrms_changes.doctype.overtime_request.overtime_request.has_permission",
 }
 
+# Short method names used by the ESP32 firmware (v4.1).
+override_whitelisted_methods = {
+	"biometric_heartbeat": "ds_hrms_changes.api.biometric.heartbeat",
+	"biometric_get_command": "ds_hrms_changes.api.biometric.get_command",
+}
+
 # Auto-create Overtime Requests from check-out punches.
 doc_events = {
 	"Employee Checkin": {
@@ -308,6 +314,8 @@ doc_events = {
 after_migrate = [
 	"ds_hrms_changes.setup.create_ds_custom_fields",
 	"ds_hrms_changes.setup.add_sidebar_links",
+	"ds_hrms_changes.setup.add_biometric_navigation",
+	"ds_hrms_changes.setup.ensure_biometric_user",
 	"ds_hrms_changes.setup.apply_hrms_frontend_overrides",
 ]
 

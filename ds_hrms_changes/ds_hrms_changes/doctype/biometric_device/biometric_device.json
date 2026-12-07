@@ -1,0 +1,234 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:device_code",
+ "creation": "2026-12-07 06:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "device_name",
+  "device_code",
+  "serial_number",
+  "column_break",
+  "ip_address",
+  "port",
+  "location",
+  "is_active",
+  "capacity",
+  "sensor",
+  "firmware_version",
+  "backend_version",
+  "used_slots",
+  "wifi_rssi",
+  "busy",
+  "sync_required",
+  "last_command_id",
+  "secret_section",
+  "secret_key",
+  "last_sync_section",
+  "last_sync_at",
+  "last_sync_status",
+  "users_section",
+  "users",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "device_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Device Name",
+   "reqd": 1
+  },
+  {
+   "description": "Unique code used by the device when pushing logs.",
+   "fieldname": "device_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Device Code",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "serial_number",
+   "fieldtype": "Data",
+   "label": "Serial Number"
+  },
+  {
+   "fieldname": "column_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ip_address",
+   "fieldtype": "Data",
+   "label": "IP Address"
+  },
+  {
+   "default": "4370",
+   "fieldname": "port",
+   "fieldtype": "Int",
+   "label": "Port"
+  },
+  {
+   "fieldname": "location",
+   "fieldtype": "Data",
+   "label": "Location"
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Active"
+  },
+  {
+   "default": "0",
+   "fieldname": "capacity",
+   "fieldtype": "Int",
+   "label": "Sensor Capacity"
+  },
+  {
+   "default": "R307",
+   "fieldname": "sensor",
+   "fieldtype": "Data",
+   "label": "Sensor Model"
+  },
+  {
+   "fieldname": "firmware_version",
+   "fieldtype": "Data",
+   "label": "Firmware Version"
+  },
+  {
+   "default": "4.1",
+   "fieldname": "backend_version",
+   "fieldtype": "Data",
+   "label": "Backend Version"
+  },
+  {
+   "default": "0",
+   "fieldname": "used_slots",
+   "fieldtype": "Int",
+   "label": "Used Slots"
+  },
+  {
+   "fieldname": "wifi_rssi",
+   "fieldtype": "Data",
+   "label": "WiFi RSSI"
+  },
+  {
+   "default": "0",
+   "fieldname": "busy",
+   "fieldtype": "Check",
+   "label": "Busy"
+  },
+  {
+   "default": "0",
+   "fieldname": "sync_required",
+   "fieldtype": "Check",
+   "label": "Sync Required"
+  },
+  {
+   "fieldname": "last_command_id",
+   "fieldtype": "Data",
+   "label": "Last Command ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "secret_section",
+   "fieldtype": "Section Break",
+   "label": "Webhook Authentication"
+  },
+  {
+   "description": "Send this as the token when the device pushes attendance logs.",
+   "fieldname": "secret_key",
+   "fieldtype": "Data",
+   "label": "Secret Key",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sync_section",
+   "fieldtype": "Section Break",
+   "label": "Last Sync"
+  },
+  {
+   "fieldname": "last_sync_at",
+   "fieldtype": "Datetime",
+   "label": "Last Sync At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sync_status",
+   "fieldtype": "Data",
+   "label": "Last Sync Status",
+   "read_only": 1
+  },
+  {
+   "fieldname": "users_section",
+   "fieldtype": "Section Break",
+   "label": "Device Employees"
+  },
+  {
+   "fieldname": "users",
+   "fieldtype": "Table",
+   "label": "Device Employees",
+   "options": "Biometric Device Employee"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
+ ],
+ "icon": "hard-drive",
+ "is_submittable": 0,
+ "links": [],
+ "modified": "2026-12-07 06:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DS HRMS Changes",
+ "name": "Biometric Device",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR User",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "device_name",
+ "track_changes": 1
+}
