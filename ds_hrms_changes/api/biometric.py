@@ -851,7 +851,6 @@ def biometric_update_command():
 
 @frappe.whitelist()
 def biometric_create_command():
-    doc = frappe.new_doc("Biometric Device Command")
 
     # =============================================
     # DIGITALSWEEP - BIOMETRIC COMMAND VALIDATION
@@ -1130,7 +1129,6 @@ def biometric_create_command():
     doc.status_message = (
         "Waiting for biometric device"
     )
-    doc.insert(ignore_permissions=True)
 
     return frappe.response.get("message")
 
