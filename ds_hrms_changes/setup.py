@@ -312,6 +312,22 @@ def add_biometric_navigation():
 			dock.save(ignore_permissions=True)
 
 
+def install_setup():
+	"""Run every setup step on a fresh install (install-app skips after_migrate)."""
+	previous = frappe.flags.in_install
+	frappe.flags.in_install = True
+	try:
+		create_ds_custom_fields()
+		add_sidebar_links()
+		add_biometric_navigation()
+		ensure_biometric_user()
+		ensure_fingerprint_webpage()
+		ensure_biometric_server_scripts()
+		apply_hrms_frontend_overrides()
+	finally:
+		frappe.flags.in_install = previous
+
+
 def apply_hrms_frontend_overrides(built_apps=None):
 	"""Re-apply our overrides of HRMS Vue files after HRMS is restored/upgraded."""
 	app_path = Path(frappe.get_app_path("ds_hrms_changes"))

@@ -5,6 +5,10 @@ app_description = "Custom changes on top of Frappe HRMS for Digital Sweep"
 app_email = "dev@digital-sweep.com"
 app_license = "mit"
 
+# install-app only runs after_install (not after_migrate), so all site setup
+# must run here too for a fresh installation to be complete.
+after_install = ["ds_hrms_changes.setup.install_setup"]
+
 # Apps
 # ------------------
 
