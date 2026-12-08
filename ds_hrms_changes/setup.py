@@ -174,11 +174,15 @@ def add_sidebar_links():
 		"Employee Performance Record",
 		{"type": "Section Break", "link_type": "DocType", "label": "Dashboards"},
 	)
-	for name in ("Employee Drone View", "Daily Attendance Dashboard", "All Employees Dashboard"):
+	for name, label in (
+		("employee-drone-view", "Employee Drone View"),
+		("daily-attendance-dashboard", "Daily Attendance Dashboard"),
+		("all-employees-dashboard", "All Employees Dashboard"),
+	):
 		changed |= _add_sidebar_item(
 			performance,
 			"Dashboards",
-			{"type": "Link", "link_type": "Dashboard", "link_to": name, "label": name},
+			{"type": "Link", "link_type": "Page", "link_to": name, "label": label},
 		)
 	if changed:
 		performance.save(ignore_permissions=True)
