@@ -1361,9 +1361,27 @@ def biometric_heartbeat():
     # PRESERVE ACTIVE COMMAND RESERVATION
     # ==================================================
 
+    active_statuses = [
+        "PROCESSING",
+        "SCANNING_FIRST",
+        "REMOVE_FINGER",
+        "SCANNING_SECOND",
+        "STORING",
+        "DELETING",
+        "SYNC_REQUIRED"
+    ]
+
+    existing_active = frappe.db.exists(
+        "Biometric Device Command",
+        {
+            "device": device_id,
+            "status": ["in", active_statuses]
+        }
+    )
+
     busy = 0
 
-    if device.active_command or reported_busy:
+    if device.active_command or existing_active:
         busy = 1
 
     free_slots = capacity - used_slots
