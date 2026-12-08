@@ -12,6 +12,20 @@ bench get-app $URL_OF_THIS_REPO --branch version-16
 bench install-app ds_hrms_changes
 ```
 
+### HRMS frontend overlays
+
+The small HRMS UI changes are shipped in this app, not as edits to a fork of HRMS:
+
+- `ds_hrms_changes/overrides/hrms_frontend/src/components/CheckInPanel.vue`
+  — live "time today" timer on the home page. Starts on check-in, stops on
+  check-out, restarts on a new check-in, and totals the day's sessions.
+- `BottomTabs.vue`, `views/Home.vue`, `views/attendance/Dashboard.vue`,
+  `views/expense_claim/Dashboard.vue` — hide the Expense tab/shortcuts and
+  attendance/expense buttons.
+
+`setup.py::apply_hrms_frontend_overrides` copies these files into a stock
+HRMS frontend on every `migrate` and `build`, so they survive an HRMS upgrade.
+
 ### Biometric device sync
 
 This app ships the DigitalSweep biometric protocol used by the ESP32/R307 device:
