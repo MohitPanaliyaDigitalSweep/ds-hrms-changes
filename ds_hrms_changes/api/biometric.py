@@ -1443,3 +1443,181 @@ def biometric_heartbeat():
     # ==================================================
     return frappe.response.get("message")
 
+
+def reconcile_device_mappings(device_id):
+    """Rebuild mappings from the latest completed register/delete per slot."""
+
+    if not frappe.db.exists("Biometric Device", device_id):
+        return {"matched": False, "error": "Device not found"}
+
+    device = frappe.db.get_value(
+        "Biometric Device",
+        device_id,
+        ["used_slots", "capacity"],
+        as_dict=True
+    )
+
+    used = frappe.utils.cint(device.used_slots)
+    capacity = frappe.utils.cint(device.capacity)
+
+    mappings = frappe.get_all(
+        "Fingerprint Mapping",
+        filters={"device": device_id},
+        fields=[
+            "name",
+            "employee",
+            "finger",
+            "slot_id",
+            "mapping_key",
+            "slot_key"
+        ],
+        order_by="slot_id asc",
+        limit_page_length=0
+    )
+
+    by_slot = {}
+
+    for mapping in mappings:
+        by_slot[frappe.utils.cint(mapping.slot_id)] = mapping
+
+    commands = frappe.get_all(
+        "Biometric Device Command",
+        filters={
+            "device": device_id,
+            "status": "COMPLETED",
+            "action": ["in", ["REGISTER", "DELETE"]],
+            "slot_id": [">", 0]
+        },
+        fields=[
+            "name",
+            "action",
+            "employee",
+            "employee_name",
+            "finger",
+            "slot_id",
+            "requested_by",
+            "owner",
+            "creation"
+        ],
+        order_by="creation asc",
+        limit_page_length=0
+    )
+
+    latest = {}
+
+    for command in commands:
+        latest[frappe.utils.cint(command.slot_id)] = command
+
+    changed = False
+
+    for slot, command in latest.items():
+
+        if slot <= 0 or slot >= capacity:
+            continue
+
+        mapping = by_slot.get(slot)
+
+        if command.action == "REGISTER":
+
+            mapping_key = (
+                device_id + "|" +
+                command.employee + "|" +
+                (command.finger or "")
+            )
+
+            slot_key = device_id + "|" + str(slot)
+
+            if not mapping:
+
+                frappe.get_doc({
+                    "doctype": "Fingerprint Mapping",
+                    "employee": command.employee,
+                    "employee_name": command.employee_name,
+                    "device": device_id,
+                    "finger": command.finger,
+                    "slot_id": slot,
+                    "mapping_key": mapping_key,
+                    "slot_key": slot_key,
+                    "registered_on": frappe.utils.now_datetime(),
+                    "registered_by": (
+                        command.requested_by or
+                        command.owner or
+                        "Administrator"
+                    )
+                }).insert(ignore_permissions=True)
+
+                changed = True
+
+            elif (
+                mapping.employee != command.employee or
+                mapping.finger != command.finger or
+                mapping.mapping_key != mapping_key or
+                mapping.slot_key != slot_key
+            ):
+
+                frappe.db.set_value(
+                    "Fingerprint Mapping",
+                    mapping.name,
+                    {
+                        "employee": command.employee,
+                        "employee_name": command.employee_name,
+                        "finger": command.finger,
+                        "mapping_key": mapping_key,
+                        "slot_key": slot_key
+                    }
+                )
+
+                changed = True
+
+        elif mapping:
+
+            frappe.delete_doc(
+                "Fingerprint Mapping",
+                mapping.name,
+                ignore_permissions=True
+            )
+
+            changed = True
+
+    count = frappe.db.count(
+        "Fingerprint Mapping",
+        {"device": device_id}
+    )
+
+    matched = count == used
+
+    if matched and changed:
+
+        sync_commands = frappe.get_all(
+            "Biometric Device Command",
+            filters={
+                "device": device_id,
+                "status": "SYNC_REQUIRED"
+            },
+            pluck="name"
+        )
+
+        for name in sync_commands:
+
+            frappe.db.set_value(
+                "Biometric Device Command",
+                name,
+                {
+                    "status": "FAILED",
+                    "error_message": "Mapping auto-repaired from command history"
+                }
+            )
+
+        frappe.db.set_value(
+            "Biometric Device",
+            device_id,
+            {"busy": 0, "active_command": None}
+        )
+
+    return {
+        "matched": matched,
+        "repaired": changed,
+        "mapping_count": count,
+        "used_slots": used
+    }
+
