@@ -263,14 +263,14 @@ def add_biometric_navigation():
 		)
 	else:
 		sidebar = frappe.get_doc("Sidebar", "Biometric Devices")
-	# The HR dock only lists sidebars whose `app` is hrms. Keep the biometric
-	# sidebar in that app/module so the dock renders it; the doctypes and code
-	# still live in ds_hrms_changes.
+	# The HR dock only lists sidebars whose `app` is hrms, but the module must
+	# stay distinct from HR's "Shift and Attendance" sidebar — sharing it makes
+	# the dock's Shift & Attendance tile land on Biometric Devices.
 	sidebar_needs_save = (
-		sidebar.app != "hrms" or sidebar.module != "Shift and Attendance"
+		sidebar.app != "hrms" or sidebar.module != "DS HRMS Changes"
 	)
 	sidebar.app = "hrms"
-	sidebar.module = "Shift and Attendance"
+	sidebar.module = "DS HRMS Changes"
 	sidebar.title = "Biometric Devices"
 
 	items = [
@@ -299,16 +299,31 @@ def add_biometric_navigation():
 
 	if frappe.db.exists("Dock", "hrms"):
 		dock = frappe.get_doc("Dock", "hrms")
-		if not any(row.link_type == "Sidebar" and row.link_to == "Biometric Devices" for row in dock.items):
-			dock.append(
+		row = next(
+			(
+				item
+				for item in dock.items
+				if item.link_type == "Sidebar" and item.link_to == "Biometric Devices"
+			),
+			None,
+		)
+		dock_changed = False
+		if not row:
+			dock_changed = True
+			row = dock.append(
 				"items",
 				{
 					"link_type": "Sidebar",
 					"link_to": "Biometric Devices",
 					"title": "Biometric Devices",
-					"icon": "time-clock-soft",
+					"icon": "fingerprint",
 				},
 			)
+		if row.title != "Biometric Devices" or row.icon != "fingerprint":
+			row.title = "Biometric Devices"
+			row.icon = "fingerprint"
+			dock_changed = True
+		if dock_changed:
 			dock.save(ignore_permissions=True)
 
 
