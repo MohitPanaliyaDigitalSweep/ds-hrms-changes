@@ -9,17 +9,25 @@ frappe.ui.form.on("Manual Attendance CheckIn Request", {
 	},
 
 	refresh(frm) {
-		frm.set_df_property(
-			"override_monthly_limit",
-			"read_only",
-			!(
-				frappe.user.has_role("HR Manager") ||
-				frappe.user.has_role("HR User") ||
-				frappe.user.has_role("System Manager")
-			)
-		);
+		const is_hr =
+			frappe.user.has_role("HR Manager") ||
+			frappe.user.has_role("HR User") ||
+			frappe.user.has_role("System Manager");
+		frm.set_df_property("override_monthly_limit", "read_only", !is_hr);
 		frm.set_df_property("status", "hidden", frm.is_new());
 		frm.set_df_property("attendance", "hidden", frm.is_new());
+		if (is_hr && !frm.is_new() && frm.doc.docstatus === 0) {
+			frm.add_custom_button(__("Reject"), () => {
+				frappe.confirm(__("Reject this manual attendance request?"), () => {
+					frappe
+						.xcall("ds_hrms_changes.api.employee_dashboards.update_request_status", {
+							name: frm.doc.name,
+							action: "reject",
+						})
+						.then(() => frm.reload_doc());
+				});
+			});
+		}
 		update_quota(frm);
 	},
 

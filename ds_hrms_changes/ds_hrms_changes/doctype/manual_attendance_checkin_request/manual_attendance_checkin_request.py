@@ -51,8 +51,9 @@ def has_permission(doc, user=None, permission_type=None) -> bool:
 def get_quota(employee: str, on_date=None, exclude_name: str | None = None) -> dict:
 	"""Used / remaining manual requests for the employee's calendar month.
 
-	Only submitted requests consume a chance. Drafts can be saved/edited freely,
-	and HR-overridden requests never consume one.
+	Only approved (submitted) requests consume a chance. Drafts, rejected and
+	cancelled requests, deleted records and HR-overridden requests never
+	consume one, so rejecting or deleting a request frees the quota at once.
 	"""
 	on_date = getdate(on_date or nowdate())
 	limit = cint(frappe.db.get_single_value("HR Settings", "manual_attendance_request_limit"))
@@ -61,6 +62,7 @@ def get_quota(employee: str, on_date=None, exclude_name: str | None = None) -> d
 		["employee", "=", employee],
 		["date", "between", [get_first_day(on_date), get_last_day(on_date)]],
 		["docstatus", "=", 1],
+		["status", "not in", ["Rejected", "Cancelled"]],
 		["override_monthly_limit", "=", 0],
 	]
 	if exclude_name:
@@ -101,20 +103,14 @@ class ManualAttendanceCheckInRequest(Document):
 			frappe.throw(_("Check Out must be after Check In"))
 
 	def validate_override_permission(self):
+		# HR may exempt any single request from the quota at any time, even
+		# while the employee is still within the monthly limit.
 		if not self.override_monthly_limit:
 			return
 		if not _is_hr():
 			frappe.throw(
 				_("Only HR users can override the monthly request limit"),
 				frappe.PermissionError,
-			)
-		quota = get_quota(self.employee, self.date, exclude_name=self.name)
-		if quota["used"] < quota["limit"]:
-			frappe.throw(
-				_(
-					"Override can only be used after the monthly limit of {0} requests is reached. "
-					"Currently {1} have been used."
-				).format(quota["limit"], quota["used"])
 			)
 
 	def validate_monthly_quota(self):

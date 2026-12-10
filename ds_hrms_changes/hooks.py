@@ -291,13 +291,16 @@ override_doctype_class = {
 	"Dashboard": "ds_hrms_changes.overrides.dashboard_overrides.EmployeeDroneViewDashboard",
 }
 
-# Employees may only see their own overtime requests, even though the system
-# creates them. Controller functions enforce this in list queries and on documents.
+# Employees may only see their own requests, even when HR created the record
+# for them (overtime is system-created). Controller functions enforce this in
+# list queries and on documents, keyed on the request's employee, not owner.
 permission_query_conditions = {
 	"Overtime Request": "ds_hrms_changes.ds_hrms_changes.doctype.overtime_request.overtime_request.get_permission_query_conditions",
+	"Manual Attendance CheckIn Request": "ds_hrms_changes.ds_hrms_changes.doctype.manual_attendance_checkin_request.manual_attendance_checkin_request.get_permission_query_conditions",
 }
 has_permission = {
 	"Overtime Request": "ds_hrms_changes.ds_hrms_changes.doctype.overtime_request.overtime_request.has_permission",
+	"Manual Attendance CheckIn Request": "ds_hrms_changes.ds_hrms_changes.doctype.manual_attendance_checkin_request.manual_attendance_checkin_request.has_permission",
 }
 
 # Short method names used by the ESP32 firmware (v4.1).
