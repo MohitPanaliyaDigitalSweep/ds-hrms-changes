@@ -316,12 +316,12 @@ def add_biometric_navigation():
 					"link_type": "Sidebar",
 					"link_to": "Biometric Devices",
 					"title": "Biometric Devices",
-					"icon": "fingerprint",
+					"icon": "contacts-cards-soft",
 				},
 			)
-		if row.title != "Biometric Devices" or row.icon != "fingerprint":
+		if row.title != "Biometric Devices" or row.icon != "contacts-cards-soft":
 			row.title = "Biometric Devices"
-			row.icon = "fingerprint"
+			row.icon = "contacts-cards-soft"
 			dock_changed = True
 		if dock_changed:
 			dock.save(ignore_permissions=True)
