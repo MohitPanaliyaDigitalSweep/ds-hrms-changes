@@ -236,13 +236,6 @@ class OvertimeRequest(Document):
 
 		self.shift_end = shift_end
 		self.threshold_minutes = get_threshold(self.shift)
-		if self.flags.get("precomputed_overtime_minutes") is not None:
-			# Auto-created from a check-in whose checkout may fall on the next
-			# calendar day (overnight/forgotten checkout): minutes were computed
-			# against the actual shift-instance end, and the Time field alone
-			# cannot reproduce that here.
-			self.overtime_minutes = cint(self.flags.precomputed_overtime_minutes)
-			return
 		end = _on_date(shift_end, self.date)
 		check_out = _on_date(self.check_out, self.date)
 		if check_out <= end:
@@ -324,98 +317,8 @@ def _as_datetime(value, date) -> datetime | None:
 	return get_datetime(text) if len(text) > 10 else _on_date(text, date)
 
 
-def _to_time(value) -> time | None:
-	if not value:
-		return None
-	if isinstance(value, time) and not isinstance(value, datetime):
-		return value
-	if isinstance(value, timedelta):
-		seconds = int(value.total_seconds())
-		return time(seconds // 3600, (seconds % 3600) // 60, seconds % 60)
-	return get_time(value)
-
-
-def _resolve_shift(employee, doc, checkout_dt):
-	"""Return (shift_type, shift_end_datetime, shift_start_date) for a checkout.
-
-	Late OUT punches are marked Off Shift by HRMS (shift/shift_end stay empty),
-	so resolve the shift the same way HRMS does: from the check-in if set,
-	else the active Shift Assignment, else the employee's default shift. The
-	end datetime is for the shift instance that the checkout belongs to
-	(handling overnight shifts and next-morning forgotten checkouts).
-	Returns end=None when the checkout is still inside a shift instance.
-	"""
-	shift = doc.get("shift")
-	if not shift:
-		shift = frappe.db.get_value(
-			"Shift Assignment",
-			{
-				"employee": employee,
-				"docstatus": 1,
-				"start_date": ["<=", checkout_dt.date()],
-				"end_date": [">=", checkout_dt.date()],
-			},
-			"shift_type",
-			order_by="start_date desc",
-		)
-	if not shift:
-		# Assignments without an end date cover every later date.
-		shift = frappe.db.get_value(
-			"Shift Assignment",
-			{
-				"employee": employee,
-				"docstatus": 1,
-				"start_date": ["<=", checkout_dt.date()],
-				"end_date": ["is", "not set"],
-			},
-			"shift_type",
-			order_by="start_date desc",
-		)
-	if not shift:
-		shift = frappe.db.get_value("Employee", employee, "default_shift")
-	if not shift:
-		return None, None, None
-
-	start_time, end_time = frappe.db.get_value(
-		"Shift Type", shift, ["start_time", "end_time"]
-	)
-	start_t, end_t = _to_time(start_time), _to_time(end_time)
-	if not start_t or not end_t:
-		return shift, None, None
-
-	overnight = end_t <= start_t
-	instances = []
-	for delta in (-1, 0, 1):
-		shift_date = checkout_dt.date() + timedelta(days=delta)
-		start_dt = datetime.combine(shift_date, start_t)
-		end_dt = datetime.combine(shift_date, end_t) + (
-			timedelta(days=1) if overnight else timedelta()
-		)
-		instances.append((start_dt, end_dt, shift_date))
-
-	# Checkout is still inside a shift instance (before its end): no overtime.
-	if any(start <= checkout_dt <= end for start, end, _ in instances):
-		return shift, None, None
-
-	ended = [
-		(end, shift_date)
-		for start, end, shift_date in instances
-		if end < checkout_dt and start <= checkout_dt
-	]
-	if not ended:
-		return shift, None, None
-	end_dt, shift_date = max(ended)
-	return shift, end_dt, shift_date
-
-
 def create_from_checkin(doc, method=None) -> None:
-	"""Auto-create an overtime request for every OUT punch after shift end.
-
-	Works for Off Shift punches too (late checkouts HRMS marks offshift with
-	no shift): the shift is resolved from the active assignment or the
-	employee's default shift, and minutes beyond the grace threshold are
-	counted (0 while still within threshold).
-	"""
+	"""Auto-create an overtime request when an OUT punch passes shift end + threshold."""
 	if (
 		getattr(frappe.flags, "in_install", False)
 		or getattr(frappe.flags, "in_migrate", False)
@@ -433,21 +336,30 @@ def create_from_checkin(doc, method=None) -> None:
 	if not checkin_time:
 		return
 
-	# Every OUT punch after the shift-instance end creates a request, including
-	# Off Shift punches (no shift/shift_end on the check-in) and checkouts
-	# within the grace threshold (minutes then stay 0 until HR reviews).
-	shift, end_dt, shift_date = _resolve_shift(employee, doc, checkin_time)
-	if not shift or not end_dt:
+	shift = doc.get("shift")
+	end_time = _as_datetime(doc.get("shift_end"), date)
+	if not shift or not end_time:
+		shift = frappe.db.get_value(
+			"Shift Assignment",
+			{"employee": employee, "docstatus": 1, "start_date": ["<=", date]},
+			"shift_type",
+			order_by="start_date desc",
+		)
+		if not shift:
+			return
+		end_time = _as_datetime(
+			frappe.db.get_value("Shift Type", shift, "end_time"), date
+		)
+	if not shift or not end_time:
 		return
 
-	extra_minutes = int((checkin_time - end_dt).total_seconds() // 60)
-	if extra_minutes <= 0:
-		return
+	extra_minutes = int((checkin_time - end_time).total_seconds() // 60)
 	threshold = get_threshold(shift)
-	overtime_minutes = max(0, extra_minutes - threshold)
+	if extra_minutes <= threshold:
+		return
 
 	if frappe.db.exists(
-		"Overtime Request", {"employee": employee, "date": shift_date, "docstatus": ["!=", 2]}
+		"Overtime Request", {"employee": employee, "date": date, "docstatus": ["!=", 2]}
 	):
 		return
 
@@ -456,7 +368,7 @@ def create_from_checkin(doc, method=None) -> None:
 	request.update(
 		{
 			"employee": employee,
-			"date": shift_date,
+			"date": date,
 			"shift": shift,
 			"check_out": checkin_time.strftime("%H:%M:%S"),
 			"created_automatically": 1,
@@ -464,13 +376,12 @@ def create_from_checkin(doc, method=None) -> None:
 			"owner": user or frappe.session.user,
 		}
 	)
-	request.flags.precomputed_overtime_minutes = overtime_minutes
 	request.insert(ignore_permissions=True)
 
 	if user and user != "Guest":
 		message = _(
 			"Overtime of {0} minutes was recorded for {1}. Please add a reason in Overtime Request {2}."
-		).format(overtime_minutes, shift_date, request.name)
+		).format(extra_minutes - threshold, date, request.name)
 		# The HRMS app reads PWA Notification, so create both the desk and app
 		# notifications, each pointing straight at the overtime request.
 		frappe.get_doc(
