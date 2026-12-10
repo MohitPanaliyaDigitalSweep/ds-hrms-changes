@@ -97,13 +97,21 @@ def create_ds_custom_fields():
 
 
 def _add_sidebar_item(doc, after_label, item):
-	if any(
-		row.type == "Link"
-		and row.link_type == item.get("link_type")
-		and row.link_to == item.get("link_to")
-		and row.label == item.get("label")
-		for row in doc.items
-	):
+	existing = next(
+		(
+			row
+			for row in doc.items
+			if row.type == "Link"
+			and row.link_type == item.get("link_type")
+			and row.link_to == item.get("link_to")
+			and row.label == item.get("label")
+		),
+		None,
+	)
+	if existing:
+		if item.get("icon") and existing.icon != item["icon"]:
+			existing.icon = item["icon"]
+			return True
 		return False
 	row = doc.append("items", item)
 	doc.items.remove(row)
@@ -132,6 +140,7 @@ def add_sidebar_links():
 			"link_type": "DocType",
 			"link_to": "Manual Attendance CheckIn Request",
 			"label": "Manual Attendance CheckIn Request",
+			"icon": "calendar-check",
 		},
 	)
 	changed |= _add_sidebar_item(
@@ -142,6 +151,7 @@ def add_sidebar_links():
 			"link_type": "DocType",
 			"link_to": "Overtime Request",
 			"label": "Overtime Request",
+			"icon": "clock",
 		},
 	)
 	if changed:
@@ -167,6 +177,7 @@ def add_sidebar_links():
 			"link_type": "DocType",
 			"link_to": "Employee Performance Record",
 			"label": "Employee Performance Record",
+			"icon": "trending-up",
 		},
 	)
 	changed |= _add_sidebar_item(
@@ -174,15 +185,15 @@ def add_sidebar_links():
 		"Employee Performance Record",
 		{"type": "Section Break", "link_type": "DocType", "label": "Dashboards"},
 	)
-	for name, label in (
-		("employee-drone-view", "Employee Drone View"),
-		("daily-attendance-dashboard", "Daily Attendance Dashboard"),
-		("all-employees-dashboard", "All Employees Dashboard"),
+	for name, label, icon in (
+		("employee-drone-view", "Employee Drone View", "layout-dashboard"),
+		("daily-attendance-dashboard", "Daily Attendance Dashboard", "calendar-days"),
+		("all-employees-dashboard", "All Employees Dashboard", "users"),
 	):
 		changed |= _add_sidebar_item(
 			performance,
 			"Dashboards",
-			{"type": "Link", "link_type": "Page", "link_to": name, "label": label},
+			{"type": "Link", "link_type": "Page", "link_to": name, "label": label, "icon": icon},
 		)
 	if changed:
 		performance.save(ignore_permissions=True)
@@ -274,26 +285,45 @@ def add_biometric_navigation():
 	sidebar.title = "Biometric Devices"
 
 	items = [
-		("Section Break", "DocType", None, "Devices"),
-		("Link", "DocType", "Biometric Device", "Biometric Device"),
-		("Link", "DocType", "Biometric Device Request", "Device Requests"),
-		("Section Break", "DocType", None, "Fingerprints"),
-		("Link", "DocType", "Fingerprint Mapping", "Fingerprint Mapping"),
-		("Link", "DocType", "Biometric Device Command", "Device Commands"),
-		("Section Break", "DocType", None, "Sync"),
-		("Link", "Page", "biometric-sync", "Test & Sync"),
-		("Link", "DocType", "Employee Checkin", "Employee Checkin"),
+		("Section Break", "DocType", None, "Devices", None),
+		("Link", "DocType", "Biometric Device", "Biometric Device", "fingerprint-pattern"),
+		("Link", "DocType", "Biometric Device Request", "Device Requests", "inbox"),
+		("Section Break", "DocType", None, "Fingerprints", None),
+		("Link", "DocType", "Fingerprint Mapping", "Fingerprint Mapping", "scan-line"),
+		("Link", "DocType", "Biometric Device Command", "Device Commands", "terminal"),
+		("Section Break", "DocType", None, "Sync", None),
+		("Link", "Page", "biometric-sync", "Test & Sync", "refresh-cw"),
+		("Link", "DocType", "Employee Checkin", "Employee Checkin", "pointer"),
 	]
 	# Drop links to doctypes that were replaced by the server-port.
 	stale = {"Biometric Sync Log", "Biometric Fingerprint Mapping", "Biometric Command"}
 	existing_links = {row.link_to for row in sidebar.items}
 	changed = bool(stale & existing_links)
 	sidebar.items = [row for row in sidebar.items if row.link_to not in stale]
-	for type_, link_type, link_to, label in items:
-		if any(row.label == label for row in sidebar.items):
-			continue
-		sidebar.append("items", {"type": type_, "link_type": link_type, "link_to": link_to, "label": label})
-		changed = True
+	for type_, link_type, link_to, label, icon in items:
+		row = next(
+			(
+				item
+				for item in sidebar.items
+				if item.label == label and item.type == type_ and item.link_to == link_to
+			),
+			None,
+		)
+		if not row:
+			sidebar.append(
+				"items",
+				{
+					"type": type_,
+					"link_type": link_type,
+					"link_to": link_to,
+					"label": label,
+					"icon": icon,
+				},
+			)
+			changed = True
+		elif icon and row.icon != icon:
+			row.icon = icon
+			changed = True
 	if changed or sidebar_needs_save:
 		sidebar.save(ignore_permissions=True)
 
