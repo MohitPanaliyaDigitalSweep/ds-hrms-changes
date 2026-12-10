@@ -24,7 +24,80 @@
 		<div v-else-if="error" class="dd-state dd-error">{{ error }}</div>
 
 		<template v-else-if="data">
+			<section class="dsd-hero">
+				<div class="dsd-hero-art" aria-hidden="true"></div>
+				<div class="dd-hero-date-wrap">
+					<div class="dd-hero-date">
+						<b>{{ dayParts.day }}</b>
+						<span>{{ dayParts.month }}</span>
+					</div>
+				</div>
+				<div class="dsd-hero-info">
+					<div class="dsd-hero-eyebrow">DAILY ATTENDANCE</div>
+					<div class="dsd-hero-name-row">
+						<h2 class="dsd-hero-name">{{ dayParts.weekday }}, {{ formatDate(data.date) }}</h2>
+					</div>
+					<div class="dsd-hero-role">
+						Attendance snapshot across {{ data.kpis?.total_employees ?? 0 }} active employees
+					</div>
+					<div class="dsd-hero-chips">
+						<span class="dsd-chip">{{ data.kpis?.present ?? 0 }} present</span>
+						<span class="dsd-chip">{{ data.kpis?.on_leave ?? 0 }} on leave</span>
+						<span class="dsd-chip">{{ data.kpis?.not_marked ?? 0 }} not marked</span>
+						<span class="dsd-chip dsd-chip-accent">{{ data.shifts?.length ?? 0 }} shifts</span>
+					</div>
+				</div>
+				<div class="dsd-hero-actions">
+					<Button variant="outline" @click="load">Refresh</Button>
+				</div>
+			</section>
+
+			<section class="dsd-spotlight">
+				<div v-for="stat in dailySpotlight" :key="stat.label" class="dsd-spot">
+					<div class="dsd-spot-top">
+						<span class="dsd-spot-icon" :style="{ background: stat.tint, color: stat.color }">{{ stat.mark }}</span>
+						<span class="dsd-spot-label">{{ stat.label }}</span>
+					</div>
+					<div class="dsd-spot-value" :style="{ color: stat.color }">{{ stat.value }}</div>
+					<div class="dsd-spot-hint">{{ stat.hint }}</div>
+				</div>
+			</section>
+
+			<div class="dd-visual-grid">
+				<section class="dsd-panel">
+					<h3 class="dsd-panel-title">Today's status mix</h3>
+					<div class="dd-mix">
+						<div class="dsd-donut" :style="{ background: dailyDonutStyle }">
+							<div class="dsd-donut-hole">
+								<b>{{ dailyMixTotal }}</b><span>employees</span>
+							</div>
+						</div>
+						<div class="dd-mix-legend">
+							<div v-for="part in dailyMix" :key="part.label" class="dd-mix-row">
+								<i :style="{ background: part.color }"></i>
+								<span>{{ part.label }}</span><b>{{ part.value }}</b>
+							</div>
+						</div>
+					</div>
+				</section>
+				<section class="dsd-panel">
+					<h3 class="dsd-panel-title">Upcoming leave</h3>
+					<div class="dd-upcoming">
+						<div class="dd-upcoming-stat">
+							<span>Today</span><b>{{ data.kpis?.on_leave ?? 0 }}</b>
+						</div>
+						<div class="dd-upcoming-stat">
+							<span>Next 7 days</span><b>{{ data.kpis?.on_leave_next_week ?? 0 }}</b>
+						</div>
+						<div class="dd-upcoming-stat">
+							<span>Pending requests</span><b>{{ data.requests?.length ?? 0 }}</b>
+						</div>
+					</div>
+				</section>
+			</div>
+
 			<section class="dd-section">
+				<h2 class="dd-section-title">All statistics · {{ formatDate(data.date) }}</h2>
 				<div class="dd-kpi-grid">
 					<div
 						v-for="kpi in kpis"
@@ -327,6 +400,52 @@ const filteredEmployees = computed(() => {
 	);
 });
 
+const dayParts = computed(() => {
+	const value = new Date(`${data.value?.date || new Date().toISOString().slice(0, 10)}T00:00:00`);
+	return {
+		day: value.getDate(),
+		month: value.toLocaleDateString("en", { month: "short" }).toUpperCase(),
+		weekday: value.toLocaleDateString("en", { weekday: "long" }),
+	};
+});
+
+const dailySpotlight = computed(() => {
+	const k = data.value?.kpis || {};
+	const total = k.total_employees || 1;
+	const rate = Math.round(((k.present || 0) / total) * 100);
+	return [
+		{ label: "Attendance", value: `${rate}%`, hint: "of active employees", mark: "✓", color: "#047857", tint: "#d1fae5" },
+		{ label: "Present", value: k.present ?? 0, hint: `${k.half_day ?? 0} half day`, mark: "◉", color: "#0f766e", tint: "#ccfbf1" },
+		{ label: "On leave", value: k.on_leave ?? 0, hint: `${k.on_leave_next_week ?? 0} next week`, mark: "✈", color: "#7c3aed", tint: "#ede9fe" },
+		{ label: "Not marked", value: k.not_marked ?? 0, hint: "no attendance yet", mark: "◌", color: "#b45309", tint: "#fef3c7" },
+		{ label: "Late / early", value: k.late_entries ?? 0, hint: `${k.early_exits ?? 0} early exits`, mark: "◔", color: "#be123c", tint: "#ffe4e6" },
+		{ label: "Requests", value: k.pending_requests ?? 0, hint: "awaiting approval", mark: "＋", color: "#1d4ed8", tint: "#dbeafe" },
+	];
+});
+
+const dailyMix = computed(() => {
+	const k = data.value?.kpis || {};
+	return [
+		{ label: "Present", value: k.present || 0, color: "#10b981" },
+		{ label: "On leave", value: k.on_leave || 0, color: "#3b82f6" },
+		{ label: "Half day", value: k.half_day || 0, color: "#f59e0b" },
+		{ label: "Absent", value: k.absent || 0, color: "#ef4444" },
+		{ label: "Not marked", value: k.not_marked || 0, color: "#94a3b8" },
+	].filter((part) => part.value > 0);
+});
+const dailyMixTotal = computed(() => dailyMix.value.reduce((sum, part) => sum + part.value, 0));
+const dailyDonutStyle = computed(() => {
+	const total = dailyMixTotal.value || 1;
+	let start = 0;
+	const parts = dailyMix.value.map((part) => {
+		const end = start + (part.value / total) * 100;
+		const slice = `${part.color} ${start}% ${end}%`;
+		start = end;
+		return slice;
+	});
+	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
+});
+
 const kpis = computed(() => {
 	const k = data.value?.kpis || {};
 	return [
@@ -550,7 +669,84 @@ async function action(request, act) {
 onMounted(load);
 </script>
 
+<style src="../dashboard-ui.css"></style>
 <style scoped>
+.dd-hero-date-wrap {
+	flex: 0 0 auto;
+}
+.dd-hero-date {
+	width: 112px;
+	height: 112px;
+	border: 4px solid rgb(255 255 255 / 85%);
+	border-radius: 50%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	background: rgb(255 255 255 / 16%);
+	box-shadow: 0 10px 24px rgb(2 6 23 / 28%);
+}
+.dd-hero-date b {
+	font-size: 42px;
+	line-height: 0.95;
+}
+.dd-hero-date span {
+	font-size: 12px;
+	letter-spacing: 0.14em;
+	opacity: 0.9;
+}
+.dd-visual-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 0.75rem;
+	margin-bottom: 1rem;
+}
+.dd-mix,
+.dd-mix-legend {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+}
+.dd-mix-legend {
+	flex: 1;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 4px;
+	font-size: 11px;
+}
+.dd-mix-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.dd-mix-row i {
+	width: 9px;
+	height: 9px;
+	border-radius: 2px;
+}
+.dd-mix-row span {
+	flex: 1;
+}
+.dd-upcoming {
+	display: flex;
+	gap: 0.75rem;
+	flex-wrap: wrap;
+}
+.dd-upcoming-stat {
+	flex: 1;
+	min-width: 90px;
+	border-radius: 10px;
+	padding: 0.75rem;
+	background: var(--surface-gray-2, #f8fafc);
+}
+.dd-upcoming-stat span {
+	display: block;
+	font-size: 11px;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dd-upcoming-stat b {
+	font-size: 24px;
+}
 .dd {
 	box-sizing: border-box;
 	height: 100%;

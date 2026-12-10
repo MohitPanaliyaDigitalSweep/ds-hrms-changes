@@ -1,0 +1,254 @@
+/* Shared visual language for the HR dashboards. Every dashboard imports this
+   file so hero cards, statistic tiles and charts stay consistent. */
+
+/* Hero profile banner */
+.dsd-hero {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 1.5rem;
+	overflow: hidden;
+	border-radius: 16px;
+	padding: 1.5rem 1.75rem;
+	margin-bottom: 1rem;
+	color: #fff;
+	background: linear-gradient(120deg, #0f766e 0%, #0ea5e9 52%, #4f46e5 100%);
+	box-shadow: 0 12px 30px rgb(15 118 110 / 18%);
+}
+.dsd-hero-art {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background:
+		radial-gradient(circle at 88% 20%, rgb(255 255 255 / 22%) 0 90px, transparent 92px),
+		radial-gradient(circle at 70% 120%, rgb(255 255 255 / 12%) 0 160px, transparent 162px);
+}
+.dsd-hero-avatar-wrap {
+	position: relative;
+	flex: 0 0 auto;
+}
+.dsd-hero-avatar {
+	width: 112px !important;
+	height: 112px !important;
+	border: 4px solid rgb(255 255 255 / 85%);
+	box-shadow: 0 10px 24px rgb(2 6 23 / 28%);
+}
+.dsd-hero-online {
+	position: absolute;
+	right: 4px;
+	bottom: 6px;
+	width: 16px;
+	height: 16px;
+	border: 3px solid #fff;
+	border-radius: 50%;
+	background: #cbd5e1;
+}
+.dsd-hero-online.is-active {
+	background: #22c55e;
+}
+.dsd-hero-info {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+}
+.dsd-hero-eyebrow {
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: 0.16em;
+	opacity: 0.8;
+}
+.dsd-hero-name-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: 2px;
+}
+.dsd-hero-name {
+	margin: 0;
+	font-size: 26px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+.dsd-hero-role {
+	margin-top: 2px;
+	font-size: 13px;
+	opacity: 0.9;
+}
+.dsd-hero-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin-top: 0.75rem;
+}
+.dsd-chip {
+	border: 1px solid rgb(255 255 255 / 28%);
+	border-radius: 999px;
+	padding: 2px 9px;
+	font-size: 11px;
+	background: rgb(255 255 255 / 12%);
+}
+.dsd-chip-accent {
+	background: rgb(255 255 255 / 25%);
+	font-weight: 700;
+}
+.dsd-hero-actions {
+	position: relative;
+	flex: 0 0 auto;
+}
+.dsd-hero-actions .btn {
+	border-color: rgb(255 255 255 / 70%);
+	color: #fff;
+	background: rgb(255 255 255 / 10%);
+}
+
+/* Spotlight statistic tiles */
+.dsd-spotlight {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 0.75rem;
+	margin-bottom: 1rem;
+}
+.dsd-spot {
+	border: 1px solid var(--outline-gray-3, #e5e7eb);
+	border-radius: 12px;
+	padding: 0.85rem 1rem;
+	background: var(--surface-modal, #fff);
+	box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+}
+.dsd-spot-top {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+.dsd-spot-icon {
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 8px;
+	font-size: 14px;
+	font-weight: 700;
+}
+.dsd-spot-label {
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-spot-value {
+	margin-top: 0.35rem;
+	font-size: 26px;
+	font-weight: 700;
+	line-height: 1;
+}
+.dsd-spot-hint {
+	margin-top: 0.25rem;
+	font-size: 10px;
+	color: var(--ink-gray-6, #6b7280);
+}
+
+/* Panels and charts */
+.dsd-panel {
+	border: 1px solid var(--outline-gray-3, #e5e7eb);
+	border-radius: 10px;
+	padding: 1rem;
+	background: var(--surface-modal, #fff);
+}
+.dsd-panel-title {
+	font-size: 13px;
+	font-weight: 700;
+	margin: 0 0 0.75rem;
+}
+.dsd-donut {
+	position: relative;
+	width: 128px;
+	height: 128px;
+	flex: 0 0 auto;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+}
+.dsd-donut-hole {
+	width: 82px;
+	height: 82px;
+	border-radius: 50%;
+	background: var(--surface-modal, #fff);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+}
+.dsd-donut-hole b {
+	font-size: 21px;
+	line-height: 1;
+}
+.dsd-donut-hole span {
+	font-size: 10px;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-trend {
+	display: flex;
+	align-items: flex-end;
+	gap: 4px;
+	height: 130px;
+}
+.dsd-trend-col {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	height: 100%;
+	font-size: 10px;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-trend-bars {
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	gap: 1px;
+	width: 100%;
+	height: 108px;
+}
+.dsd-trend-bars i {
+	display: block;
+	width: 6px;
+	border-radius: 2px 2px 0 0;
+}
+.dsd-bar-present {
+	background: #10b981;
+}
+.dsd-bar-leave {
+	background: #3b82f6;
+}
+.dsd-bar-absent {
+	background: #ef4444;
+}
+.dsd-trend-legend {
+	display: flex;
+	gap: 0.75rem;
+	margin-top: 0.5rem;
+	font-size: 10px;
+}
+.dsd-trend-legend span {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.dsd-trend-legend i {
+	width: 8px;
+	height: 8px;
+	border-radius: 2px;
+}
+.dsd-track {
+	height: 7px;
+	margin-top: 6px;
+	border-radius: 4px;
+	background: #e5e7eb;
+	overflow: hidden;
+}
+.dsd-track i {
+	display: block;
+	height: 100%;
+	border-radius: 4px;
+	background: linear-gradient(90deg, #3b82f6, #6366f1);
+}

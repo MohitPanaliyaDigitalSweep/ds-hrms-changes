@@ -33,6 +33,60 @@
 		<div v-else-if="error" class="ecv-state ecv-error">{{ error }}</div>
 
 		<template v-else-if="drone">
+			<!-- Hero -->
+			<section class="dsd-hero">
+				<div class="dsd-hero-art" aria-hidden="true"></div>
+				<div class="dsd-hero-avatar-wrap">
+					<Avatar
+						:image="drone.profile?.image"
+						:label="drone.profile?.employee_name"
+						size="3xl"
+						class="dsd-hero-avatar"
+					/>
+					<span
+						class="dsd-hero-online"
+						:class="drone.profile?.status === 'Active' ? 'is-active' : ''"
+					></span>
+				</div>
+				<div class="dsd-hero-info">
+					<div class="dsd-hero-eyebrow">EMPLOYEE SNAPSHOT</div>
+					<div class="dsd-hero-name-row">
+						<h2 class="dsd-hero-name">{{ drone.profile?.employee_name }}</h2>
+						<Badge variant="subtle" :theme="drone.profile?.status === 'Active' ? 'green' : 'gray'">
+							{{ drone.profile?.status }}
+						</Badge>
+					</div>
+					<div class="dsd-hero-role">
+						{{ drone.profile?.designation || "—" }}
+						<span v-if="drone.profile?.department">· {{ drone.profile.department }}</span>
+					</div>
+					<div class="dsd-hero-chips">
+						<span class="dsd-chip">{{ drone.profile?.name }}</span>
+						<span v-if="drone.profile?.company" class="dsd-chip">{{ drone.profile.company }}</span>
+						<span v-if="drone.profile?.date_of_joining" class="dsd-chip">
+							Joined {{ formatDate(drone.profile.date_of_joining) }}
+						</span>
+						<span class="dsd-chip dsd-chip-accent">{{ drone.year }} · {{ monthLabel }}</span>
+					</div>
+				</div>
+				<div class="dsd-hero-actions">
+					<Button variant="outline" @click="openDoc('Employee', drone.profile?.name)">
+						Open Employee
+					</Button>
+				</div>
+			</section>
+
+			<section class="dsd-spotlight">
+				<div v-for="stat in compactSpotlight" :key="stat.label" class="dsd-spot">
+					<div class="ecv-spot-top">
+						<span class="dsd-spot-icon" :style="{ background: stat.tint, color: stat.color }">{{ stat.mark }}</span>
+						<span class="dsd-spot-label">{{ stat.label }}</span>
+					</div>
+					<div class="dsd-spot-value" :style="{ color: stat.color }">{{ stat.value }}</div>
+					<div class="dsd-spot-hint">{{ stat.hint }}</div>
+				</div>
+			</section>
+
 			<!-- Employee focus: drone view, compacted -->
 			<section class="ecv-section">
 				<div class="ecv-section-head">
@@ -161,7 +215,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
-import { Button, LoadingIndicator, Progress, Select } from "frappe-ui";
+import { Avatar, Badge, Button, LoadingIndicator, Progress, Select } from "frappe-ui";
 
 const DRONE_API = "ds_hrms_changes.api.employee_drone_view";
 const DASH_API = "ds_hrms_changes.api.employee_dashboards";
@@ -206,6 +260,28 @@ const fallbackColor = "#9ca3af";
 
 function statusClass(status) {
 	return `ecv-s-${String(status || "none").toLowerCase().replace(/\s+/g, "-")}`;
+}
+
+const compactSpotlight = computed(() => {
+	const k = drone.value?.kpis || {};
+	return [
+		{ label: "Attendance", value: `${k.attendance_rate ?? 0}%`, hint: "of working days", mark: "✓", color: "#047857", tint: "#d1fae5" },
+		{ label: "Present days", value: k.present ?? 0, hint: `${k.late_entries ?? 0} late entries`, mark: "◉", color: "#0f766e", tint: "#ccfbf1" },
+		{ label: "Hours logged", value: k.total_hours ?? 0, hint: `avg ${k.avg_hours ?? 0}h / day`, mark: "◷", color: "#1d4ed8", tint: "#dbeafe" },
+		{ label: "Leave balance", value: (drone.value?.leaves || []).reduce((sum, l) => sum + (l.balance || 0), 0), hint: "days remaining", mark: "✈", color: "#7c3aed", tint: "#ede9fe" },
+		{ label: "On leave", value: k.on_leave ?? 0, hint: `${k.absent ?? 0} absent`, mark: "◔", color: "#b45309", tint: "#fef3c7" },
+		{ label: "Overtime", value: drone.value?.overtime?.overall_score ?? 0, hint: `${drone.value?.overtime?.total_hours ?? 0} hours`, mark: "＋", color: "#be123c", tint: "#ffe4e6" },
+	];
+});
+
+function formatDate(value) {
+	if (!value) return "";
+	const [y, m, d] = String(value).split(" ")[0].split("-").map(Number);
+	return `${d} ${new Date(y, m - 1, 1).toLocaleDateString("en", { month: "short" })} ${y}`;
+}
+
+function openDoc(doctype, name) {
+	if (name && window.frappe) window.frappe.set_route("Form", doctype, name);
 }
 
 const kpiCards = computed(() => {
@@ -369,6 +445,7 @@ onMounted(async () => {
 watch([selectedEmployee, selectedYear, selectedMonth], loadAll);
 </script>
 
+<style src="../dashboard-ui.css"></style>
 <style scoped>
 .ecv { padding: 1rem; color: var(--text-color, #1f2937); }
 .ecv-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; align-items: flex-end; margin-bottom: 1rem; }
