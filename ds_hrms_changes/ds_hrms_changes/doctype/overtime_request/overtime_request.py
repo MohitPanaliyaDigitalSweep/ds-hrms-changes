@@ -271,6 +271,10 @@ class OvertimeRequest(Document):
 			frappe.throw(_("Only HR can set the HR Decision"), frappe.PermissionError)
 
 	def validate_duplicate(self):
+		# Only submitted requests must be unique per employee/date. Drafts are
+		# free to exist (and to amend an approved request) until submission.
+		if self.docstatus != 1:
+			return
 		duplicate = frappe.db.exists(
 			"Overtime Request",
 			{
