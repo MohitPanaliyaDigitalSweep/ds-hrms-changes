@@ -4,7 +4,7 @@
 			<div>
 				<h1 class="drv-title">Employee Drone View</h1>
 				<p class="drv-subtitle">
-					A calendar-year view of attendance, leaves and check-in KPIs
+					A complete picture of attendance, leave and work patterns
 				</p>
 			</div>
 			<div class="drv-filters">
@@ -38,149 +38,215 @@
 		<div v-else-if="error" class="drv-state drv-error">{{ error }}</div>
 
 		<template v-else-if="data">
-			<div class="drv-pair">
-			<section class="drv-card drv-profile">
-				<Avatar
-					:image="data.profile.image"
-					:label="data.profile.employee_name"
-					size="xl"
-					shape="circle"
-				/>
-				<div class="drv-profile-main">
-					<div class="drv-profile-name">
-						{{ data.profile.employee_name }}
+			<!-- Hero profile -->
+			<section class="drv-hero">
+				<div class="drv-hero-art" aria-hidden="true"></div>
+				<div class="drv-hero-avatar-wrap">
+					<Avatar
+						:image="data.profile.image"
+						:label="data.profile.employee_name"
+						size="3xl"
+						theme="gray"
+						class="drv-hero-avatar"
+					/>
+					<span
+						class="drv-hero-online"
+						:class="data.profile.status === 'Active' ? 'is-active' : ''"
+						:title="data.profile.status"
+					></span>
+				</div>
+				<div class="drv-hero-info">
+					<div class="drv-hero-eyebrow">EMPLOYEE SNAPSHOT</div>
+					<div class="drv-hero-name-row">
+						<h2 class="drv-hero-name">{{ data.profile.employee_name }}</h2>
 						<Badge
-							:variant="'subtle'"
+							variant="subtle"
 							:theme="data.profile.status === 'Active' ? 'green' : 'gray'"
 						>
 							{{ data.profile.status }}
 						</Badge>
 					</div>
-					<div class="drv-profile-meta">
+					<div class="drv-hero-role">
 						{{ data.profile.designation || "—" }}
-						<span v-if="data.profile.department">
-							· {{ data.profile.department }}</span
-						>
-						<span> · {{ data.profile.name }}</span>
+						<span v-if="data.profile.department">· {{ data.profile.department }}</span>
 					</div>
-					<div class="drv-profile-meta">
-						<span v-if="data.profile.reports_to"
-							>Reports to: {{ data.profile.reports_to }}</span
-						>
-						<span v-if="data.profile.date_of_joining">
-							&nbsp;· Joined {{ formatDate(data.profile.date_of_joining) }}
+					<div class="drv-hero-chips">
+						<span class="drv-chip">{{ data.profile.name }}</span>
+						<span v-if="data.profile.company" class="drv-chip">
+							{{ data.profile.company }}
 						</span>
-						<span v-if="data.profile.company"> · {{ data.profile.company }}</span>
+						<span v-if="data.profile.branch" class="drv-chip">
+							{{ data.profile.branch }}
+						</span>
+						<span v-if="data.profile.date_of_joining" class="drv-chip">
+							Joined {{ formatDate(data.profile.date_of_joining) }}
+						</span>
+						<span v-if="tenure" class="drv-chip drv-chip-accent">{{ tenure }}</span>
+						<span v-if="data.profile.reports_to" class="drv-chip">
+							Reports to {{ data.profile.reports_to }}
+						</span>
 					</div>
 				</div>
-				<Button variant="outline" @click="openDoc('Employee', data.profile.name)">
-					Open Employee
-				</Button>
+				<div class="drv-hero-actions">
+					<Button variant="outline" @click="openDoc('Employee', data.profile.name)">
+						Open Employee
+					</Button>
+				</div>
 			</section>
 
-			<section class="drv-section">
-				<h2 class="drv-section-title">Leave balance</h2>
-				<div v-if="data.leaves.length" class="drv-leave-grid">
-					<div
-						v-for="leave in data.leaves"
-						:key="leave.leave_type"
-						class="drv-card drv-leave"
-					>
-						<div class="drv-leave-top">
-							<span class="drv-leave-name">{{ leave.leave_type }}</span>
-							<span class="drv-leave-balance">{{ leave.balance }}</span>
+			<!-- Headline statistics -->
+			<section class="drv-spotlight">
+				<div v-for="stat in spotlight" :key="stat.label" class="drv-spot">
+					<div class="drv-spot-top">
+						<span class="drv-spot-icon" :style="{ background: stat.tint, color: stat.color }">
+							{{ stat.mark }}
+						</span>
+						<span class="drv-spot-label">{{ stat.label }}</span>
+					</div>
+					<div class="drv-spot-value" :style="{ color: stat.color }">{{ stat.value }}</div>
+					<div class="drv-spot-hint">{{ stat.hint }}</div>
+				</div>
+			</section>
+
+			<!-- Visual analytics -->
+			<div class="drv-visual-grid">
+				<section class="drv-card drv-panel">
+					<h3 class="drv-panel-title">Attendance mix · {{ monthLabel }}</h3>
+					<div class="drv-mix">
+						<div class="drv-donut" :style="{ background: donutStyle }">
+							<div class="drv-donut-hole">
+								<b>{{ mixTotal }}</b><span>days</span>
+							</div>
 						</div>
-						<div class="drv-leave-caption">days remaining</div>
-						<Progress :value="leavePercent(leave)" />
-						<div class="drv-leave-foot">
-							Allocated {{ leave.allocated }} · Taken {{ leave.taken }}
+						<div class="drv-mix-legend">
+							<div v-for="part in attendanceMix" :key="part.label" class="drv-mix-row">
+								<i :style="{ background: part.color }"></i>
+								<span>{{ part.label }}</span>
+								<b>{{ part.value }}</b>
+							</div>
 						</div>
 					</div>
-				</div>
-				<div v-else class="drv-empty">No leave allocation found.</div>
-			</section>
+				</section>
+
+				<section class="drv-card drv-panel">
+					<h3 class="drv-panel-title">Monthly activity · {{ data.year }}</h3>
+					<div class="drv-trend">
+						<div v-for="m in trend" :key="m.label" class="drv-trend-col" :title="m.title">
+							<div class="drv-trend-bars">
+								<i class="drv-bar-present" :style="{ height: m.present + '%' }"></i>
+								<i class="drv-bar-leave" :style="{ height: m.leave + '%' }"></i>
+								<i class="drv-bar-absent" :style="{ height: m.absent + '%' }"></i>
+							</div>
+							<span>{{ m.label }}</span>
+						</div>
+					</div>
+					<div class="drv-trend-legend">
+						<span><i class="drv-bar-present"></i>Present</span>
+						<span><i class="drv-bar-leave"></i>On leave</span>
+						<span><i class="drv-bar-absent"></i>Absent</span>
+					</div>
+				</section>
+
+				<section class="drv-card drv-panel">
+					<h3 class="drv-panel-title">Leave balance</h3>
+					<div v-if="data.leaves.length" class="drv-leaves">
+						<div v-for="leave in data.leaves" :key="leave.leave_type" class="drv-leave">
+							<div class="drv-leave-top">
+								<span class="drv-leave-name">{{ leave.leave_type }}</span>
+								<span class="drv-leave-balance">{{ leave.balance }}</span>
+							</div>
+							<div class="drv-leave-caption">
+								days left · {{ leave.taken }}/{{ leave.allocated }} used
+							</div>
+							<div class="drv-leave-track">
+								<i :style="{ width: leavePercent(leave) + '%' }"></i>
+							</div>
+						</div>
+					</div>
+					<div v-else class="drv-empty">No leave allocation found.</div>
+				</section>
 			</div>
 
+			<!-- Requests and overtime -->
 			<div class="drv-pair">
-			<section class="drv-section">
-				<div class="drv-calendar-head">
-					<h2 class="drv-section-title">Manual Attendance CheckIn Requests</h2>
-					<Button variant="solid" @click="newManualRequest">New Request</Button>
-				</div>
-				<div class="drv-card drv-manual">
-					<div class="drv-manual-top">
-						<div>
-							<div class="drv-manual-value">
-								{{ data.manual_requests?.remaining ?? 0 }}
-								<span class="drv-manual-limit"
-									>/ {{ data.manual_requests?.limit ?? 0 }}</span
+				<section class="drv-section">
+					<div class="drv-calendar-head">
+						<h2 class="drv-section-title">Manual Attendance CheckIn Requests</h2>
+						<Button variant="solid" @click="newManualRequest">New Request</Button>
+					</div>
+					<div class="drv-card drv-manual">
+						<div class="drv-manual-top">
+							<div>
+								<div class="drv-manual-value">
+									{{ data.manual_requests?.remaining ?? 0 }}
+									<span class="drv-manual-limit"
+										>/ {{ data.manual_requests?.limit ?? 0 }}</span
+									>
+								</div>
+								<div class="drv-leave-caption">
+									requests left this month ·
+									{{ data.manual_requests?.used ?? 0 }} used
+								</div>
+							</div>
+							<Progress :value="manualUsedPercent" />
+						</div>
+						<div v-if="data.manual_requests?.recent?.length" class="drv-manual-list">
+							<div
+								v-for="request in data.manual_requests.recent"
+								:key="request.name"
+								class="drv-manual-item"
+								@click="openDoc('Manual Attendance CheckIn Request', request.name)"
+							>
+								<span>{{ formatDate(request.date) }}</span>
+								<span>{{ request.check_in }} – {{ request.check_out }}</span>
+								<Badge theme="blue" variant="subtle">{{ request.status }}</Badge>
+								<span
+									v-if="request.override_monthly_limit"
+									class="drv-manual-override"
 								>
-							</div>
-							<div class="drv-leave-caption">
-								requests left this month ·
-								{{ data.manual_requests?.used ?? 0 }} used
+									HR override
+								</span>
 							</div>
 						</div>
-						<Progress :value="manualUsedPercent" />
+						<div v-else class="drv-empty">No manual requests this month.</div>
 					</div>
-					<div v-if="data.manual_requests?.recent?.length" class="drv-manual-list">
-						<div
-							v-for="request in data.manual_requests.recent"
-							:key="request.name"
-							class="drv-manual-item"
-							@click="openDoc('Manual Attendance CheckIn Request', request.name)"
-						>
-							<span>{{ formatDate(request.date) }}</span>
-							<span>{{ request.check_in }} – {{ request.check_out }}</span>
-							<Badge theme="blue" variant="subtle">{{ request.status }}</Badge>
-							<span
-								v-if="request.override_monthly_limit"
-								class="drv-manual-override"
-							>
-								HR override
-							</span>
-						</div>
-					</div>
-					<div v-else class="drv-empty">No manual requests this month.</div>
-				</div>
-			</section>
+				</section>
 
-			<section class="drv-section">
-				<div class="drv-calendar-head">
-					<h2 class="drv-section-title">Overtime · this month</h2>
-				</div>
-				<div class="drv-card drv-overtime">
-					<div class="drv-overtime-top">
-						<div>
-							<div class="drv-overtime-value">
-								{{ data.overtime?.overall_score ?? 0 }}
+				<section class="drv-section">
+					<div class="drv-calendar-head">
+						<h2 class="drv-section-title">Overtime · this month</h2>
+					</div>
+					<div class="drv-card drv-overtime">
+						<div class="drv-overtime-top">
+							<div>
+								<div class="drv-overtime-value">
+									{{ data.overtime?.overall_score ?? 0 }}
+								</div>
+								<div class="drv-leave-caption">
+									overall score · {{ data.overtime?.total_hours ?? 0 }} overtime
+									hours
+								</div>
 							</div>
-							<div class="drv-leave-caption">
-								overall score · {{ data.overtime?.total_hours ?? 0 }} overtime
-								hours
+							<div class="drv-overtime-breakdown">
+								<span>Justified: <b>{{ data.overtime?.justified_hours ?? 0 }}h</b></span>
+								<span>
+									Partially:
+									<b>{{ data.overtime?.partially_justified_hours ?? 0 }}h</b>
+								</span>
+								<span>
+									Not justified:
+									<b>{{ data.overtime?.not_justified_hours ?? 0 }}h</b>
+								</span>
 							</div>
-						</div>
-						<div class="drv-overtime-breakdown">
-							<span
-								>Justified: <b>{{ data.overtime?.justified_hours ?? 0 }}h</b></span
-							>
-							<span
-								>Partially:
-								<b>{{ data.overtime?.partially_justified_hours ?? 0 }}h</b></span
-							>
-							<span
-								>Not justified:
-								<b>{{ data.overtime?.not_justified_hours ?? 0 }}h</b></span
-							>
 						</div>
 					</div>
-				</div>
-			</section>
+				</section>
 			</div>
 
+			<!-- All statistics -->
 			<section class="drv-section">
 				<h2 class="drv-section-title">
-					{{ data.year }} at a glance · {{ monthLabel }}
+					All statistics · {{ data.year }} · {{ monthLabel }}
 				</h2>
 				<div class="drv-kpi-grid">
 					<div v-for="kpi in kpis" :key="kpi.label" class="drv-card drv-kpi">
@@ -193,6 +259,7 @@
 				</div>
 			</section>
 
+			<!-- Calendar -->
 			<section class="drv-section">
 				<div class="drv-calendar-head">
 					<h2 class="drv-section-title">
@@ -269,8 +336,17 @@ const monthLabel = computed(() =>
 		? monthOptions[Number(selectedMonth.value)].label
 		: "Full year"
 );
-
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
+
+const mixColors = {
+	Present: "#10b981",
+	"Work From Home": "#14b8a6",
+	"Half Day": "#f59e0b",
+	"On Leave": "#3b82f6",
+	Absent: "#ef4444",
+	Holiday: "#cbd5e1",
+	"Weekly Off": "#94a3b8",
+};
 
 function statusClass(status) {
 	return `drv-status-${String(status || "none")
@@ -287,6 +363,20 @@ const legend = [
 	{ label: "Weekly Off", class: statusClass("Weekly Off") },
 ];
 
+const tenure = computed(() => {
+	const joined = data.value?.profile?.date_of_joining;
+	if (!joined) return "";
+	const start = new Date(String(joined).slice(0, 10));
+	if (Number.isNaN(start.getTime())) return "";
+	let months =
+		(new Date().getFullYear() - start.getFullYear()) * 12 +
+		(new Date().getMonth() - start.getMonth());
+	if (months < 1) return "< 1 month";
+	const years = Math.floor(months / 12);
+	months -= years * 12;
+	return [years && `${years}y`, months && `${months}m`].filter(Boolean).join(" ");
+});
+
 const kpis = computed(() => {
 	const k = data.value?.kpis || {};
 	return [
@@ -294,19 +384,19 @@ const kpis = computed(() => {
 		{
 			label: "Half days",
 			value: k.half_day ?? 0,
-			hint: "marked for the year",
+			hint: "marked for the period",
 			color: "#b7791f",
 		},
 		{
 			label: "Absent days",
 			value: k.absent ?? 0,
-			hint: "marked for the year",
+			hint: "marked for the period",
 			color: "#dc2626",
 		},
 		{
 			label: "On leave",
 			value: k.on_leave ?? 0,
-			hint: "marked for the year",
+			hint: "marked for the period",
 			color: "#2563eb",
 		},
 		{
@@ -336,7 +426,7 @@ const kpis = computed(() => {
 		{
 			label: "Total hours",
 			value: k.total_hours ?? 0,
-			hint: "logged this year",
+			hint: "logged this period",
 			color: "#0f766e",
 		},
 		{
@@ -358,6 +448,112 @@ const kpis = computed(() => {
 			color: "#0f766e",
 		},
 	];
+});
+
+const spotlight = computed(() => {
+	const k = data.value?.kpis || {};
+	const leaves = data.value?.leaves || [];
+	return [
+		{
+			label: "Attendance",
+			value: `${k.attendance_rate ?? 0}%`,
+			hint: "of working days",
+			mark: "✓",
+			color: "#047857",
+			tint: "#d1fae5",
+		},
+		{
+			label: "Present days",
+			value: k.present ?? 0,
+			hint: `${k.half_day ?? 0} half · ${k.absent ?? 0} absent`,
+			mark: "◉",
+			color: "#0f766e",
+			tint: "#ccfbf1",
+		},
+		{
+			label: "Hours logged",
+			value: k.total_hours ?? 0,
+			hint: `avg ${k.avg_hours ?? 0}h / worked day`,
+			mark: "◷",
+			color: "#1d4ed8",
+			tint: "#dbeafe",
+		},
+		{
+			label: "Leave balance",
+			value: leaves.reduce((sum, l) => sum + (l.balance || 0), 0),
+			hint: `${leaves.length} leave types`,
+			mark: "✈",
+			color: "#7c3aed",
+			tint: "#ede9fe",
+		},
+		{
+			label: "Punctuality",
+			value: k.late_entries ?? 0,
+			hint: `${k.early_exits ?? 0} early exits`,
+			mark: "◔",
+			color: "#b45309",
+			tint: "#fef3c7",
+		},
+		{
+			label: "Overtime",
+			value: data.value?.overtime?.overall_score ?? 0,
+			hint: `${data.value?.overtime?.total_hours ?? 0} hours`,
+			mark: "＋",
+			color: "#be123c",
+			tint: "#ffe4e6",
+		},
+	];
+});
+
+const attendanceMix = computed(() => {
+	const counts = {};
+	Object.values(data.value?.month_events || {}).forEach((event) => {
+		counts[event.status] = (counts[event.status] || 0) + 1;
+	});
+	return Object.entries(counts)
+		.sort((a, b) => b[1] - a[1])
+		.map(([label, value]) => ({ label, value, color: mixColors[label] || "#cbd5e1" }));
+});
+const mixTotal = computed(() =>
+	attendanceMix.value.reduce((sum, part) => sum + part.value, 0)
+);
+const donutStyle = computed(() => {
+	const total = mixTotal.value || 1;
+	let start = 0;
+	const parts = attendanceMix.value.map((part) => {
+		const end = start + (part.value / total) * 100;
+		const slice = `${part.color} ${start}% ${end}%`;
+		start = end;
+		return slice;
+	});
+	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
+});
+
+const trend = computed(() => {
+	const buckets = Array.from({ length: 12 }, (_, i) => ({
+		label: new Date(2000, i, 1).toLocaleDateString("en", { month: "short" }),
+		present: 0,
+		leave: 0,
+		absent: 0,
+	}));
+	Object.entries(data.value?.events || {}).forEach(([date, event]) => {
+		const index = Number(date.slice(5, 7)) - 1;
+		if (!buckets[index]) return;
+		if (event.status === "Present" || event.status === "Work From Home")
+			buckets[index].present++;
+		else if (event.status === "On Leave") buckets[index].leave++;
+		else if (event.status === "Absent") buckets[index].absent++;
+	});
+	const max = Math.max(1, ...buckets.flatMap((b) => [b.present, b.leave, b.absent]));
+	return buckets.map((bucket) => ({
+		...bucket,
+		present: (bucket.present / max) * 100,
+		leave: (bucket.leave / max) * 100,
+		absent: (bucket.absent / max) * 100,
+		title: `Present ${Math.round(bucket.present)}% · Leave ${Math.round(
+			bucket.leave
+		)}% · Absent ${Math.round(bucket.absent)}%`,
+	}));
 });
 
 const manualUsedPercent = computed(() => {
@@ -530,14 +726,17 @@ watch([selectedEmployee, selectedYear, selectedMonth], load);
 	gap: 0.5rem;
 }
 .drv-label {
+	font-size: 12px;
 	font-weight: 600;
-	color: var(--ink-gray-7, #374151);
 }
 .drv-select {
 	width: 230px;
 }
 .drv-year {
 	width: 90px;
+}
+.drv-month-select {
+	width: 130px;
 }
 .drv-state {
 	padding: 3rem;
@@ -546,32 +745,317 @@ watch([selectedEmployee, selectedYear, selectedMonth], load);
 .drv-error {
 	color: #b91c1c;
 }
+
+/* Hero */
+.drv-hero {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 1.5rem;
+	overflow: hidden;
+	border-radius: 16px;
+	padding: 1.5rem 1.75rem;
+	margin-bottom: 1rem;
+	color: #fff;
+	background: linear-gradient(120deg, #0f766e 0%, #0ea5e9 52%, #4f46e5 100%);
+	box-shadow: 0 12px 30px rgb(15 118 110 / 18%);
+}
+.drv-hero-art {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background:
+		radial-gradient(circle at 88% 20%, rgb(255 255 255 / 22%) 0 90px, transparent 92px),
+		radial-gradient(circle at 70% 120%, rgb(255 255 255 / 12%) 0 160px, transparent 162px);
+}
+.drv-hero-avatar-wrap {
+	position: relative;
+	flex: 0 0 auto;
+}
+.drv-hero-avatar {
+	width: 112px !important;
+	height: 112px !important;
+	border: 4px solid rgb(255 255 255 / 85%);
+	box-shadow: 0 10px 24px rgb(2 6 23 / 28%);
+}
+.drv-hero-online {
+	position: absolute;
+	right: 4px;
+	bottom: 6px;
+	width: 16px;
+	height: 16px;
+	border: 3px solid #fff;
+	border-radius: 50%;
+	background: #cbd5e1;
+}
+.drv-hero-online.is-active {
+	background: #22c55e;
+}
+.drv-hero-info {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+}
+.drv-hero-eyebrow {
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: 0.16em;
+	opacity: 0.8;
+}
+.drv-hero-name-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: 2px;
+}
+.drv-hero-name {
+	margin: 0;
+	font-size: 26px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+.drv-hero-role {
+	margin-top: 2px;
+	font-size: 13px;
+	opacity: 0.9;
+}
+.drv-hero-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin-top: 0.75rem;
+}
+.drv-chip {
+	border: 1px solid rgb(255 255 255 / 28%);
+	border-radius: 999px;
+	padding: 2px 9px;
+	font-size: 11px;
+	background: rgb(255 255 255 / 12%);
+}
+.drv-chip-accent {
+	background: rgb(255 255 255 / 25%);
+	font-weight: 700;
+}
+.drv-hero-actions {
+	position: relative;
+	flex: 0 0 auto;
+}
+.drv-hero-actions :deep(.btn) {
+	border-color: rgb(255 255 255 / 70%);
+	color: #fff;
+	background: rgb(255 255 255 / 10%);
+}
+
+/* Spotlight stats */
+.drv-spotlight {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 0.75rem;
+	margin-bottom: 1rem;
+}
+.drv-spot {
+	border: 1px solid var(--outline-gray-3, #e5e7eb);
+	border-radius: 12px;
+	padding: 0.85rem 1rem;
+	background: var(--surface-modal, #fff);
+	box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+}
+.drv-spot-top {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+.drv-spot-icon {
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 8px;
+	font-size: 14px;
+	font-weight: 700;
+}
+.drv-spot-label {
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--ink-gray-6, #6b7280);
+}
+.drv-spot-value {
+	margin-top: 0.35rem;
+	font-size: 26px;
+	font-weight: 700;
+	line-height: 1;
+}
+.drv-spot-hint {
+	margin-top: 0.25rem;
+	font-size: 10px;
+	color: var(--ink-gray-6, #6b7280);
+}
+
+/* Visual grid */
+.drv-visual-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 0.75rem;
+	margin-bottom: 1rem;
+}
 .drv-card {
 	background: var(--surface-modal, #fff);
 	border: 1px solid var(--outline-gray-3, #e5e7eb);
 	border-radius: 10px;
 	padding: 1rem;
 }
-.drv-profile {
+.drv-panel-title {
+	font-size: 13px;
+	font-weight: 700;
+	margin: 0 0 0.75rem;
+}
+.drv-mix {
 	display: flex;
 	align-items: center;
 	gap: 1rem;
-	margin-bottom: 1.25rem;
 }
-.drv-profile-main {
+.drv-donut {
+	position: relative;
+	width: 128px;
+	height: 128px;
+	flex: 0 0 auto;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+}
+.drv-donut-hole {
+	width: 82px;
+	height: 82px;
+	border-radius: 50%;
+	background: var(--surface-modal, #fff);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+}
+.drv-donut-hole b {
+	font-size: 21px;
+	line-height: 1;
+}
+.drv-donut-hole span {
+	font-size: 10px;
+	color: var(--ink-gray-6, #6b7280);
+}
+.drv-mix-legend {
 	flex: 1;
+	min-width: 0;
+	font-size: 11px;
 }
-.drv-profile-name {
-	font-size: 16px;
-	font-weight: 700;
+.drv-mix-row {
 	display: flex;
 	align-items: center;
-	gap: 0.5rem;
+	gap: 6px;
+	margin-bottom: 5px;
 }
-.drv-profile-meta {
+.drv-mix-row i {
+	width: 9px;
+	height: 9px;
+	border-radius: 2px;
+	flex: 0 0 auto;
+}
+.drv-mix-row span {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.drv-trend {
+	display: flex;
+	align-items: flex-end;
+	gap: 4px;
+	height: 130px;
+}
+.drv-trend-col {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	height: 100%;
+	font-size: 10px;
 	color: var(--ink-gray-6, #6b7280);
+}
+.drv-trend-bars {
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	gap: 1px;
+	width: 100%;
+	height: 108px;
+}
+.drv-trend-bars i {
+	display: block;
+	width: 6px;
+	border-radius: 2px 2px 0 0;
+}
+.drv-bar-present {
+	background: #10b981;
+}
+.drv-bar-leave {
+	background: #3b82f6;
+}
+.drv-bar-absent {
+	background: #ef4444;
+}
+.drv-trend-legend {
+	display: flex;
+	gap: 0.75rem;
+	margin-top: 0.5rem;
+	font-size: 10px;
+}
+.drv-trend-legend span {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.drv-trend-legend i {
+	width: 8px;
+	height: 8px;
+	border-radius: 2px;
+}
+.drv-leaves {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+.drv-leave-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+}
+.drv-leave-name {
+	font-weight: 600;
+}
+.drv-leave-balance {
+	font-size: 20px;
+	font-weight: 700;
+	color: #2563eb;
+}
+.drv-leave-caption {
+	color: var(--ink-gray-6, #6b7280);
+	font-size: 11px;
 	margin-top: 2px;
 }
+.drv-leave-track {
+	height: 7px;
+	margin-top: 6px;
+	border-radius: 4px;
+	background: #e5e7eb;
+	overflow: hidden;
+}
+.drv-leave-track i {
+	display: block;
+	height: 100%;
+	border-radius: 4px;
+	background: linear-gradient(90deg, #3b82f6, #6366f1);
+}
+
+/* Pairs and cards */
 .drv-pair {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
@@ -591,61 +1075,40 @@ watch([selectedEmployee, selectedYear, selectedMonth], load);
 	font-weight: 700;
 	margin: 0 0 0.75rem;
 }
-.drv-leave-grid,
-.drv-kpi-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-	gap: 0.75rem;
-}
-.drv-leave-top {
+.drv-calendar-head {
 	display: flex;
+	align-items: center;
 	justify-content: space-between;
-	align-items: baseline;
+	gap: 0.5rem;
+	margin-bottom: 0.5rem;
 }
-.drv-leave-name {
-	font-weight: 600;
-}
-.drv-leave-balance {
-	font-size: 22px;
-	font-weight: 700;
-	color: #1d4ed8;
-}
-.drv-leave-caption,
-.drv-leave-foot {
+.drv-empty {
 	color: var(--ink-gray-6, #6b7280);
-	font-size: 11px;
-	margin: 2px 0 6px;
+	font-size: 12px;
+	padding: 0.5rem 0;
 }
-.drv-kpi-label {
-	color: var(--ink-gray-6, #6b7280);
-}
-.drv-kpi-value {
-	font-size: 24px;
-	font-weight: 700;
-	margin: 4px 0;
-}
-.drv-kpi-hint {
-	color: var(--ink-gray-6, #6b7280);
-	font-size: 11px;
-}
-.drv-manual-top {
+.drv-manual-top,
+.drv-overtime-top {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 1rem;
 }
-.drv-manual-top > :last-child {
-	width: 45%;
-	max-width: 240px;
-}
-.drv-manual-value {
-	font-size: 24px;
+.drv-manual-value,
+.drv-overtime-value {
+	font-size: 30px;
 	font-weight: 700;
-	color: #b45309;
+	line-height: 1;
 }
 .drv-manual-limit {
-	font-size: 14px;
+	font-size: 16px;
 	color: var(--ink-gray-6, #6b7280);
+}
+.drv-overtime-breakdown {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	font-size: 11px;
 }
 .drv-manual-list {
 	margin-top: 0.75rem;
@@ -654,77 +1117,66 @@ watch([selectedEmployee, selectedYear, selectedMonth], load);
 .drv-manual-item {
 	display: flex;
 	align-items: center;
-	gap: 0.75rem;
+	gap: 0.5rem;
 	padding: 0.4rem 0;
-	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
+	font-size: 11px;
 	cursor: pointer;
+	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
 }
 .drv-manual-item:hover {
-	background: var(--surface-gray-2, #f9fafb);
+	background: var(--surface-gray-2, #f8fafc);
 }
 .drv-manual-override {
-	margin-left: auto;
-	font-size: 10px;
-	color: #7c3aed;
+	color: #b45309;
+	font-weight: 600;
 }
-.drv-overtime-top {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 1rem;
+.drv-kpi-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+	gap: 0.75rem;
 }
-.drv-overtime-value {
-	font-size: 24px;
-	font-weight: 700;
-	color: #0f766e;
-}
-.drv-overtime-breakdown {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 1rem;
-	color: var(--ink-gray-6, #6b7280);
+.drv-kpi-label {
 	font-size: 11px;
-}
-.drv-empty {
 	color: var(--ink-gray-6, #6b7280);
 }
-.drv-calendar-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 0.5rem;
+.drv-kpi-value {
+	font-size: 22px;
+	font-weight: 700;
+	margin-top: 2px;
+}
+.drv-kpi-hint {
+	font-size: 10px;
+	color: var(--ink-gray-6, #6b7280);
+	margin-top: 2px;
 }
 .drv-legend {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.75rem;
-	font-size: 11px;
-	color: var(--ink-gray-6, #6b7280);
+	font-size: 10px;
 }
 .drv-legend-item {
-	display: inline-flex;
+	display: flex;
 	align-items: center;
 	gap: 4px;
 }
 .drv-swatch {
-	width: 11px;
-	height: 11px;
-	border-radius: 3px;
+	width: 9px;
+	height: 9px;
+	border-radius: 2px;
 	display: inline-block;
-}
-.drv-month-select {
-	width: 120px;
 }
 .drv-months {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
 	gap: 0.75rem;
 }
 .drv-month {
 	padding: 0.75rem;
-	transition: border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+	transition:
+		border-color 120ms ease,
+		box-shadow 120ms ease,
+		opacity 120ms ease;
 }
 .drv-month:not(.drv-month-active) {
 	opacity: 0.55;
@@ -743,35 +1195,28 @@ watch([selectedEmployee, selectedYear, selectedMonth], load);
 	display: grid;
 	grid-template-columns: repeat(7, 1fr);
 	gap: 2px;
+	text-align: center;
+	font-size: 9px;
 }
 .drv-weekdays {
 	color: var(--ink-gray-6, #6b7280);
-	font-size: 10px;
-	text-align: center;
 	margin-bottom: 3px;
 }
 .drv-day {
 	position: relative;
 	aspect-ratio: 1;
-	border-radius: 4px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 10px;
-	font-weight: 600;
+	border-radius: 3px;
 }
 .drv-clickable {
 	cursor: pointer;
 }
-.drv-clickable:hover {
-	outline: 1px solid var(--outline-gray-5, #9ca3af);
-}
-.drv-empty-day {
-	visibility: hidden;
-}
 .drv-dot {
 	position: absolute;
-	bottom: 2px;
+	bottom: 1px;
+	right: 1px;
 	width: 4px;
 	height: 4px;
 	border-radius: 50%;
@@ -781,18 +1226,17 @@ watch([selectedEmployee, selectedYear, selectedMonth], load);
 }
 .drv-dot-early {
 	background: #7c3aed;
-	left: 4px;
 }
 .drv-status-present {
-	background: #d1fae5;
-	color: #065f46;
-}
-.drv-status-work-from-home {
 	background: #a7f3d0;
 	color: #065f46;
 }
+.drv-status-work-from-home {
+	background: #99f6e4;
+	color: #115e59;
+}
 .drv-status-half-day {
-	background: #fef3c7;
+	background: #fde68a;
 	color: #92400e;
 }
 .drv-status-on-leave {
@@ -804,15 +1248,17 @@ watch([selectedEmployee, selectedYear, selectedMonth], load);
 	color: #991b1b;
 }
 .drv-status-holiday {
-	background: #e5e7eb;
-	color: #4b5563;
+	background: #e2e8f0;
+	color: #475569;
 }
 .drv-status-weekly-off {
-	background: #f3f4f6;
-	color: #9ca3af;
+	background: #f1f5f9;
+	color: #64748b;
 }
 .drv-status-none {
-	background: var(--surface-gray-2, #f9fafb);
-	color: var(--ink-gray-7, #374151);
+	background: transparent;
+}
+.drv-empty-day {
+	background: transparent;
 }
 </style>
