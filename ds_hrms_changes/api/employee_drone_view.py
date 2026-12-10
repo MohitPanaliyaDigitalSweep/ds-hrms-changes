@@ -36,10 +36,13 @@ def _is_excluded_employee(employee: str) -> bool:
 	if not employee or not frappe.db.exists("Employee", employee):
 		return False
 	row = frappe.db.get_value(
-		"Employee", employee, ["employee_name", "user_id"], as_dict=True
+		"Employee", employee, ["employee_name", "user_id", "is_employee"], as_dict=True
 	)
 	if not row:
 		return False
+	# Unticked "Is Employee" on the Employee form excludes the person everywhere.
+	if row.is_employee == 0:
+		return True
 	name = (row.employee_name or "").strip()
 	user_id = (row.user_id or "").strip().lower()
 	return name in EXCLUDED_EMPLOYEE_NAMES or user_id in EXCLUDED_USER_IDS
@@ -83,14 +86,15 @@ def get_employee_options() -> list[dict]:
 	employees = frappe.get_list(
 		"Employee",
 		filters={"status": "Active"},
-		fields=["name", "employee_name", "image", "designation", "user_id"],
+		fields=["name", "employee_name", "image", "designation", "user_id", "is_employee"],
 		order_by="employee_name asc",
 		limit_page_length=1000,
 	)
 	return [
 		emp
 		for emp in employees
-		if (emp.employee_name or "").strip() not in EXCLUDED_EMPLOYEE_NAMES
+		if emp.is_employee != 0
+		and (emp.employee_name or "").strip() not in EXCLUDED_EMPLOYEE_NAMES
 		and (emp.user_id or "").strip().lower() not in EXCLUDED_USER_IDS
 	]
 

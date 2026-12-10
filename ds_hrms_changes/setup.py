@@ -55,6 +55,14 @@ def get_custom_fields() -> dict:
 		],
 		"Employee": [
 			{
+				"fieldname": "is_employee",
+				"fieldtype": "Check",
+				"insert_after": "employee_name",
+				"label": "Is Employee",
+				"default": "1",
+				"description": "Untick to exclude this person from all dashboards and reports.",
+			},
+			{
 				"fieldname": "overtime_performance_section",
 				"fieldtype": "Section Break",
 				"insert_after": "status",

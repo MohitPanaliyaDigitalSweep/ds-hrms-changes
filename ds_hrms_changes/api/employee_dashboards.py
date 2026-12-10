@@ -24,6 +24,9 @@ EXCLUDED_USER_IDS = {
 def _is_excluded_employee(row) -> bool:
 	name = (row.get("employee_name") or "").strip()
 	user_id = (row.get("user_id") or "").strip().lower()
+	# Unticked "Is Employee" on the Employee form excludes the person everywhere.
+	if row.get("is_employee") == 0:
+		return True
 	return name in EXCLUDED_EMPLOYEE_NAMES or user_id in EXCLUDED_USER_IDS
 
 
@@ -47,6 +50,7 @@ def _active_employees() -> list[dict]:
 			"reports_to",
 			"date_of_joining",
 			"user_id",
+			"is_employee",
 		],
 		order_by="employee_name asc",
 		limit_page_length=0,
