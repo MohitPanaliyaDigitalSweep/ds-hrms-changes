@@ -23,6 +23,13 @@
 					v-model="selectedYear"
 					class="drv-year"
 				/>
+				<label class="drv-label" for="drv-month">Month</label>
+				<Select
+					id="drv-month"
+					:options="monthOptions"
+					v-model="selectedMonth"
+					class="drv-month-select"
+				/>
 				<Button @click="load" :loading="loading">Refresh</Button>
 			</div>
 		</header>
@@ -31,6 +38,7 @@
 		<div v-else-if="error" class="drv-state drv-error">{{ error }}</div>
 
 		<template v-else-if="data">
+			<div class="drv-pair">
 			<section class="drv-card drv-profile">
 				<Avatar
 					:image="data.profile.image"
@@ -91,7 +99,9 @@
 				</div>
 				<div v-else class="drv-empty">No leave allocation found.</div>
 			</section>
+			</div>
 
+			<div class="drv-pair">
 			<section class="drv-section">
 				<div class="drv-calendar-head">
 					<h2 class="drv-section-title">Manual Attendance CheckIn Requests</h2>
@@ -166,9 +176,12 @@
 					</div>
 				</div>
 			</section>
+			</div>
 
 			<section class="drv-section">
-				<h2 class="drv-section-title">{{ data.year }} at a glance</h2>
+				<h2 class="drv-section-title">
+					{{ data.year }} at a glance · {{ monthLabel }}
+				</h2>
 				<div class="drv-kpi-grid">
 					<div v-for="kpi in kpis" :key="kpi.label" class="drv-card drv-kpi">
 						<div class="drv-kpi-label">{{ kpi.label }}</div>
@@ -182,7 +195,9 @@
 
 			<section class="drv-section">
 				<div class="drv-calendar-head">
-					<h2 class="drv-section-title">Attendance calendar · {{ data.year }}</h2>
+					<h2 class="drv-section-title">
+						Attendance calendar · {{ data.year }} · {{ monthLabel }}
+					</h2>
 					<div class="drv-legend">
 						<span v-for="item in legend" :key="item.label" class="drv-legend-item">
 							<i :class="['drv-swatch', item.class]"></i>{{ item.label }}
@@ -190,7 +205,12 @@
 					</div>
 				</div>
 				<div class="drv-months">
-					<div v-for="month in months" :key="month.label" class="drv-card drv-month">
+					<div
+						v-for="month in months"
+						:key="month.label"
+						class="drv-card drv-month"
+						:class="{ 'drv-month-active': month.active }"
+					>
 						<h3 class="drv-month-name">{{ month.label }}</h3>
 						<div class="drv-weekdays">
 							<span v-for="day in weekdays" :key="day">{{ day }}</span>
@@ -224,7 +244,8 @@ const API = "ds_hrms_changes.api.employee_drone_view";
 const employees = ref([]);
 const years = ref([]);
 const selectedEmployee = ref(null);
-const selectedYear = ref(new Date().getFullYear());
+const selectedYear = ref(String(new Date().getFullYear()));
+const selectedMonth = ref("0");
 const data = ref(null);
 const loading = ref(false);
 const error = ref("");
@@ -236,6 +257,18 @@ const employeeOptions = computed(() =>
 	}))
 );
 const yearOptions = computed(() => years.value.map((y) => String(y)));
+const monthOptions = [
+	{ label: "All months", value: "0" },
+	...Array.from({ length: 12 }, (_, i) => ({
+		label: new Date(2000, i, 1).toLocaleDateString("en", { month: "long" }),
+		value: String(i + 1),
+	})),
+];
+const monthLabel = computed(() =>
+	Number(selectedMonth.value)
+		? monthOptions[Number(selectedMonth.value)].label
+		: "Full year"
+);
 
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -362,6 +395,8 @@ const months = computed(() => {
 		}
 		return {
 			label: first.toLocaleDateString(lang, { month: "short" }),
+			month: monthIndex + 1,
+			active: !Number(selectedMonth.value) || Number(selectedMonth.value) === monthIndex + 1,
 			cells,
 		};
 	});
@@ -418,6 +453,7 @@ async function load() {
 		data.value = await window.frappe.xcall(`${API}.get_drone_view`, {
 			employee: selectedEmployee.value,
 			year: Number(selectedYear.value),
+			month: Number(selectedMonth.value),
 		});
 	} catch (e) {
 		error.value = e?.message || "Could not load the dashboard";
@@ -450,7 +486,7 @@ onMounted(async () => {
 	}
 });
 
-watch([selectedEmployee, selectedYear], load);
+watch([selectedEmployee, selectedYear, selectedMonth], load);
 </script>
 
 <style scoped>
@@ -535,6 +571,17 @@ watch([selectedEmployee, selectedYear], load);
 .drv-profile-meta {
 	color: var(--ink-gray-6, #6b7280);
 	margin-top: 2px;
+}
+.drv-pair {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+	gap: 0.75rem;
+	align-items: start;
+	margin-bottom: 1.25rem;
+}
+.drv-pair .drv-section,
+.drv-pair .drv-profile {
+	margin-bottom: 0;
 }
 .drv-section {
 	margin-bottom: 1.25rem;
@@ -667,6 +714,9 @@ watch([selectedEmployee, selectedYear], load);
 	border-radius: 3px;
 	display: inline-block;
 }
+.drv-month-select {
+	width: 120px;
+}
 .drv-months {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -674,6 +724,14 @@ watch([selectedEmployee, selectedYear], load);
 }
 .drv-month {
 	padding: 0.75rem;
+	transition: border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+}
+.drv-month:not(.drv-month-active) {
+	opacity: 0.55;
+}
+.drv-month-active {
+	border-color: var(--outline-gray-6, #6b7280);
+	box-shadow: 0 0 0 2px rgb(59 130 246 / 18%);
 }
 .drv-month-name {
 	font-size: 13px;

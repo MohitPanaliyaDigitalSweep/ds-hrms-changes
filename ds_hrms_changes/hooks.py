@@ -323,7 +323,9 @@ doc_events = {
 # Custom fields live in this app, not in edited upstream DocType JSON.
 after_migrate = [
 	"ds_hrms_changes.setup.create_ds_custom_fields",
+	"ds_hrms_changes.setup.ensure_compact_dashboard",
 	"ds_hrms_changes.setup.add_sidebar_links",
+	"ds_hrms_changes.setup.add_report_icons",
 	"ds_hrms_changes.setup.add_biometric_navigation",
 	"ds_hrms_changes.setup.ensure_biometric_user",
 	"ds_hrms_changes.setup.ensure_fingerprint_webpage",

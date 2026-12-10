@@ -11,7 +11,7 @@ from datetime import time
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, getdate, get_time, nowdate
+from frappe.utils import cint, flt, getdate, get_last_day, get_time, nowdate
 
 from hrms.hr.doctype.leave_application.leave_application import get_leave_details
 from ds_hrms_changes.ds_hrms_changes.doctype.manual_attendance_checkin_request.manual_attendance_checkin_request import (
@@ -78,18 +78,31 @@ def get_years() -> list[int]:
 
 
 @frappe.whitelist()
-def get_drone_view(employee: str, year: int | str | None = None) -> dict:
-	"""Everything the Employee Drone View needs for one employee and year."""
+def get_drone_view(
+	employee: str, year: int | str | None = None, month: int | str | None = None
+) -> dict:
+	"""Everything the Employee Drone View needs for one employee, year and month.
+
+	The calendar always covers the full year; KPIs are scoped to `month` when it
+	is provided (0/None means the whole year).
+	"""
 	_check_employee_access(employee)
 
 	year = cint(year) if year else getdate(nowdate()).year
 	if year < 2000 or year > 2100:
 		frappe.throw(_("Invalid year"))
+	month = cint(month)
+	if month and not 1 <= month <= 12:
+		frappe.throw(_("Invalid month"))
 
 	from_date = f"{year}-01-01"
 	to_date = f"{year}-12-31"
+	scope_from = f"{year}-{month:02d}-01" if month else from_date
+	scope_to = (
+		f"{year}-{month:02d}-{get_last_day(scope_from).day:02d}" if month else to_date
+	)
 	today = getdate(nowdate())
-	as_of = min(getdate(to_date), today)
+	as_of = min(getdate(scope_to), today)
 
 	emp = frappe.get_doc("Employee", employee)
 	profile = {
@@ -162,6 +175,7 @@ def get_drone_view(employee: str, year: int | str | None = None) -> dict:
 			"in_time": _format_seconds(ins),
 			"out_time": _format_seconds(outs),
 			"hours": flt(log.working_hours),
+			"half_day_status": log.half_day_status,
 			"leave_type": log.leave_type,
 			"doctype": "Attendance",
 			"name": log.name,
@@ -211,13 +225,45 @@ def get_drone_view(employee: str, year: int | str | None = None) -> dict:
 				"name": holiday.parent,
 			}
 
+	# KPIs are computed from the events inside the selected scope so the month
+	# filter changes the numbers without shrinking the full-year calendar.
+	scoped_events = {
+		key: value
+		for key, value in events.items()
+		if scope_from <= key <= scope_to
+	}
+	counts = {status: 0 for status in EVENT_STATUS}
+	late_entries = early_exits = half_days_absent = 0
+	in_seconds, out_seconds, total_hours, counted = [], [], 0.0, 0
+
+	for event in scoped_events.values():
+		status = event.get("status")
+		if status in counts:
+			counts[status] += 1
+		late_entries += cint(event.get("late"))
+		early_exits += cint(event.get("early"))
+		half_days_absent += int(
+			status == "Half Day" and event.get("half_day_status") == "Absent"
+		)
+		if event.get("hours"):
+			total_hours += flt(event.get("hours"))
+		if status in ("Present", "Work From Home", "Half Day"):
+			counted += 1
+		for field, bucket in (("in_time", in_seconds), ("out_time", out_seconds)):
+			value = event.get(field)
+			if value:
+				try:
+					hour, minute, second = [int(part) for part in str(value).split(":")]
+					bucket.append(hour * 3600 + minute * 60 + second)
+				except Exception:
+					pass
+
 	worked = (
 		counts["Present"]
 		+ counts["Work From Home"]
 		+ (counts["Half Day"] - half_days_absent) * 0.5
 	)
 	working_days = counts["Present"] + counts["Work From Home"] + counts["Half Day"] + counts["Absent"]
-	counted = counts["Present"] + counts["Work From Home"] + counts["Half Day"]
 
 	kpis = {
 		"present": counts["Present"] + counts["Work From Home"],
@@ -268,6 +314,8 @@ def get_drone_view(employee: str, year: int | str | None = None) -> dict:
 	return {
 		"profile": profile,
 		"year": year,
+		"month": month,
+		"month_events": scoped_events,
 		"events": events,
 		"kpis": kpis,
 		"leaves": leaves_balance,

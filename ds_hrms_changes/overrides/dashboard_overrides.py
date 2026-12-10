@@ -9,6 +9,7 @@ class EmployeeDroneViewDashboard(Dashboard):
 	"""Mount the custom island that owns each HR dashboard's UI."""
 
 	ISLANDS = {
+		"Employee Compact View": "ds_hrms_changes.page.employee-compact-view",
 		"Employee Drone View": "ds_hrms_changes.page.employee-drone-view",
 		"Daily Attendance Dashboard": "ds_hrms_changes.page.daily-attendance-dashboard",
 		"All Employees Dashboard": "ds_hrms_changes.page.all-employees-dashboard",

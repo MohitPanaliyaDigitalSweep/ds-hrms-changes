@@ -186,6 +186,7 @@ def add_sidebar_links():
 		{"type": "Section Break", "link_type": "DocType", "label": "Dashboards"},
 	)
 	for name, label, icon in (
+		("employee-compact-view", "Employee Compact View", "layout-dashboard"),
 		("employee-drone-view", "Employee Drone View", "layout-dashboard"),
 		("daily-attendance-dashboard", "Daily Attendance Dashboard", "calendar-days"),
 		("all-employees-dashboard", "All Employees Dashboard", "users"),
@@ -197,6 +198,49 @@ def add_sidebar_links():
 		)
 	if changed:
 		performance.save(ignore_permissions=True)
+
+
+def ensure_compact_dashboard():
+	"""The compact dashboard doc mounts the same island as its Page."""
+	if frappe.db.exists("Dashboard", "Employee Compact View"):
+		return
+	frappe.get_doc(
+		{
+			"doctype": "Dashboard",
+			"dashboard_name": "Employee Compact View",
+			"module": "DS HRMS Changes",
+			# Standard Dashboards cannot be created outside developer mode, and
+			# this one only exists to mount the island beside its Page.
+			"is_standard": 0,
+			"custom_charts_copy": [],
+		}
+	).insert(ignore_permissions=True, ignore_mandatory=True)
+
+
+def add_report_icons():
+	"""Give HR's report links icons so every sidebar row has one."""
+	icons_by_sidebar = {
+		"Shift & Attendance": {
+			"Monthly Attendance Sheet": "calendar-days",
+			"Shift Attendance": "calendar-range",
+			"Employee Hours Utilization": "clock",
+			"Project Profitability": "chart-no-axes-combined",
+		},
+		"Performance": {
+			"Appraisal Overview": "chart-no-axes-combined",
+		},
+	}
+	for sidebar_name, icons in icons_by_sidebar.items():
+		if not frappe.db.exists("Sidebar", sidebar_name):
+			continue
+		doc = frappe.get_doc("Sidebar", sidebar_name)
+		changed = False
+		for row in doc.items:
+			if row.link_type == "Report" and row.label in icons and row.icon != icons[row.label]:
+				row.icon = icons[row.label]
+				changed = True
+		if changed:
+			doc.save(ignore_permissions=True)
 
 
 def ensure_biometric_user():
@@ -363,7 +407,9 @@ def install_setup():
 	frappe.flags.in_install = True
 	try:
 		create_ds_custom_fields()
+		ensure_compact_dashboard()
 		add_sidebar_links()
+		add_report_icons()
 		add_biometric_navigation()
 		ensure_biometric_user()
 		ensure_fingerprint_webpage()
