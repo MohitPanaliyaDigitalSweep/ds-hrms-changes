@@ -223,19 +223,19 @@
 									{{ data.overtime?.overall_score ?? 0 }}
 								</div>
 								<div class="drv-leave-caption">
-									overall score · {{ data.overtime?.total_hours ?? 0 }} overtime
-									hours
+									overall score · {{ data.overtime?.total_minutes ?? 0 }} overtime
+									minutes
 								</div>
 							</div>
 							<div class="drv-overtime-breakdown">
-								<span>Justified: <b>{{ data.overtime?.justified_hours ?? 0 }}h</b></span>
+								<span>Justified: <b>{{ data.overtime?.justified_minutes ?? 0 }}m</b></span>
 								<span>
 									Partially:
-									<b>{{ data.overtime?.partially_justified_hours ?? 0 }}h</b>
+									<b>{{ data.overtime?.partially_justified_minutes ?? 0 }}m</b>
 								</span>
 								<span>
 									Not justified:
-									<b>{{ data.overtime?.not_justified_hours ?? 0 }}h</b>
+									<b>{{ data.overtime?.not_justified_minutes ?? 0 }}m</b>
 								</span>
 							</div>
 						</div>
@@ -444,7 +444,7 @@ const kpis = computed(() => {
 		{
 			label: "Overtime score",
 			value: data.value?.overtime?.overall_score ?? 0,
-			hint: `${data.value?.overtime?.total_hours ?? 0} hours this month`,
+			hint: `${data.value?.overtime?.total_minutes ?? 0} minutes this month`,
 			color: "#0f766e",
 		},
 	];
@@ -497,7 +497,7 @@ const spotlight = computed(() => {
 		{
 			label: "Overtime",
 			value: data.value?.overtime?.overall_score ?? 0,
-			hint: `${data.value?.overtime?.total_hours ?? 0} hours`,
+			hint: `${data.value?.overtime?.total_minutes ?? 0} minutes`,
 			mark: "＋",
 			color: "#be123c",
 			tint: "#ffe4e6",

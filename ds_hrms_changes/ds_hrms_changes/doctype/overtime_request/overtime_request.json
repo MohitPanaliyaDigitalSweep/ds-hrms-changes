@@ -19,7 +19,6 @@
   "overtime_section",
   "threshold_minutes",
   "overtime_minutes",
-  "overtime_hours",
   "reason_section",
   "reason",
   "approval_section",
@@ -115,13 +114,6 @@
    "read_only": 1
   },
   {
-   "fieldname": "overtime_hours",
-   "fieldtype": "Float",
-   "in_list_view": 1,
-   "label": "Overtime Hours",
-   "read_only": 1
-  },
-  {
    "fieldname": "reason_section",
    "fieldtype": "Section Break",
    "label": "Reason"
@@ -153,12 +145,12 @@
    "label": "HR Remarks"
   },
   {
-   "default": "Pending Reason",
+   "default": "Created",
    "fieldname": "status",
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Status",
-   "options": "Pending Reason\nPending HR\nApproved\nRejected\nCancelled",
+   "options": "Created\nReason Added\nSubmitted by HR\nCancelled",
    "read_only": 1
   },
   {

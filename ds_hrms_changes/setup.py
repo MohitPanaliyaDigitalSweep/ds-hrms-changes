@@ -69,30 +69,30 @@ def get_custom_fields() -> dict:
 				"label": "Overtime Performance",
 			},
 			{
-				"fieldname": "overtime_justified_hours",
-				"fieldtype": "Float",
+				"fieldname": "overtime_justified_minutes",
+				"fieldtype": "Int",
 				"insert_after": "overtime_performance_section",
-				"label": "Justified Overtime Hours",
+				"label": "Justified Overtime Minutes",
 				"read_only": 1,
 			},
 			{
-				"fieldname": "overtime_partially_justified_hours",
-				"fieldtype": "Float",
-				"insert_after": "overtime_justified_hours",
-				"label": "Partially Justified Overtime Hours",
+				"fieldname": "overtime_partially_justified_minutes",
+				"fieldtype": "Int",
+				"insert_after": "overtime_justified_minutes",
+				"label": "Partially Justified Overtime Minutes",
 				"read_only": 1,
 			},
 			{
-				"fieldname": "overtime_not_justified_hours",
-				"fieldtype": "Float",
-				"insert_after": "overtime_partially_justified_hours",
-				"label": "Not Justified Overtime Hours",
+				"fieldname": "overtime_not_justified_minutes",
+				"fieldtype": "Int",
+				"insert_after": "overtime_partially_justified_minutes",
+				"label": "Not Justified Overtime Minutes",
 				"read_only": 1,
 			},
 			{
 				"fieldname": "overtime_requests_count",
 				"fieldtype": "Int",
-				"insert_after": "overtime_not_justified_hours",
+				"insert_after": "overtime_not_justified_minutes",
 				"label": "Overtime Requests",
 				"read_only": 1,
 			},
@@ -109,6 +109,62 @@ def get_custom_fields() -> dict:
 
 def create_ds_custom_fields():
 	create_custom_fields(get_custom_fields(), ignore_validate=True)
+	remove_old_overtime_hour_fields()
+	fix_overtime_statuses()
+	rebuild_overtime_performance()
+
+
+def remove_old_overtime_hour_fields():
+	"""Drop the pre-minutes Employee custom fields (hours -> minutes rename)."""
+	for fieldname in (
+		"overtime_justified_hours",
+		"overtime_partially_justified_hours",
+		"overtime_not_justified_hours",
+	):
+		name = frappe.db.get_value(
+			"Custom Field", {"dt": "Employee", "fieldname": fieldname}
+		)
+		if name:
+			frappe.delete_doc("Custom Field", name, ignore_permissions=True)
+
+
+def fix_overtime_statuses():
+	"""Map legacy overtime statuses onto Created / Reason Added / Submitted by HR."""
+	if not frappe.db.exists("DocType", "Overtime Request"):
+		return
+	rows = frappe.get_all(
+		"Overtime Request",
+		filters={"status": ["in", ["Pending Reason", "Pending HR", "Approved", "Rejected"]]},
+		fields=["name", "docstatus", "reason"],
+		limit_page_length=0,
+	)
+	for row in rows:
+		if row.docstatus == 1:
+			new_status = "Submitted by HR"
+		elif row.docstatus == 2:
+			new_status = "Cancelled"
+		elif (row.reason or "").strip():
+			new_status = "Reason Added"
+		else:
+			new_status = "Created"
+		frappe.db.set_value("Overtime Request", row.name, "status", new_status)
+
+
+def rebuild_overtime_performance():
+	"""Recompute Employee/Performance minutes from the stored request minutes."""
+	if not frappe.db.exists("DocType", "Overtime Request"):
+		return
+	from ds_hrms_changes.ds_hrms_changes.doctype.overtime_request.overtime_request import (
+		rebuild_performance,
+	)
+
+	months = frappe.db.sql(
+		"""SELECT DISTINCT employee, YEAR(`date`) AS y, MONTH(`date`) AS m
+		FROM `tabOvertime Request` WHERE docstatus = 1""",
+		as_dict=True,
+	)
+	for row in months:
+		rebuild_performance(row.employee, int(row.y), int(row.m))
 
 
 def _add_sidebar_item(doc, after_label, item):

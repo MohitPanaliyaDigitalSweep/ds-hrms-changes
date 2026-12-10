@@ -270,7 +270,7 @@ const compactSpotlight = computed(() => {
 		{ label: "Hours logged", value: k.total_hours ?? 0, hint: `avg ${k.avg_hours ?? 0}h / day`, mark: "◷", color: "#1d4ed8", tint: "#dbeafe" },
 		{ label: "Leave balance", value: (drone.value?.leaves || []).reduce((sum, l) => sum + (l.balance || 0), 0), hint: "days remaining", mark: "✈", color: "#7c3aed", tint: "#ede9fe" },
 		{ label: "On leave", value: k.on_leave ?? 0, hint: `${k.absent ?? 0} absent`, mark: "◔", color: "#b45309", tint: "#fef3c7" },
-		{ label: "Overtime", value: drone.value?.overtime?.overall_score ?? 0, hint: `${drone.value?.overtime?.total_hours ?? 0} hours`, mark: "＋", color: "#be123c", tint: "#ffe4e6" },
+		{ label: "Overtime", value: drone.value?.overtime?.overall_score ?? 0, hint: `${drone.value?.overtime?.total_minutes ?? 0} minutes`, mark: "＋", color: "#be123c", tint: "#ffe4e6" },
 	];
 });
 

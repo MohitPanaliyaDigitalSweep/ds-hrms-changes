@@ -13,16 +13,16 @@
   "year",
   "month",
   "summary_section",
-  "total_overtime_hours",
+  "total_overtime_minutes",
   "overall_score",
   "justified_section",
-  "justified_hours",
+  "justified_minutes",
   "justified_count",
   "partial_section",
-  "partially_justified_hours",
+  "partially_justified_minutes",
   "partially_justified_count",
   "not_justified_section",
-  "not_justified_hours",
+  "not_justified_minutes",
   "not_justified_count"
  ],
  "fields": [
@@ -74,12 +74,12 @@
    "label": "Overtime Summary"
   },
   {
-   "fieldname": "total_overtime_hours",
-   "fieldtype": "Float",
-   "label": "Total Overtime Hours"
+   "fieldname": "total_overtime_minutes",
+   "fieldtype": "Int",
+   "label": "Total Overtime Minutes"
   },
   {
-   "description": "Justified hours at full value, partially justified at half, not justified at zero.",
+   "description": "Justified minutes at full value, partially justified at half, not justified at zero.",
    "fieldname": "overall_score",
    "fieldtype": "Float",
    "label": "Overall Score"
@@ -90,9 +90,9 @@
    "label": "Justified"
   },
   {
-   "fieldname": "justified_hours",
-   "fieldtype": "Float",
-   "label": "Justified Hours"
+   "fieldname": "justified_minutes",
+   "fieldtype": "Int",
+   "label": "Justified Minutes"
   },
   {
    "fieldname": "justified_count",
@@ -104,9 +104,9 @@
    "fieldtype": "Section Break"
   },
   {
-   "fieldname": "partially_justified_hours",
-   "fieldtype": "Float",
-   "label": "Partially Justified Hours"
+   "fieldname": "partially_justified_minutes",
+   "fieldtype": "Int",
+   "label": "Partially Justified Minutes"
   },
   {
    "fieldname": "partially_justified_count",
@@ -118,9 +118,9 @@
    "fieldtype": "Section Break"
   },
   {
-   "fieldname": "not_justified_hours",
-   "fieldtype": "Float",
-   "label": "Not Justified Hours"
+   "fieldname": "not_justified_minutes",
+   "fieldtype": "Int",
+   "label": "Not Justified Minutes"
   },
   {
    "fieldname": "not_justified_count",

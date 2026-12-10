@@ -30,30 +30,30 @@ EMPLOYEE_CUSTOM_FIELDS = {
 			"label": "Overtime Performance",
 		},
 		{
-			"fieldname": "overtime_justified_hours",
-			"fieldtype": "Float",
+			"fieldname": "overtime_justified_minutes",
+			"fieldtype": "Int",
 			"insert_after": "overtime_performance_section",
-			"label": "Justified Overtime Hours",
+			"label": "Justified Overtime Minutes",
 			"read_only": 1,
 		},
 		{
-			"fieldname": "overtime_partially_justified_hours",
-			"fieldtype": "Float",
-			"insert_after": "overtime_justified_hours",
-			"label": "Partially Justified Overtime Hours",
+			"fieldname": "overtime_partially_justified_minutes",
+			"fieldtype": "Int",
+			"insert_after": "overtime_justified_minutes",
+			"label": "Partially Justified Overtime Minutes",
 			"read_only": 1,
 		},
 		{
-			"fieldname": "overtime_not_justified_hours",
-			"fieldtype": "Float",
-			"insert_after": "overtime_partially_justified_hours",
-			"label": "Not Justified Overtime Hours",
+			"fieldname": "overtime_not_justified_minutes",
+			"fieldtype": "Int",
+			"insert_after": "overtime_partially_justified_minutes",
+			"label": "Not Justified Overtime Minutes",
 			"read_only": 1,
 		},
 		{
 			"fieldname": "overtime_requests_count",
 			"fieldtype": "Int",
-			"insert_after": "overtime_not_justified_hours",
+			"insert_after": "overtime_not_justified_minutes",
 			"label": "Overtime Requests",
 			"read_only": 1,
 		},
@@ -148,20 +148,20 @@ def rebuild_performance(employee: str, year: int, month: int) -> None:
 			["docstatus", "=", 1],
 			["date", "between", [get_first_day(f"{year}-{month:02d}-01"), get_last_day(f"{year}-{month:02d}-01")]],
 		],
-		fields=["overtime_hours", "hr_decision"],
+		fields=["overtime_minutes", "hr_decision"],
 	)
 
-	totals = {decision: {"hours": 0.0, "count": 0} for decision in DECISIONS}
-	total_hours = 0.0
+	totals = {decision: {"minutes": 0, "count": 0} for decision in DECISIONS}
+	total_minutes = 0
 	for request in requests:
-		hours = flt(request.overtime_hours)
-		total_hours += hours
+		minutes = cint(request.overtime_minutes)
+		total_minutes += minutes
 		if request.hr_decision in totals:
-			totals[request.hr_decision]["hours"] += hours
+			totals[request.hr_decision]["minutes"] += minutes
 			totals[request.hr_decision]["count"] += 1
 
 	score = round(
-		totals["Justified"]["hours"] + totals["Partially Justified"]["hours"] * 0.5, 2
+		totals["Justified"]["minutes"] + totals["Partially Justified"]["minutes"] * 0.5, 2
 	)
 	name = f"PERF-{employee}-{year}-{month}"
 	record = frappe.db.exists("Employee Performance Record", name)
@@ -169,12 +169,12 @@ def rebuild_performance(employee: str, year: int, month: int) -> None:
 		"employee": employee,
 		"year": year,
 		"month": month,
-		"total_overtime_hours": round(total_hours, 2),
-		"justified_hours": round(totals["Justified"]["hours"], 2),
+		"total_overtime_minutes": total_minutes,
+		"justified_minutes": totals["Justified"]["minutes"],
 		"justified_count": totals["Justified"]["count"],
-		"partially_justified_hours": round(totals["Partially Justified"]["hours"], 2),
+		"partially_justified_minutes": totals["Partially Justified"]["minutes"],
 		"partially_justified_count": totals["Partially Justified"]["count"],
-		"not_justified_hours": round(totals["Not Justified"]["hours"], 2),
+		"not_justified_minutes": totals["Not Justified"]["minutes"],
 		"not_justified_count": totals["Not Justified"]["count"],
 		"overall_score": score,
 	}
@@ -189,9 +189,9 @@ def rebuild_performance(employee: str, year: int, month: int) -> None:
 		"Employee",
 		employee,
 		{
-			"overtime_justified_hours": values["justified_hours"],
-			"overtime_partially_justified_hours": values["partially_justified_hours"],
-			"overtime_not_justified_hours": values["not_justified_hours"],
+			"overtime_justified_minutes": values["justified_minutes"],
+			"overtime_partially_justified_minutes": values["partially_justified_minutes"],
+			"overtime_not_justified_minutes": values["not_justified_minutes"],
 			"overtime_requests_count": len(requests),
 			"overtime_performance_score": score,
 		},
@@ -202,7 +202,7 @@ class OvertimeRequest(Document):
 	def validate(self):
 		self.validate_employee_edits()
 		self.calculate_overtime()
-		self.validate_reason()
+		self.validate_submission_requirements()
 		self.validate_decision_permissions()
 		self.validate_duplicate()
 
@@ -214,7 +214,7 @@ class OvertimeRequest(Document):
 		if not before:
 			return
 		# Computed fields are rewritten server-side on every validate.
-		computed = {"shift_end", "threshold_minutes", "overtime_minutes", "overtime_hours"}
+		computed = {"shift_end", "threshold_minutes", "overtime_minutes"}
 		for field in self.meta.fields:
 			if field.fieldtype in ("Section Break", "Column Break", "Tab Break", "Table"):
 				continue
@@ -243,7 +243,6 @@ class OvertimeRequest(Document):
 
 		extra_minutes = int((check_out - end).total_seconds() // 60)
 		self.overtime_minutes = max(0, extra_minutes - self.threshold_minutes)
-		self.overtime_hours = round(self.overtime_minutes / 60, 2)
 		if self.overtime_minutes <= 0:
 			frappe.throw(
 				_(
@@ -251,11 +250,15 @@ class OvertimeRequest(Document):
 				).format(shift_end, self.threshold_minutes)
 			)
 
-	def validate_reason(self):
+	def validate_submission_requirements(self):
+		# At HR submission both the employee's Reason and HR Remarks are
+		# mandatory, alongside the HR decision checked in on_submit.
 		if self.docstatus == 0:
 			return
 		if not (self.reason or "").strip():
-			frappe.throw(_("Please write the reason for working overtime before approval"))
+			frappe.throw(_("Reason is mandatory before HR can submit the overtime request"))
+		if not (self.hr_remarks or "").strip():
+			frappe.throw(_("HR Remarks are mandatory before HR can submit the overtime request"))
 
 	def validate_decision_permissions(self):
 		if _is_hr():
@@ -288,13 +291,18 @@ class OvertimeRequest(Document):
 			frappe.throw(_("An approved overtime request already exists for {0}").format(self.date))
 
 	def on_update(self):
-		if self.docstatus == 0 and self.reason and self.status == "Pending Reason":
-			self.db_set("status", "Pending HR")
+		# Created -> Reason Added (and back to Created if the reason is cleared)
+		if self.docstatus != 0:
+			return
+		if (self.reason or "").strip() and self.status == "Created":
+			self.db_set("status", "Reason Added")
+		elif not (self.reason or "").strip() and self.status == "Reason Added":
+			self.db_set("status", "Created")
 
 	def on_submit(self):
 		if self.hr_decision not in DECISIONS:
 			frappe.throw(_("HR must set a decision before approving the request"))
-		self.db_set("status", "Approved")
+		self.db_set("status", "Submitted by HR")
 		date = getdate(self.date)
 		rebuild_performance(self.employee, date.year, date.month)
 
@@ -367,7 +375,7 @@ def create_from_checkin(doc, method=None) -> None:
 			"date": date,
 			"shift": shift,
 			"check_out": checkin_time.strftime("%H:%M:%S"),
-			"status": "Pending Reason",
+			"status": "Created",
 			"created_automatically": 1,
 			"employee_checkin": doc.name,
 			"owner": user or frappe.session.user,
@@ -414,19 +422,19 @@ def get_overtime_summary(employee: str, date: str | None = None) -> dict:
 	name = f"PERF-{employee}-{date.year}-{date.month}"
 	if not frappe.db.exists("Employee Performance Record", name):
 		return {
-			"total_hours": 0,
-			"justified_hours": 0,
-			"partially_justified_hours": 0,
-			"not_justified_hours": 0,
+			"total_minutes": 0,
+			"justified_minutes": 0,
+			"partially_justified_minutes": 0,
+			"not_justified_minutes": 0,
 			"overall_score": 0,
 			"requests": 0,
 		}
 	record = frappe.get_doc("Employee Performance Record", name)
 	return {
-		"total_hours": record.total_overtime_hours,
-		"justified_hours": record.justified_hours,
-		"partially_justified_hours": record.partially_justified_hours,
-		"not_justified_hours": record.not_justified_hours,
+		"total_minutes": record.total_overtime_minutes,
+		"justified_minutes": record.justified_minutes,
+		"partially_justified_minutes": record.partially_justified_minutes,
+		"not_justified_minutes": record.not_justified_minutes,
 		"overall_score": record.overall_score,
 		"requests": frappe.db.count(
 			"Overtime Request",
