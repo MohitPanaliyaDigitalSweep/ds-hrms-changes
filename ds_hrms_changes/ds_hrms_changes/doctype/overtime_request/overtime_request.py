@@ -104,6 +104,33 @@ def get_threshold(shift: str) -> int:
 	) or 15
 
 
+def _same_value(a, b) -> bool:
+	"""Compare a form-submitted value with the stored one.
+
+	The desk sends JSON strings ("2026-12-09", "22:00:00") while the database
+	returns date/timedelta objects, so a plain != would report every Date and
+	Time field as changed and block employees from saving the Reason.
+	"""
+	if a == b:
+		return True
+
+	def norm(value):
+		if value is None or value == "":
+			return ""
+		if isinstance(value, timedelta):
+			return str(value)
+		if isinstance(value, datetime):
+			return value.strftime("%Y-%m-%d %H:%M:%S")
+		return str(value)
+
+	na, nb = norm(a), norm(b)
+	if na == nb:
+		return True
+	# A plain date ("2026-12-09") versus a midnight datetime for the same day.
+	short, long = (na, nb) if len(na) <= len(nb) else (nb, na)
+	return len(short) == 10 and long.startswith(short) and long[10:] in ("", " 00:00:00")
+
+
 def _on_date(value, date) -> datetime:
 	if isinstance(value, time):
 		t = value
@@ -194,7 +221,7 @@ class OvertimeRequest(Document):
 			name = field.fieldname
 			if name in computed or name == "reason":
 				continue
-			if self.get(name) != before.get(name):
+			if not _same_value(self.get(name), before.get(name)):
 				frappe.throw(
 					_("Employees can only edit the Reason field on an overtime request"),
 					frappe.PermissionError,
@@ -231,7 +258,16 @@ class OvertimeRequest(Document):
 			frappe.throw(_("Please write the reason for working overtime before approval"))
 
 	def validate_decision_permissions(self):
-		if not _is_hr() and self.hr_decision != "Pending":
+		if _is_hr():
+			return
+		# Employees may save their Reason on a request whose decision HR has
+		# already set; they just may not change the decision themselves.
+		if self.is_new():
+			if self.hr_decision != "Pending":
+				frappe.throw(_("Only HR can set the HR Decision"), frappe.PermissionError)
+			return
+		before = self.get_doc_before_save()
+		if before and self.hr_decision != before.hr_decision:
 			frappe.throw(_("Only HR can set the HR Decision"), frappe.PermissionError)
 
 	def validate_duplicate(self):

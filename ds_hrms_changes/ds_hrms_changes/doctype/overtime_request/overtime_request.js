@@ -23,7 +23,6 @@ frappe.ui.form.on("Overtime Request", {
 			"threshold_minutes",
 			"overtime_minutes",
 			"overtime_hours",
-			"explanation",
 			"hr_decision",
 			"hr_remarks",
 			"status",
@@ -32,11 +31,10 @@ frappe.ui.form.on("Overtime Request", {
 			"amended_from",
 		];
 		if (!hr) {
+			// Everything except Reason is read-only for employees; the server
+			// enforces the same rule, so never rewrite values client-side.
 			employeeFields.forEach((field) => frm.set_df_property(field, "read_only", 1));
 			frm.set_df_property("reason", "read_only", 0);
-			if (frm.doc.hr_decision && frm.doc.hr_decision !== "Pending") {
-				frm.set_value("hr_decision", "Pending");
-			}
 		}
 		frm.set_df_property("status", "hidden", frm.is_new());
 	},
