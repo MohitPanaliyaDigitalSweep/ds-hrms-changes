@@ -7,23 +7,23 @@
 					All HR dashboards on one page &middot; KPIs, charts and calendars
 				</p>
 			</div>
-			<div class="ecv-filters">
-				<label class="ecv-label" for="ecv-employee">Employee</label>
+			<div class="dsd-filters">
+				<label class="dsd-label" for="ecv-employee">Employee</label>
 				<Select
 					id="ecv-employee"
 					:options="employeeOptions"
 					v-model="selectedEmployee"
 					placeholder="Select an employee"
-					class="ecv-employee-select"
+					class="dsd-select dsd-employee"
 				/>
-				<label class="ecv-label" for="ecv-year">Year</label>
-				<Select id="ecv-year" :options="yearOptions" v-model="selectedYear" class="ecv-small-select" />
-				<label class="ecv-label" for="ecv-month">Month</label>
+				<label class="dsd-label" for="ecv-year">Year</label>
+				<Select id="ecv-year" :options="yearOptions" v-model="selectedYear" class="dsd-select" />
+				<label class="dsd-label" for="ecv-month">Month</label>
 				<Select
 					id="ecv-month"
 					:options="monthOptions"
 					v-model="selectedMonth"
-					class="ecv-small-select"
+					class="dsd-select"
 				/>
 				<Button @click="loadAll" :loading="loading">Refresh</Button>
 			</div>
@@ -447,7 +447,22 @@ watch([selectedEmployee, selectedYear, selectedMonth], loadAll);
 
 <style src="../dashboard-ui.css"></style>
 <style scoped>
-.ecv { padding: 1rem; color: var(--text-color, #1f2937); }
+.ecv {
+	box-sizing: border-box;
+	height: 100%;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 1.25rem;
+	color: var(--ink-gray-8, #1f2937);
+	font-size: 13px;
+}
+@media (max-width: 768px) {
+	.ecv { padding: 0.75rem; }
+	.ecv .dsd-filters .dsd-select { width: 100%; }
+	.ecv .dsd-filters .dsd-employee { width: 100%; }
+	.ecv-panels { grid-template-columns: 1fr; }
+}
 .ecv-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; align-items: flex-end; margin-bottom: 1rem; }
 .ecv-title { font-size: 20px; font-weight: 700; margin: 0; }
 .ecv-subtitle { font-size: 12px; color: var(--text-muted, #6b7280); margin: 4px 0 0; }

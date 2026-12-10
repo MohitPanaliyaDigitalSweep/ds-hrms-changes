@@ -22,10 +22,34 @@ from hrms.utils.holiday_list import get_holiday_dates_between_range
 
 EVENT_STATUS = ("Present", "Work From Home", "Half Day", "On Leave", "Absent")
 
+# These identities hold Employee records on the site but must never be treated
+# as employees in any dashboard, count or picker.
+EXCLUDED_EMPLOYEE_NAMES = {"Developer", "Girish Rameshbhai Lakhani", "Administrator"}
+EXCLUDED_USER_IDS = {
+	"administrator",
+	"developer@digital-sweep.com",
+	"girish.lakhani@digital-sweep.com",
+}
+
+
+def _is_excluded_employee(employee: str) -> bool:
+	if not employee or not frappe.db.exists("Employee", employee):
+		return False
+	row = frappe.db.get_value(
+		"Employee", employee, ["employee_name", "user_id"], as_dict=True
+	)
+	if not row:
+		return False
+	name = (row.employee_name or "").strip()
+	user_id = (row.user_id or "").strip().lower()
+	return name in EXCLUDED_EMPLOYEE_NAMES or user_id in EXCLUDED_USER_IDS
+
 
 def _check_employee_access(employee: str) -> None:
 	if not employee:
 		frappe.throw(_("Select an employee"))
+	if _is_excluded_employee(employee):
+		frappe.throw(_("Not permitted to view this employee"), frappe.PermissionError)
 	if not frappe.has_permission("Employee", "read", employee):
 		frappe.throw(_("Not permitted to view this employee"), frappe.PermissionError)
 
@@ -56,13 +80,19 @@ def _format_seconds(seconds: int | None) -> str | None:
 @frappe.whitelist()
 def get_employee_options() -> list[dict]:
 	"""Employees the current user may pick in the dashboard's first input."""
-	return frappe.get_list(
+	employees = frappe.get_list(
 		"Employee",
 		filters={"status": "Active"},
 		fields=["name", "employee_name", "image", "designation", "user_id"],
 		order_by="employee_name asc",
 		limit_page_length=1000,
 	)
+	return [
+		emp
+		for emp in employees
+		if (emp.employee_name or "").strip() not in EXCLUDED_EMPLOYEE_NAMES
+		and (emp.user_id or "").strip().lower() not in EXCLUDED_USER_IDS
+	]
 
 
 @frappe.whitelist()

@@ -8,19 +8,14 @@
 					view
 				</p>
 			</div>
-			<div class="ae-filters">
-				<input
-					v-model="search"
-					type="text"
-					class="ae-input ae-search"
-					placeholder="Search name, ID, designation or department"
+			<div class="dsd-filters">
+				<label class="dsd-label" for="ae-department">Department</label>
+				<Select
+					id="ae-department"
+					:options="departmentOptions"
+					v-model="department"
+					class="dsd-select"
 				/>
-				<select v-model="department" class="ae-input">
-					<option value="">All departments</option>
-					<option v-for="dept in departments" :key="dept" :value="dept">
-						{{ dept }}
-					</option>
-				</select>
 				<Button @click="load" :loading="loading">Refresh</Button>
 			</div>
 		</header>
@@ -197,10 +192,9 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { Avatar, Badge, Button, LoadingIndicator } from "frappe-ui";
+import { Avatar, Badge, Button, LoadingIndicator, Select } from "frappe-ui";
 
 const API = "ds_hrms_changes.api.employee_dashboards";
-const search = ref("");
 const department = ref("");
 const data = ref(null);
 const loading = ref(false);
@@ -209,19 +203,14 @@ const error = ref("");
 const departments = computed(() =>
 	[...new Set((data.value?.employees || []).map((e) => e.department).filter(Boolean))].sort()
 );
+const departmentOptions = computed(() => [
+	{ label: "All departments", value: "" },
+	...departments.value.map((dept) => ({ label: dept, value: dept })),
+]);
 
 const filtered = computed(() => {
-	const term = search.value.trim().toLowerCase();
 	const dept = department.value;
-	return (data.value?.employees || []).filter((emp) => {
-		if (dept && emp.department !== dept) return false;
-		if (!term) return true;
-		return [emp.employee_name, emp.name, emp.designation, emp.department].some((value) =>
-			String(value || "")
-				.toLowerCase()
-				.includes(term)
-		);
-	});
+	return (data.value?.employees || []).filter((emp) => !dept || emp.department === dept);
 });
 
 const allSpotlight = computed(() => {
@@ -476,17 +465,6 @@ onMounted(load);
 	flex-wrap: wrap;
 	gap: 0.5rem;
 }
-.ae-input {
-	height: 30px;
-	padding: 0 8px;
-	border: 1px solid var(--outline-gray-4, #d1d5db);
-	border-radius: 6px;
-	background: var(--surface-modal, #fff);
-	color: inherit;
-}
-.ae-search {
-	width: 300px;
-}
 .ae-section {
 	margin-bottom: 1rem;
 }
@@ -589,5 +567,13 @@ onMounted(load);
 .ae-flag-early {
 	background: #ede9fe;
 	color: #6d28d9;
+}
+
+@media (max-width: 768px) {
+	.ae { padding: 0.75rem; }
+	.ae-hero-icon { width: 76px !important; height: 76px !important; font-size: 24px; }
+	.ae-kpi-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+	.ae-visual-grid { grid-template-columns: 1fr; }
+	.dsd-filters .dsd-select { width: 100% !important; }
 }
 </style>

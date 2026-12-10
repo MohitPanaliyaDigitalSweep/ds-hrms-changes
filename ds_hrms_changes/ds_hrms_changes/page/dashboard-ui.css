@@ -1,6 +1,29 @@
 /* Shared visual language for the HR dashboards. Every dashboard imports this
    file so hero cards, statistic tiles and charts stay consistent. */
 
+/* Filter bar — one shape for selects, search and dates on every dashboard */
+.dsd-filters {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+.dsd-label {
+	font-size: 12px;
+	font-weight: 600;
+}
+.dsd-select,
+.dsd-search,
+.dsd-date {
+	width: 150px;
+}
+.dsd-search {
+	width: 260px;
+}
+.dsd-date {
+	width: 180px;
+}
+
 /* Hero profile banner */
 .dsd-hero {
 	position: relative;
@@ -251,4 +274,57 @@
 	height: 100%;
 	border-radius: 4px;
 	background: linear-gradient(90deg, #3b82f6, #6366f1);
+}
+
+/* Small screens: stack the hero, shrink the art and let filters wrap */
+@media (max-width: 768px) {
+	.dsd-hero {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.85rem;
+		padding: 1.1rem 1.15rem;
+		border-radius: 12px;
+	}
+	.dsd-hero-avatar,
+	.dsd-hero-date,
+	.dsd-hero-icon {
+		width: 76px !important;
+		height: 76px !important;
+	}
+	.dsd-hero-name {
+		font-size: 20px;
+	}
+	.dsd-hero-role {
+		font-size: 12px;
+	}
+	.dsd-hero-actions {
+		align-self: stretch;
+	}
+	.dsd-hero-actions .btn {
+		width: 100%;
+		justify-content: center;
+	}
+	.dsd-hero-art {
+		background:
+			radial-gradient(circle at 92% 10%, rgb(255 255 255 / 18%) 0 60px, transparent 62px),
+			radial-gradient(circle at 78% 110%, rgb(255 255 255 / 10%) 0 90px, transparent 92px);
+	}
+	.dsd-spotlight {
+		grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+		gap: 0.5rem;
+	}
+	.dsd-spot {
+		padding: 0.65rem 0.75rem;
+	}
+	.dsd-spot-value {
+		font-size: 21px;
+	}
+	.dsd-panel {
+		padding: 0.75rem;
+	}
+	.dsd-filters .dsd-search,
+	.dsd-filters .dsd-select,
+	.dsd-filters .dsd-date {
+		width: 100%;
+	}
 }

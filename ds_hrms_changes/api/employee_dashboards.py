@@ -11,6 +11,21 @@ from hrms.utils.holiday_list import get_holiday_dates_between_range
 
 DOCTYPE = "Manual Attendance CheckIn Request"
 
+# These identities hold Employee records on the site but must never be treated
+# as employees in any dashboard, count or picker.
+EXCLUDED_EMPLOYEE_NAMES = {"Developer", "Girish Rameshbhai Lakhani", "Administrator"}
+EXCLUDED_USER_IDS = {
+	"administrator",
+	"developer@digital-sweep.com",
+	"girish.lakhani@digital-sweep.com",
+}
+
+
+def _is_excluded_employee(row) -> bool:
+	name = (row.get("employee_name") or "").strip()
+	user_id = (row.get("user_id") or "").strip().lower()
+	return name in EXCLUDED_EMPLOYEE_NAMES or user_id in EXCLUDED_USER_IDS
+
 
 def _require_hr() -> None:
 	if not ({"HR Manager", "HR User", "System Manager"} & set(frappe.get_roles())):
@@ -18,7 +33,7 @@ def _require_hr() -> None:
 
 
 def _active_employees() -> list[dict]:
-	return frappe.get_list(
+	employees = frappe.get_list(
 		"Employee",
 		filters={"status": "Active"},
 		fields=[
@@ -31,10 +46,12 @@ def _active_employees() -> list[dict]:
 			"status",
 			"reports_to",
 			"date_of_joining",
+			"user_id",
 		],
 		order_by="employee_name asc",
 		limit_page_length=0,
 	)
+	return [emp for emp in employees if not _is_excluded_employee(emp)]
 
 
 def _holiday_for(employee: str, date: str) -> str | None:

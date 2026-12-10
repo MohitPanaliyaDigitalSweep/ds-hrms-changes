@@ -7,14 +7,15 @@
 					A single-day view of every employee's attendance and check-ins
 				</p>
 			</div>
-			<div class="dd-filters">
-				<label class="dd-label" for="dd-date">Date</label>
-				<input id="dd-date" v-model="date" type="date" class="dd-input" @change="load" />
-				<input
-					v-model="search"
-					type="text"
-					class="dd-input dd-search"
-					placeholder="Search employee, designation or department"
+			<div class="dsd-filters">
+				<label class="dsd-label" for="dd-date">Date</label>
+				<DatePicker
+					id="dd-date"
+					v-model="date"
+					format="DD MMM YYYY"
+					placeholder="Select date"
+					class="dsd-date"
+					@update:model-value="load"
 				/>
 				<Button @click="load" :loading="loading">Refresh</Button>
 			</div>
@@ -379,26 +380,15 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { Avatar, Badge, Button, LoadingIndicator } from "frappe-ui";
+import { Avatar, Badge, Button, DatePicker, LoadingIndicator } from "frappe-ui";
 
 const API = "ds_hrms_changes.api.employee_dashboards";
 const date = ref(new Date().toISOString().slice(0, 10));
-const search = ref("");
 const data = ref(null);
 const loading = ref(false);
 const error = ref("");
 
-const filteredEmployees = computed(() => {
-	const term = search.value.trim().toLowerCase();
-	if (!term || !data.value) return data.value?.employees || [];
-	return data.value.employees.filter((emp) =>
-		[emp.employee_name, emp.name, emp.designation, emp.department].some((value) =>
-			String(value || "")
-				.toLowerCase()
-				.includes(term)
-		)
-	);
-});
+const filteredEmployees = computed(() => data.value?.employees || []);
 
 const dayParts = computed(() => {
 	const value = new Date(`${data.value?.date || new Date().toISOString().slice(0, 10)}T00:00:00`);
@@ -786,20 +776,6 @@ onMounted(load);
 	flex-wrap: wrap;
 	gap: 0.5rem;
 }
-.dd-label {
-	font-weight: 600;
-}
-.dd-input {
-	height: 30px;
-	padding: 0 8px;
-	border: 1px solid var(--outline-gray-4, #d1d5db);
-	border-radius: 6px;
-	background: var(--surface-modal, #fff);
-	color: inherit;
-}
-.dd-search {
-	width: 260px;
-}
 .dd-kpi-clickable {
 	cursor: pointer;
 	transition: border-color 120ms ease, box-shadow 120ms ease;
@@ -940,5 +916,15 @@ onMounted(load);
 }
 .dd-empty {
 	color: var(--ink-gray-6, #6b7280);
+}
+
+@media (max-width: 768px) {
+	.dd { padding: 0.75rem; }
+	.dd-hero-date { width: 76px !important; height: 76px !important; }
+	.dd-hero-date b { font-size: 26px; }
+	.dd-hero-date span { font-size: 9px; }
+	.dd-kpi-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+	.dd-visual-grid { grid-template-columns: 1fr; }
+	.dsd-filters .dsd-date { width: 100%; }
 }
 </style>

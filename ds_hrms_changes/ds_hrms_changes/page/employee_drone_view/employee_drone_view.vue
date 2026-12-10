@@ -1261,4 +1261,31 @@ watch([selectedEmployee, selectedYear, selectedMonth], load);
 .drv-empty-day {
 	background: transparent;
 }
+
+@media (max-width: 768px) {
+	.drv { padding: 0.75rem; }
+	.drv-header { margin: -0.75rem 0 0.75rem; padding-top: 0.75rem; }
+	.drv-hero {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.85rem;
+		padding: 1.1rem 1.15rem;
+		border-radius: 12px;
+	}
+	.drv-hero-avatar { width: 76px !important; height: 76px !important; }
+	.drv-hero-name { font-size: 20px; }
+	.drv-hero-actions { align-self: stretch; }
+	.drv-hero-actions :deep(.btn) { width: 100%; justify-content: center; }
+	.drv-hero-art {
+		background:
+			radial-gradient(circle at 92% 10%, rgb(255 255 255 / 18%) 0 60px, transparent 62px),
+			radial-gradient(circle at 78% 110%, rgb(255 255 255 / 10%) 0 90px, transparent 92px);
+	}
+	.drv-spotlight { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0.5rem; }
+	.drv-spot { padding: 0.65rem 0.75rem; }
+	.drv-spot-value { font-size: 21px; }
+	.drv-select, .drv-year, .drv-month-select { width: 100% !important; }
+	.drv-pair { grid-template-columns: 1fr; }
+	.drv-kpi-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+}
 </style>
