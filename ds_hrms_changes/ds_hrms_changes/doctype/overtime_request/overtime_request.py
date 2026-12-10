@@ -307,141 +307,12 @@ class OvertimeRequest(Document):
 	def on_submit(self):
 		if self.hr_decision not in DECISIONS:
 			frappe.throw(_("HR must set a decision before approving the request"))
-		# Manual requests (auto-created ones already applied attendance at
-		# creation): a late checkout that HR approves marks the day Present.
-		if not self.attendance:
-			self.apply_attendance(_on_date(self.check_out, self.date))
 		date = getdate(self.date)
 		rebuild_performance(self.employee, date.year, date.month)
 
 	def on_cancel(self):
-		self.revert_attendance()
 		date = getdate(self.date)
 		rebuild_performance(self.employee, date.year, date.month)
-
-	def apply_attendance(self, checkout_dt):
-		"""Mark the overtime day Present with the real in/out times.
-
-		Late checkouts fall outside the shift window (Off Shift in HRMS), so
-		stock auto-attendance leaves the day Absent even though the employee
-		worked. Fix the day up here; previous values are kept for revert.
-		"""
-		if self.attendance:
-			return
-		shift_start_dt = _on_date(
-			frappe.db.get_value("Shift Type", self.shift, "start_time"), self.date
-		)
-		in_dt = frappe.db.get_value(
-			"Employee Checkin",
-			{"employee": self.employee, "log_type": "IN", "time": ["between", [shift_start_dt.date(), checkout_dt.date()]]},
-			"time",
-			order_by="time asc",
-		)
-		in_dt = _as_datetime(in_dt, self.date) or shift_start_dt
-		working_hours = round(max(0.0, (checkout_dt - in_dt).total_seconds() / 3600), 2)
-		late, early = self.get_grace_flags_for(in_dt, checkout_dt)
-		values = {
-			"in_time": in_dt,
-			"out_time": checkout_dt,
-			"working_hours": working_hours,
-			"status": "Present",
-			"late_entry": late,
-			"early_exit": early,
-		}
-
-		attendance = frappe.db.get_value(
-			"Attendance",
-			{"employee": self.employee, "attendance_date": self.date, "docstatus": ["<", 2]},
-		)
-		if attendance:
-			previous_status = frappe.db.get_value("Attendance", attendance, "status")
-			if previous_status == "On Leave":
-				return
-			previous = frappe.db.get_value(
-				"Attendance",
-				attendance,
-				["in_time", "out_time", "working_hours", "status"],
-				as_dict=True,
-			)
-			self.db_set(
-				{
-					"attendance": attendance,
-					"created_attendance": 0,
-					"previous_in_time": previous.in_time,
-					"previous_out_time": previous.out_time,
-					"previous_working_hours": previous.working_hours,
-					"previous_status": previous.status,
-				}
-			)
-			frappe.db.set_value("Attendance", attendance, values)
-		else:
-			doc = frappe.new_doc("Attendance")
-			doc.update(
-				{
-					"employee": self.employee,
-					"attendance_date": self.date,
-					"company": self.company,
-					"shift": self.shift,
-					"status": "Present",
-					**values,
-				}
-			)
-			doc.insert(ignore_permissions=True)
-			doc.submit()
-			self.db_set({"attendance": doc.name, "created_attendance": 1})
-
-		if self.employee_checkin:
-			frappe.db.set_value("Employee Checkin", self.employee_checkin, "attendance", self.attendance)
-
-	def get_grace_flags_for(self, in_dt, out_dt):
-		if not self.shift:
-			return 0, 0
-		shift = frappe.db.get_value(
-			"Shift Type",
-			self.shift,
-			[
-				"start_time",
-				"end_time",
-				"enable_late_entry_marking",
-				"late_entry_grace_period",
-				"enable_early_exit_marking",
-				"early_exit_grace_period",
-			],
-			as_dict=True,
-		)
-		if not shift:
-			return 0, 0
-		late = early = 0
-		if shift.enable_late_entry_marking and shift.start_time:
-			limit = _on_date(shift.start_time, self.date) + timedelta(
-				minutes=cint(shift.late_entry_grace_period)
-			)
-			late = int(in_dt > limit)
-		if shift.enable_early_exit_marking and shift.end_time:
-			limit = _on_date(shift.end_time, self.date) - timedelta(
-				minutes=cint(shift.early_exit_grace_period)
-			)
-			early = int(out_dt < limit)
-		return late, early
-
-	def revert_attendance(self):
-		if not self.attendance or not frappe.db.exists("Attendance", self.attendance):
-			return
-		if self.created_attendance:
-			doc = frappe.get_doc("Attendance", self.attendance)
-			if doc.docstatus == 1:
-				doc.cancel()
-			return
-		frappe.db.set_value(
-			"Attendance",
-			self.attendance,
-			{
-				"in_time": self.previous_in_time,
-				"out_time": self.previous_out_time,
-				"working_hours": self.previous_working_hours,
-				"status": self.previous_status or "Absent",
-			},
-		)
 
 
 def _as_datetime(value, date) -> datetime | None:
@@ -595,9 +466,6 @@ def create_from_checkin(doc, method=None) -> None:
 	)
 	request.flags.precomputed_overtime_minutes = overtime_minutes
 	request.insert(ignore_permissions=True)
-	# The late checkout is outside the shift window, so stock auto-attendance
-	# would leave the day Absent. Mark it Present from the real punches.
-	request.apply_attendance(checkin_time)
 
 	if user and user != "Guest":
 		message = _(
