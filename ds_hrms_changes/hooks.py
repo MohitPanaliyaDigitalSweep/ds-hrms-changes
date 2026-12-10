@@ -56,7 +56,8 @@ after_install = ["ds_hrms_changes.setup.install_setup"]
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-# doctype_js = {"doctype" : "public/js/doctype.js"}
+# Approve/Reject buttons on the stock Leave Application form, next to Submit.
+doctype_js = {"Leave Application": "public/js/leave_application.js"}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_kanban_js = {"doctype" : "public/js/doctype_kanban.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
