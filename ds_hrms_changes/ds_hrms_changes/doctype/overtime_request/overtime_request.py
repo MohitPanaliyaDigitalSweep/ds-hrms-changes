@@ -251,14 +251,21 @@ class OvertimeRequest(Document):
 			)
 
 	def validate_submission_requirements(self):
-		# At HR submission both the employee's Reason and HR Remarks are
-		# mandatory, alongside the HR decision checked in on_submit.
-		if self.docstatus == 0:
+		# Reason (employee) and HR Remarks (HR) are mandatory: at HR submission
+		# always, and on any HR save that carries a decision. There is no
+		# separate status field - draft vs submitted is docstatus, and the
+		# decision lives in hr_decision.
+		if self.docstatus == 1:
+			if not (self.reason or "").strip():
+				frappe.throw(_("Reason is mandatory before HR can submit the overtime request"))
+			if not (self.hr_remarks or "").strip():
+				frappe.throw(_("HR Remarks are mandatory before HR can submit the overtime request"))
 			return
-		if not (self.reason or "").strip():
-			frappe.throw(_("Reason is mandatory before HR can submit the overtime request"))
-		if not (self.hr_remarks or "").strip():
-			frappe.throw(_("HR Remarks are mandatory before HR can submit the overtime request"))
+		if _is_hr() and self.docstatus == 0 and self.hr_decision != "Pending":
+			if not (self.reason or "").strip():
+				frappe.throw(_("Reason is mandatory before HR can set a decision on the overtime request"))
+			if not (self.hr_remarks or "").strip():
+				frappe.throw(_("HR Remarks are mandatory before HR can set a decision on the overtime request"))
 
 	def validate_decision_permissions(self):
 		if _is_hr():
@@ -290,24 +297,13 @@ class OvertimeRequest(Document):
 		if duplicate:
 			frappe.throw(_("An approved overtime request already exists for {0}").format(self.date))
 
-	def on_update(self):
-		# Created -> Reason Added (and back to Created if the reason is cleared)
-		if self.docstatus != 0:
-			return
-		if (self.reason or "").strip() and self.status == "Created":
-			self.db_set("status", "Reason Added")
-		elif not (self.reason or "").strip() and self.status == "Reason Added":
-			self.db_set("status", "Created")
-
 	def on_submit(self):
 		if self.hr_decision not in DECISIONS:
 			frappe.throw(_("HR must set a decision before approving the request"))
-		self.db_set("status", "Submitted by HR")
 		date = getdate(self.date)
 		rebuild_performance(self.employee, date.year, date.month)
 
 	def on_cancel(self):
-		self.db_set("status", "Cancelled")
 		date = getdate(self.date)
 		rebuild_performance(self.employee, date.year, date.month)
 
@@ -375,7 +371,6 @@ def create_from_checkin(doc, method=None) -> None:
 			"date": date,
 			"shift": shift,
 			"check_out": checkin_time.strftime("%H:%M:%S"),
-			"status": "Created",
 			"created_automatically": 1,
 			"employee_checkin": doc.name,
 			"owner": user or frappe.session.user,

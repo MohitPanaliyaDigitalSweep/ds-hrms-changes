@@ -110,7 +110,6 @@ def get_custom_fields() -> dict:
 def create_ds_custom_fields():
 	create_custom_fields(get_custom_fields(), ignore_validate=True)
 	remove_old_overtime_hour_fields()
-	fix_overtime_statuses()
 	rebuild_overtime_performance()
 
 
@@ -126,28 +125,6 @@ def remove_old_overtime_hour_fields():
 		)
 		if name:
 			frappe.delete_doc("Custom Field", name, ignore_permissions=True)
-
-
-def fix_overtime_statuses():
-	"""Map legacy overtime statuses onto Created / Reason Added / Submitted by HR."""
-	if not frappe.db.exists("DocType", "Overtime Request"):
-		return
-	rows = frappe.get_all(
-		"Overtime Request",
-		filters={"status": ["in", ["Pending Reason", "Pending HR", "Approved", "Rejected"]]},
-		fields=["name", "docstatus", "reason"],
-		limit_page_length=0,
-	)
-	for row in rows:
-		if row.docstatus == 1:
-			new_status = "Submitted by HR"
-		elif row.docstatus == 2:
-			new_status = "Cancelled"
-		elif (row.reason or "").strip():
-			new_status = "Reason Added"
-		else:
-			new_status = "Created"
-		frappe.db.set_value("Overtime Request", row.name, "status", new_status)
 
 
 def rebuild_overtime_performance():

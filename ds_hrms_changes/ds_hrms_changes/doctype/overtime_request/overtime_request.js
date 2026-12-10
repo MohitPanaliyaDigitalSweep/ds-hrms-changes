@@ -25,7 +25,6 @@ frappe.ui.form.on("Overtime Request", {
 			"overtime_hours",
 			"hr_decision",
 			"hr_remarks",
-			"status",
 			"created_automatically",
 			"employee_checkin",
 			"amended_from",
@@ -36,6 +35,10 @@ frappe.ui.form.on("Overtime Request", {
 			employeeFields.forEach((field) => frm.set_df_property(field, "read_only", 1));
 			frm.set_df_property("reason", "read_only", 0);
 		}
-		frm.set_df_property("status", "hidden", frm.is_new());
+		// Reason is mandatory for everyone; HR Remarks are mandatory for HR.
+		// (The server enforces the same rules at decision/submit time, since
+		// auto-created drafts legitimately start without a reason.)
+		frm.set_df_property("reason", "reqd", frm.doc.docstatus === 0 ? 1 : 0);
+		frm.set_df_property("hr_remarks", "reqd", hr && frm.doc.docstatus === 0 ? 1 : 0);
 	},
 });

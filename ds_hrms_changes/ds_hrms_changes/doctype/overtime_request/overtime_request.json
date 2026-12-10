@@ -24,7 +24,6 @@
   "approval_section",
   "hr_decision",
   "hr_remarks",
-  "status",
   "created_automatically",
   "employee_checkin",
   "amended_from"
@@ -143,15 +142,6 @@
    "fieldname": "hr_remarks",
    "fieldtype": "Small Text",
    "label": "HR Remarks"
-  },
-  {
-   "default": "Created",
-   "fieldname": "status",
-   "fieldtype": "Select",
-   "in_list_view": 1,
-   "label": "Status",
-   "options": "Created\nReason Added\nSubmitted by HR\nCancelled",
-   "read_only": 1
   },
   {
    "default": "1",
