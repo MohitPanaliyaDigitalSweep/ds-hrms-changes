@@ -12,6 +12,13 @@ from pathlib import Path
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
+DASHBOARD_LABELS = {
+	"Employee Compact View",
+	"Employee Drone View",
+	"Daily Attendance Dashboard",
+	"All Employees Dashboard",
+}
+
 
 def get_custom_fields() -> dict:
 	return {
@@ -97,17 +104,20 @@ def create_ds_custom_fields():
 
 
 def _add_sidebar_item(doc, after_label, item):
-	existing = next(
-		(
-			row
-			for row in doc.items
-			if row.type == "Link"
+	is_section = item.get("type") == "Section Break"
+
+	def matches(row):
+		if row.label != item.get("label"):
+			return False
+		if is_section:
+			return row.type == "Section Break"
+		return (
+			row.type == "Link"
 			and row.link_type == item.get("link_type")
 			and row.link_to == item.get("link_to")
-			and row.label == item.get("label")
-		),
-		None,
-	)
+		)
+
+	existing = next((row for row in doc.items if matches(row)), None)
 	if existing:
 		if item.get("icon") and existing.icon != item["icon"]:
 			existing.icon = item["icon"]
@@ -125,6 +135,30 @@ def _add_sidebar_item(doc, after_label, item):
 	for index, existing in enumerate(doc.items):
 		existing.idx = index + 1
 	return True
+
+
+def _deduplicate_sidebar(doc, keep_link_types):
+	"""Drop repeated section breaks and redundant dashboard links."""
+	seen_sections = set()
+	rows = []
+	for row in doc.items:
+		if row.type == "Section Break":
+			if row.label in seen_sections:
+				continue
+			seen_sections.add(row.label)
+		if row.type == "Link" and row.label in DASHBOARD_LABELS:
+			if row.link_type not in keep_link_types:
+				continue
+			key = (row.link_type, row.link_to)
+			if key in [(r.link_type, r.link_to) for r in rows if r.type == "Link"]:
+				continue
+		rows.append(row)
+	if len(rows) != len(doc.items):
+		doc.items = rows
+		for index, row in enumerate(rows):
+			row.idx = index + 1
+		return True
+	return False
 
 
 def add_sidebar_links():
@@ -196,8 +230,25 @@ def add_sidebar_links():
 			"Dashboards",
 			{"type": "Link", "link_type": "Page", "link_to": name, "label": label, "icon": icon},
 		)
+	# Earlier setups appended these rows on every migrate and kept both a Page
+	# link and a Dashboard link for each dashboard. Keep one working link each.
+	changed |= _deduplicate_sidebar(performance, keep_link_types={"Page"})
 	if changed:
 		performance.save(ignore_permissions=True)
+
+
+def ensure_compact_page_type():
+	"""The page JSON's type is not synced on migrate; set it so /desk/<page> mounts the island."""
+	for name in (
+		"employee-compact-view",
+		"employee-drone-view",
+		"daily-attendance-dashboard",
+		"all-employees-dashboard",
+	):
+		if not frappe.db.exists("Page", name):
+			continue
+		if frappe.db.get_value("Page", name, "type") != "Frappe UI":
+			frappe.db.set_value("Page", name, "type", "Frappe UI")
 
 
 def ensure_compact_dashboard():
@@ -407,6 +458,7 @@ def install_setup():
 	frappe.flags.in_install = True
 	try:
 		create_ds_custom_fields()
+		ensure_compact_page_type()
 		ensure_compact_dashboard()
 		add_sidebar_links()
 		add_report_icons()
