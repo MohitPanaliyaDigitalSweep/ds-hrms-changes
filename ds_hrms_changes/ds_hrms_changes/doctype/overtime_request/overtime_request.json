@@ -26,6 +26,12 @@
   "hr_remarks",
   "created_automatically",
   "employee_checkin",
+  "attendance",
+  "created_attendance",
+  "previous_in_time",
+  "previous_out_time",
+  "previous_working_hours",
+  "previous_status",
   "amended_from"
  ],
  "fields": [
@@ -158,6 +164,56 @@
    "label": "Employee Checkin",
    "no_copy": 1,
    "options": "Employee Checkin",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attendance",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Attendance",
+   "no_copy": 1,
+   "options": "Attendance",
+   "read_only": 1
+  },
+  {
+   "fieldname": "created_attendance",
+   "fieldtype": "Check",
+   "default": "0",
+   "hidden": 1,
+   "label": "Created Attendance",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_in_time",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Previous In Time",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_out_time",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Previous Out Time",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_working_hours",
+   "fieldtype": "Float",
+   "hidden": 1,
+   "label": "Previous Working Hours",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_status",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Previous Status",
+   "no_copy": 1,
    "read_only": 1
   },
   {
