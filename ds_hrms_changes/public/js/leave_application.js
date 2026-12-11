@@ -1,6 +1,19 @@
 // Copyright (c) 2026, Digital Sweep
 // License: MIT. See license.txt
 
+// Hide "Compensatory Leave Requests" from Leaves Dashboard
+// This runs on page load and hides the button if on the leaves dashboard
+setTimeout(() => {
+	// Check if we're on the Leaves Dashboard page
+	// The leaves dashboard typically has "Leave" in the page title or specific elements
+	const leaveButtons = document.querySelectorAll('button, a');
+	leaveButtons.forEach(el => {
+		if (el.textContent && el.textContent.trim().includes('Compensatory Leave Requests')) {
+			el.style.display = 'none';
+		}
+	});
+}, 1000);
+
 frappe.ui.form.on("Leave Application", {
 	on_save: function(frm) {
 		// Hide the Submit button after Save is clicked
