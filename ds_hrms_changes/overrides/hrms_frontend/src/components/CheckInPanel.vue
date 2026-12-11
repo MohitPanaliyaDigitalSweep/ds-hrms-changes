@@ -5,8 +5,33 @@
 		</h2>
 
 		<template v-if="settings.data?.allow_employee_checkin_from_mobile_app">
-			<div v-if="lastLog?.time" class="font-medium text-sm text-gray-500 mt-1.5">
+			<div class="font-medium text-sm text-gray-500 mt-1.5" v-if="lastLog?.time">
 				<span>{{ __("Last {0} was at {1}", [__(lastLogType), formatTimestamp(lastLog.time)]) }}</span>
+				<span class="whitespace-pre"> &middot; </span>
+				<router-link :to="{ name: 'EmployeeCheckinListView' }" v-slot="{ navigate }">
+					<span @click="navigate" class="underline">{{ __("View List") }}</span>
+				</router-link>
+			</div>
+			<div
+				v-if="hasTimeToday"
+				class="flex flex-col gap-1 rounded-lg bg-gray-50 px-3 py-2.5 mt-3"
+			>
+				<div class="flex items-center justify-between">
+					<span class="text-sm text-gray-600">
+						<template v-if="isCheckedIn">
+							{{ __("Checked in at {0}", [checkInTimeDisplay]) }}
+						</template>
+						<template v-else>
+							{{ __("Checked out at {0}", [checkOutTimeDisplay]) }}
+						</template>
+					</span>
+					<span class="text-base font-semibold text-gray-900 tabular-nums">
+						{{ elapsedTimer }}
+					</span>
+				</div>
+				<div class="text-xs text-gray-500">
+					{{ __("Total time today: {0}", [humanElapsed]) }}
+				</div>
 			</div>
 		</template>
 
@@ -107,11 +132,14 @@ const nextAction = computed(() => {
 const now = ref(dayjs())
 let timerId = null
 
-const todayLogs = computed(() =>
-	(checkins.data || [])
-		.filter((log) => dayjs(log.time).isToday())
+// Depend on ticking `now` so the list re-filters at midnight: after a
+// forgotten check-out, yesterday's open IN must not keep the timer running.
+const todayLogs = computed(() => {
+	const today = now.value.format("YYYY-MM-DD")
+	return (checkins.data || [])
+		.filter((log) => dayjs(log.time).format("YYYY-MM-DD") === today)
 		.sort((a, b) => dayjs(a.time).valueOf() - dayjs(b.time).valueOf())
-)
+})
 
 // the day's running total is the sum of all completed IN -> OUT sessions,
 // plus the live time since the latest check-in if the user is still in
@@ -245,6 +273,7 @@ const submitLog = (logType) => {
 				}
 
 				modalController.dismiss()
+				checkins.reload()
 				toast({
 					title: __("Success"),
 					text: __("{0} successful!", [actionLabel]),
@@ -270,7 +299,15 @@ const submitLog = (logType) => {
 	)
 }
 
+function handleVisibilityChange() {
+	if (document.visibilityState === "visible") {
+		now.value = dayjs()
+		checkins.reload()
+	}
+}
+
 onMounted(() => {
+	document.addEventListener("visibilitychange", handleVisibilityChange)
 	socket.emit("doctype_subscribe", DOCTYPE)
 	socket.on("list_update", (data) => {
 		if (data.doctype == DOCTYPE) {
@@ -280,6 +317,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+	document.removeEventListener("visibilitychange", handleVisibilityChange)
 	stopTimer()
 	socket.emit("doctype_unsubscribe", DOCTYPE)
 	socket.off("list_update")
