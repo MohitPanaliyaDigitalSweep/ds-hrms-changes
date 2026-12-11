@@ -5,48 +5,9 @@
 		</h2>
 
 		<template v-if="settings.data?.allow_employee_checkin_from_mobile_app">
-			<div class="font-medium text-sm text-gray-500 mt-1.5" v-if="lastLog?.time">
+			<div v-if="lastLog?.time" class="font-medium text-sm text-gray-500 mt-1.5">
 				<span>{{ __("Last {0} was at {1}", [__(lastLogType), formatTimestamp(lastLog.time)]) }}</span>
-				<span class="whitespace-pre"> &middot; </span>
-				<router-link :to="{ name: 'EmployeeCheckinListView' }" v-slot="{ navigate }">
-					<span @click="navigate" class="underline">{{ __("View List") }}</span>
-				</router-link>
 			</div>
-			<div
-				v-if="hasTimeToday"
-				class="flex flex-col gap-1 rounded-lg bg-gray-50 px-3 py-2.5 mt-3"
-			>
-				<div class="flex items-center justify-between">
-					<span class="text-sm text-gray-600">
-						<template v-if="isCheckedIn">
-							{{ __("Checked in at {0}", [checkInTimeDisplay]) }}
-						</template>
-						<template v-else>
-							{{ __("Checked out at {0}", [checkOutTimeDisplay]) }}
-						</template>
-					</span>
-					<span class="text-base font-semibold text-gray-900 tabular-nums">
-						{{ elapsedTimer }}
-					</span>
-				</div>
-				<div class="text-xs text-gray-500">
-					{{ __("Total time today: {0}", [humanElapsed]) }}
-				</div>
-			</div>
-			<Button
-				class="mt-4 mb-1 drop-shadow-sm py-5 text-base"
-				id="open-checkin-modal"
-				:loading="checkins.list.loading"
-				@click="handleEmployeeCheckin"
-			>
-				<template #prefix>
-					<FeatherIcon
-						:name="nextAction.action === 'IN' ? 'arrow-right-circle' : 'arrow-left-circle'"
-						class="w-4"
-					/>
-				</template>
-				{{ nextAction.label }}
-			</Button>
 		</template>
 
 		<div v-else class="font-medium text-sm text-gray-500 mt-1.5">

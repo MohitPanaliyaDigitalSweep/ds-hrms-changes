@@ -2,6 +2,16 @@
 // License: MIT. See license.txt
 
 frappe.ui.form.on("Leave Application", {
+	on_save: function(frm) {
+		// Hide the Submit button after Save is clicked
+		// by setting the primary action to Save only
+		if (!frm.is_new()) {
+			frm.page.set_primary_action(__("Save"), () => {
+				frm.save();
+			});
+		}
+	},
+
 	refresh(frm) {
 		const is_hr =
 			frappe.user.has_role("HR Manager") ||
