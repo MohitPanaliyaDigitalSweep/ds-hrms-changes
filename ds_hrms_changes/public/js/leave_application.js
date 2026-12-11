@@ -15,21 +15,25 @@ setTimeout(() => {
 }, 1000);
 
 frappe.ui.form.on("Leave Application", {
-	on_save: function(frm) {
-		// Hide the Submit button after Save is clicked
-		// by setting the primary action to Save only
-		if (!frm.is_new()) {
-			frm.page.set_primary_action(__("Save"), () => {
-				frm.save();
-			});
-		}
-	},
-
 	refresh(frm) {
 		const is_hr =
 			frappe.user.has_role("HR Manager") ||
 			frappe.user.has_role("HR User") ||
 			frappe.user.has_role("System Manager");
+
+		// Flow: employees only Save a leave application; HR submits it.
+		// Clearing the client submit permission stops the toolbar from ever
+		// rendering Submit (including on dirty-state re-renders), and the
+		// primary action is pinned to Save for already-saved drafts.
+		if (!is_hr && frm.perm && frm.perm[0]) {
+			frm.perm[0].submit = 0;
+			if (!frm.is_new() && frm.doc.docstatus === 0) {
+				frm.page.set_primary_action(__("Save"), () => {
+					frm.save();
+				});
+			}
+		}
+
 		const can_action =
 			!frm.is_new() &&
 			frm.doc.docstatus === 0 &&
