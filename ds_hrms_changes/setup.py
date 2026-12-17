@@ -63,6 +63,60 @@ def get_custom_fields() -> dict:
 				"description": "Untick to exclude this person from all dashboards and reports.",
 			},
 			{
+				"fieldname": "ds_family_background_section",
+				"fieldtype": "Section Break",
+				"insert_after": "health_details",
+				"label": "Family Background Details",
+			},
+			{
+				"fieldname": "father_name",
+				"fieldtype": "Data",
+				"insert_after": "ds_family_background_section",
+				"label": "Father Name",
+			},
+			{
+				"fieldname": "father_occupation",
+				"fieldtype": "Data",
+				"insert_after": "father_name",
+				"label": "Father Occupation",
+			},
+			{
+				"fieldname": "mother_name",
+				"fieldtype": "Data",
+				"insert_after": "father_occupation",
+				"label": "Mother Name",
+			},
+			{
+				"fieldname": "mother_occupation",
+				"fieldtype": "Data",
+				"insert_after": "mother_name",
+				"label": "Mother Occupation",
+			},
+			{
+				"fieldname": "spouse_name",
+				"fieldtype": "Data",
+				"insert_after": "mother_occupation",
+				"label": "Spouse Name",
+			},
+			{
+				"fieldname": "spouse_date_of_birth",
+				"fieldtype": "Date",
+				"insert_after": "spouse_name",
+				"label": "Spouse Date of Birth",
+			},
+			{
+				"fieldname": "marriage_anniversary_date",
+				"fieldtype": "Date",
+				"insert_after": "spouse_date_of_birth",
+				"label": "Marriage Anniversary Date",
+			},
+			{
+				"fieldname": "number_of_children",
+				"fieldtype": "Int",
+				"insert_after": "marriage_anniversary_date",
+				"label": "Number of Children",
+			},
+			{
 				"fieldname": "overtime_performance_section",
 				"fieldtype": "Section Break",
 				"insert_after": "status",
@@ -105,6 +159,40 @@ def get_custom_fields() -> dict:
 			},
 		],
 	}
+
+
+EMPLOYEE_DOCUMENT_TYPES = [
+	("Aadhaar Card", 1, 0, "Government identity card - attach a clear copy (front/back)."),
+	("PAN Card", 1, 0, "Permanent Account Number card issued by the Income Tax Department."),
+	("Passport", 1, 1, "Passport copy; expiry date is tracked for renewal alerts."),
+	("10th Marksheet", 0, 0, "Secondary School (Class 10) marksheet."),
+	("12th Marksheet", 0, 0, "Higher Secondary (Class 12) marksheet."),
+	("Degree Certificate", 0, 0, "Graduation / post-graduation degree certificate."),
+]
+
+
+def ensure_employee_document_types():
+	"""Create the mandatory Employee Document Types if they do not exist yet.
+
+	Stock HRMS ships the Employee Document Type master and the Documents
+	child table on Employee; this app only seeds the required types. HR can
+	add more types (flagged required or optional) from the master list.
+	"""
+	if not frappe.db.exists("DocType", "Employee Document Type"):
+		return
+	for name, has_number, has_expiry, description in EMPLOYEE_DOCUMENT_TYPES:
+		if frappe.db.exists("Employee Document Type", name):
+			continue
+		frappe.get_doc(
+			{
+				"doctype": "Employee Document Type",
+				"document_type": name,
+				"is_required": 1,
+				"has_number": has_number,
+				"has_expiry": has_expiry,
+				"description": description,
+			}
+		).insert(ignore_permissions=True)
 
 
 def create_ds_custom_fields():
@@ -499,6 +587,7 @@ def install_setup():
 	frappe.flags.in_install = True
 	try:
 		create_ds_custom_fields()
+		ensure_employee_document_types()
 		ensure_compact_page_type()
 		ensure_compact_dashboard()
 		add_sidebar_links()

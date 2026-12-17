@@ -316,17 +316,22 @@ override_whitelisted_methods = {
 	"biometric_delete_test": "ds_hrms_changes.api.biometric.biometric_delete_test",
 }
 
-# Auto-create Overtime Requests from check-out punches.
+# Auto-create Overtime Requests from check-out punches; mandatory employee
+# documents are enforced on HR saves from our setup-created document types.
 doc_events = {
 	"Employee Checkin": {
 		"after_insert": "ds_hrms_changes.ds_hrms_changes.doctype.overtime_request.overtime_request.create_from_checkin",
 		"on_update": "ds_hrms_changes.ds_hrms_changes.doctype.overtime_request.overtime_request.create_from_checkin",
+	},
+	"Employee": {
+		"validate": "ds_hrms_changes.overrides.employee_hooks.validate_employee_documents",
 	},
 }
 
 # Custom fields live in this app, not in edited upstream DocType JSON.
 after_migrate = [
 	"ds_hrms_changes.setup.create_ds_custom_fields",
+	"ds_hrms_changes.setup.ensure_employee_document_types",
 	"ds_hrms_changes.setup.ensure_compact_page_type",
 	"ds_hrms_changes.setup.ensure_compact_dashboard",
 	"ds_hrms_changes.setup.add_sidebar_links",
