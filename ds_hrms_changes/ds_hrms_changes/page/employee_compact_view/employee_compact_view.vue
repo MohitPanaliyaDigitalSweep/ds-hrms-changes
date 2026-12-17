@@ -133,112 +133,114 @@
 				</div>
 				<div class="dsd-visual-grid">
 					<div class="dsd-panel">
-						<h3 class="dsd-panel-title">Attendance split</h3>
-						<div class="dsd-donut-row">
-							<div class="dsd-donut" :style="{ background: donutStyle }">
-								<div class="dsd-donut-hole">
-									<b>{{ splitTotal }}</b><span>days</span>
-								</div>
-							</div>
-							<div class="dsd-mix-legend">
-								<div
-									v-for="s in splitLegend"
-									:key="s.label"
-									class="dsd-mix-row"
-									:class="{ clickable: s.action }"
-									:title="s.action ? 'Click to view records' : ''"
-									@click="s.action && s.action()"
-								>
-									<i :style="{ background: s.color }"></i>
-									<span>{{ s.label }}</span>
-									<span style="color: var(--ink-gray-6, #6b7280)">{{ s.pct }}%</span>
-									<b>{{ s.value }}</b>
-								</div>
-							</div>
-						</div>
-					</div>
+											<h3 class="dsd-panel-title">Monthly trend</h3>
+											<svg class="dsd-line-chart" viewBox="0 0 300 150" preserveAspectRatio="none" aria-hidden="true">
+												<line class="dsd-line-grid" x1="0" y1="37" x2="300" y2="37" />
+												<line class="dsd-line-grid" x1="0" y1="75" x2="300" y2="75" />
+												<line class="dsd-line-grid" x1="0" y1="112" x2="300" y2="112" />
+												<polygon class="dsd-line-area" :points="trendAreaPoints" />
+												<polyline class="dsd-line-present" :points="trendPresentPoints" />
+												<polyline class="dsd-line-attendance" :points="trendRatePoints" />
+												<circle v-for="(p, i) in trendPoints" :key="'p' + i" class="dsd-line-dot" stroke="#10b981" :cx="p.x" :cy="p.presentY" r="2.5" />
+												<circle v-for="(p, i) in trendPoints" :key="'r' + i" class="dsd-line-dot" stroke="#3b82f6" :cx="p.x" :cy="p.rateY" r="2.5" />
+											</svg>
+											<div class="dsd-trend-labels">
+												<span v-for="m in trend" :key="m.label" :title="m.title + ' — click for month'" style="cursor: pointer" @click="selectedMonth = String(m.month)">{{ m.short }}</span>
+											</div>
+											<div class="dsd-trend-legend">
+												<span><i class="dsd-bar-present"></i>Present days</span>
+												<span><i class="dsd-bar-leave"></i>Attendance %</span>
+											</div>
+											<div class="dsd-stack" style="margin-top: 0.75rem; height: 110px">
+												<div
+													v-for="m in monthlyStacks"
+													:key="m.label"
+													class="dsd-stack-col"
+													:title="m.title + ' — click for month'"
+													@click="selectedMonth = String(m.month)"
+												>
+													<div class="dsd-stack-bars">
+														<i class="dsd-seg-present" :style="{ height: m.presentPct + '%' }"></i>
+														<i class="dsd-seg-leave" :style="{ height: m.leavePct + '%' }"></i>
+														<i class="dsd-seg-half" :style="{ height: m.halfPct + '%' }"></i>
+														<i class="dsd-seg-absent" :style="{ height: m.absentPct + '%' }"></i>
+													</div>
+													<span>{{ m.short }}</span>
+												</div>
+											</div>
+											<div class="dsd-trend-legend">
+												<span><i class="dsd-seg-present"></i>Present</span>
+												<span><i class="dsd-seg-leave"></i>On leave</span>
+												<span><i class="dsd-seg-half"></i>Half day</span>
+												<span><i class="dsd-seg-absent"></i>Absent</span>
+											</div>
+										</div>
 					<div class="dsd-panel">
-						<h3 class="dsd-panel-title">Monthly trend</h3>
-						<svg class="dsd-line-chart" viewBox="0 0 300 150" preserveAspectRatio="none" aria-hidden="true">
-							<line class="dsd-line-grid" x1="0" y1="37" x2="300" y2="37" />
-							<line class="dsd-line-grid" x1="0" y1="75" x2="300" y2="75" />
-							<line class="dsd-line-grid" x1="0" y1="112" x2="300" y2="112" />
-							<polygon class="dsd-line-area" :points="trendAreaPoints" />
-							<polyline class="dsd-line-present" :points="trendPresentPoints" />
-							<polyline class="dsd-line-attendance" :points="trendRatePoints" />
-							<circle v-for="(p, i) in trendPoints" :key="'p' + i" class="dsd-line-dot" stroke="#10b981" :cx="p.x" :cy="p.presentY" r="2.5" />
-							<circle v-for="(p, i) in trendPoints" :key="'r' + i" class="dsd-line-dot" stroke="#3b82f6" :cx="p.x" :cy="p.rateY" r="2.5" />
-						</svg>
-						<div class="dsd-trend-labels">
-							<span v-for="m in trend" :key="m.label" :title="m.title + ' — click for month'" style="cursor: pointer" @click="selectedMonth = String(m.month)">{{ m.short }}</span>
-						</div>
-						<div class="dsd-trend-legend">
-							<span><i class="dsd-bar-present"></i>Present days</span>
-							<span><i class="dsd-bar-leave"></i>Attendance %</span>
-						</div>
-						<div class="dsd-stack" style="margin-top: 0.75rem; height: 110px">
-							<div
-								v-for="m in monthlyStacks"
-								:key="m.label"
-								class="dsd-stack-col"
-								:title="m.title + ' — click for month'"
-								@click="selectedMonth = String(m.month)"
-							>
-								<div class="dsd-stack-bars">
-									<i class="dsd-seg-present" :style="{ height: m.presentPct + '%' }"></i>
-									<i class="dsd-seg-leave" :style="{ height: m.leavePct + '%' }"></i>
-									<i class="dsd-seg-half" :style="{ height: m.halfPct + '%' }"></i>
-									<i class="dsd-seg-absent" :style="{ height: m.absentPct + '%' }"></i>
-								</div>
-								<span>{{ m.short }}</span>
-							</div>
-						</div>
-						<div class="dsd-trend-legend">
-							<span><i class="dsd-seg-present"></i>Present</span>
-							<span><i class="dsd-seg-leave"></i>On leave</span>
-							<span><i class="dsd-seg-half"></i>Half day</span>
-							<span><i class="dsd-seg-absent"></i>Absent</span>
-						</div>
-					</div>
+											<h3 class="dsd-panel-title">Leave balance</h3>
+											<div v-if="drone.leaves?.length" class="dsd-leaves">
+												<div
+													v-for="l in drone.leaves"
+													:key="l.leave_type"
+													class="dsd-mix-row clickable"
+													title="View Leave Applications"
+													@click="openList('Leave Application', { employee: drone.profile?.name, leave_type: l.leave_type })"
+												>
+													<div style="flex: 1">
+														<div class="dsd-leave-top">
+															<span>{{ l.leave_type }}</span><b>{{ l.balance }} / {{ l.allocated }}</b>
+														</div>
+														<div class="dsd-track">
+															<i :style="{ width: Math.min(100, ((l.allocated - l.balance) / (l.allocated || 1)) * 100) + '%' }"></i>
+														</div>
+													</div>
+												</div>
+											</div>
+											<div v-else class="dsd-empty">No leave allocation</div>
+										</div>
+				</div>
+				<div class="dsd-visual-grid">
 					<div class="dsd-panel">
-						<h3 class="dsd-panel-title">Selected month calendar</h3>
-						<div class="dsd-cal">
-							<div v-for="(wd, i) in weekdays" :key="i" class="dsd-cal-wd">{{ wd }}</div>
-							<div
-								v-for="cell in calendar"
-								:key="cell.key"
-								:class="['dsd-day', cell.class, { clickable: cell.name }]"
-								:title="cell.title"
-								@click="cell.name && openDoc(cell.doctype, cell.name)"
-							>
-								<span v-if="cell.day">{{ cell.day }}</span>
-								<span v-if="cell.late" class="dsd-dot dsd-dot-late"></span>
-								<span v-if="cell.early" class="dsd-dot dsd-dot-early"></span>
-							</div>
-						</div>
-					</div>
+											<h3 class="dsd-panel-title">Attendance split</h3>
+											<div class="dsd-donut-row">
+												<div class="dsd-donut" :style="{ background: donutStyle }">
+													<div class="dsd-donut-hole">
+														<b>{{ splitTotal }}</b><span>days</span>
+													</div>
+												</div>
+												<div class="dsd-mix-legend">
+													<div
+														v-for="s in splitLegend"
+														:key="s.label"
+														class="dsd-mix-row"
+														:class="{ clickable: s.action }"
+														:title="s.action ? 'Click to view records' : ''"
+														@click="s.action && s.action()"
+													>
+														<i :style="{ background: s.color }"></i>
+														<span>{{ s.label }}</span>
+														<span style="color: var(--ink-gray-6, #6b7280)">{{ s.pct }}%</span>
+														<b>{{ s.value }}</b>
+													</div>
+												</div>
+											</div>
+										</div>
 					<div class="dsd-panel">
-						<h3 class="dsd-panel-title">Leave balance</h3>
-						<div v-if="drone.leaves?.length" class="dsd-leaves">
-							<div
-								v-for="l in drone.leaves"
-								:key="l.leave_type"
-								class="dsd-mix-row clickable"
-								title="View Leave Applications"
-								@click="openList('Leave Application', { employee: drone.profile?.name, leave_type: l.leave_type })"
-							>
-								<div style="flex: 1">
-									<div class="dsd-leave-top">
-										<span>{{ l.leave_type }}</span><b>{{ l.balance }} / {{ l.allocated }}</b>
-									</div>
-									<div class="dsd-track">
-										<i :style="{ width: Math.min(100, ((l.allocated - l.balance) / (l.allocated || 1)) * 100) + '%' }"></i>
-									</div>
-								</div>
-							</div>
-						</div>
-						<div v-else class="dsd-empty">No leave allocation</div>
-					</div>
+											<h3 class="dsd-panel-title">Selected month calendar</h3>
+											<div class="dsd-cal">
+												<div v-for="(wd, i) in weekdays" :key="i" class="dsd-cal-wd">{{ wd }}</div>
+												<div
+													v-for="cell in calendar"
+													:key="cell.key"
+													:class="['dsd-day', cell.class, { clickable: cell.name }]"
+													:title="cell.title"
+													@click="cell.name && openDoc(cell.doctype, cell.name)"
+												>
+													<span v-if="cell.day">{{ cell.day }}</span>
+													<span v-if="cell.late" class="dsd-dot dsd-dot-late"></span>
+													<span v-if="cell.early" class="dsd-dot dsd-dot-early"></span>
+												</div>
+											</div>
+										</div>
 				</div>
 			</section>
 
@@ -515,8 +517,8 @@ const kpiCards = computed(() => {
 		{ label: "Half day", value: k.half_day, color: "#b7791f", action: att("Half Day"), href: attHref("Half Day") },
 		{ label: "Absent", value: k.absent, color: "#dc2626", action: att("Absent"), href: attHref("Absent") },
 		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { employee: emp }), href: listUrl("Leave Application", { employee: emp }) },
-		{ label: "Late", value: k.late_entries, color: "#b45309", action: () => openList("Attendance", { employee: emp, late_entry: 1 }), href: listUrl("Attendance", { employee: emp, late_entry: 1 }) },
-		{ label: "Early", value: k.early_exits, color: "#7c3aed", action: () => openList("Attendance", { employee: emp, early_exit: 1 }), href: listUrl("Attendance", { employee: emp, early_exit: 1 }) },
+		{ label: "Late", value: k.late_entries, color: "#b45309", action: () => openList("Employee Checkin", { employee: emp, log_type: "IN" }), href: listUrl("Employee Checkin", { employee: emp, log_type: "IN" }) },
+		{ label: "Early", value: k.early_exits, color: "#7c3aed", action: () => openList("Employee Checkin", { employee: emp, log_type: "OUT" }), href: listUrl("Employee Checkin", { employee: emp, log_type: "OUT" }) },
 		{ label: "Hours", value: k.total_hours, color: "#0f766e", action: att("Present"), href: attHref("Present") },
 		{ label: "Attendance %", value: `${k.attendance_rate || 0}%`, color: "#1d4ed8", action: att("Present"), href: attHref("Present") },
 	];
