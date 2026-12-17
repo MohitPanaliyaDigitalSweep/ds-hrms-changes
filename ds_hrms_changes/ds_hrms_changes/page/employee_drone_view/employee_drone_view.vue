@@ -167,13 +167,15 @@
 
 			<!-- Headline statistics -->
 			<section class="dsd-spotlight">
-				<div
+				<component
+					:is="stat.href ? 'a' : 'div'"
 					v-for="stat in spotlight"
 					:key="stat.label"
+					:href="stat.href"
 					class="dsd-spot"
-					:class="{ 'dsd-spot-clickable': stat.action }"
-					:title="stat.action ? 'Click to view records' : ''"
-					@click="stat.action && stat.action()"
+					:class="{ 'dsd-spot-clickable': stat.href || stat.action }"
+					:title="stat.href || stat.action ? 'Click to view records' : ''"
+					@click="!stat.href && stat.action && stat.action()"
 				>
 					<div class="dsd-spot-top">
 						<span class="dsd-spot-icon" :style="{ background: stat.tint, color: stat.color }">
@@ -183,7 +185,7 @@
 					</div>
 					<div class="dsd-spot-value" :style="{ color: stat.color }">{{ stat.value }}</div>
 					<div class="dsd-spot-hint">{{ stat.hint }}</div>
-				</div>
+				</component>
 			</section>
 
 			<!-- Visual analytics -->
@@ -197,19 +199,21 @@
 							</div>
 						</div>
 						<div class="dsd-mix-legend">
-							<div
+							<component
+								:is="part.href ? 'a' : 'div'"
 								v-for="part in attendanceMix"
 								:key="part.label"
+								:href="part.href"
 								class="dsd-mix-row"
-								:class="{ clickable: part.action }"
-								:title="part.action ? 'Click to view records' : ''"
-								@click="part.action && part.action()"
+								:class="{ clickable: part.href || part.action }"
+								:title="part.href || part.action ? 'Click to view records' : ''"
+								@click="!part.href && part.action && part.action()"
 							>
 								<i :style="{ background: part.color }"></i>
 								<span>{{ part.label }}</span>
 								<span style="color: var(--ink-gray-6, #6b7280)">{{ part.pct }}%</span>
 								<b>{{ part.value }}</b>
-							</div>
+							</component>
 						</div>
 					</div>
 				</section>
@@ -400,20 +404,22 @@
 					All statistics · {{ data.year }} · {{ monthLabel }}
 				</h2>
 				<div class="dsd-kpis">
-					<div
+					<component
+						:is="kpi.href ? 'a' : 'div'"
 						v-for="kpi in kpis"
 						:key="kpi.label"
+						:href="kpi.href"
 						class="dsd-kpi"
-						:class="{ 'dsd-kpi-clickable': kpi.action }"
-						:title="kpi.action ? 'Click to view records' : ''"
-						@click="kpi.action && kpi.action()"
+						:class="{ 'dsd-kpi-clickable': kpi.href || kpi.action }"
+						:title="kpi.href || kpi.action ? 'Click to view records' : ''"
+						@click="!kpi.href && kpi.action && kpi.action()"
 					>
 						<div class="dsd-kpi-label">{{ kpi.label }}</div>
 						<div class="dsd-kpi-value" :style="{ color: kpi.color }">
 							{{ kpi.value }}
 						</div>
 						<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
-					</div>
+					</component>
 				</div>
 			</section>
 
@@ -528,7 +534,16 @@ function initials(name) {
 
 function openList(doctype, filters) {
 	if (!window.frappe) return;
-	window.frappe.set_route("List", doctype, { filters: JSON.stringify(filters) });
+	window.frappe.set_route("List", doctype, filters || {});
+}
+
+// URL for a filtered list, so cards/rows can be real hyperlinks.
+function listUrl(doctype, filters) {
+	const slug = String(doctype).toLowerCase().replace(/\s+/g, "-");
+	const qs = Object.entries(filters || {})
+		.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(typeof v === "object" ? JSON.stringify(v) : v)}`)
+		.join("&");
+	return `/desk/${slug}${qs ? "?" + qs : ""}`;
 }
 
 function openAttendanceList(status) {
@@ -571,21 +586,21 @@ const kpis = computed(() => {
 			value: k.present ?? 0,
 			hint: "including WFH",
 			color: "#0f9d58",
-			action: () => openAttendanceList("Present"),
+			action: () => openAttendanceList("Present"), href: listUrl("Attendance", { employee: emp, status: "Present" }),
 		},
 		{
 			label: "Half days",
 			value: k.half_day ?? 0,
 			hint: "marked for the period",
 			color: "#b7791f",
-			action: () => openAttendanceList("Half Day"),
+			action: () => openAttendanceList("Half Day"), href: listUrl("Attendance", { employee: emp, status: "Half Day" }),
 		},
 		{
 			label: "Absent days",
 			value: k.absent ?? 0,
 			hint: "marked for the period",
 			color: "#dc2626",
-			action: () => openAttendanceList("Absent"),
+			action: () => openAttendanceList("Absent"), href: listUrl("Attendance", { employee: emp, status: "Absent" }),
 		},
 		{
 			label: "On leave",
@@ -599,14 +614,14 @@ const kpis = computed(() => {
 			value: k.late_entries ?? 0,
 			hint: "from attendance flags",
 			color: "#b45309",
-			action: () => openList("Attendance", { employee: emp, late_entry: 1 }),
+			action: () => openList("Attendance", { employee: emp, late_entry: 1 }), href: listUrl("Attendance", { employee: emp, late_entry: 1 }),
 		},
 		{
 			label: "Early exits",
 			value: k.early_exits ?? 0,
 			hint: "from attendance flags",
 			color: "#7c3aed",
-			action: () => openList("Attendance", { employee: emp, early_exit: 1 }),
+			action: () => openList("Attendance", { employee: emp, early_exit: 1 }), href: listUrl("Attendance", { employee: emp, early_exit: 1 }),
 		},
 		{
 			label: "Avg in time",
@@ -637,14 +652,14 @@ const kpis = computed(() => {
 			value: data.value?.manual_requests?.remaining ?? 0,
 			hint: `of ${data.value?.manual_requests?.limit ?? 0} this month`,
 			color: "#b45309",
-			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }),
+			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
 		},
 		{
 			label: "Overtime score",
 			value: data.value?.overtime?.overall_score ?? 0,
 			hint: `${data.value?.overtime?.total_minutes ?? 0} minutes this month`,
 			color: "#0f766e",
-			action: () => openList("Overtime Request", { employee: emp }),
+			action: () => openList("Overtime Request", { employee: emp }), href: listUrl("Overtime Request", { employee: emp }),
 		},
 	];
 });
@@ -661,7 +676,7 @@ const spotlight = computed(() => {
 			mark: "✓",
 			color: "#047857",
 			tint: "#d1fae5",
-			action: () => openAttendanceList("Present"),
+			action: () => openAttendanceList("Present"), href: listUrl("Attendance", { employee: emp, status: "Present" }),
 		},
 		{
 			label: "Present days",
@@ -670,7 +685,7 @@ const spotlight = computed(() => {
 			mark: "◉",
 			color: "#0f766e",
 			tint: "#ccfbf1",
-			action: () => openAttendanceList("Present"),
+			action: () => openAttendanceList("Present"), href: listUrl("Attendance", { employee: emp, status: "Present" }),
 		},
 		{
 			label: "Hours logged",
@@ -679,7 +694,7 @@ const spotlight = computed(() => {
 			mark: "◷",
 			color: "#1d4ed8",
 			tint: "#dbeafe",
-			action: () => openAttendanceList("Present"),
+			action: () => openAttendanceList("Present"), href: listUrl("Attendance", { employee: emp, status: "Present" }),
 		},
 		{
 			label: "Leave balance",
@@ -697,7 +712,7 @@ const spotlight = computed(() => {
 			mark: "◔",
 			color: "#b45309",
 			tint: "#fef3c7",
-			action: () => openList("Attendance", { employee: emp, late_entry: 1 }),
+			action: () => openList("Attendance", { employee: emp, late_entry: 1 }), href: listUrl("Attendance", { employee: emp, late_entry: 1 }),
 		},
 		{
 			label: "Overtime",
@@ -706,7 +721,7 @@ const spotlight = computed(() => {
 			mark: "＋",
 			color: "#be123c",
 			tint: "#ffe4e6",
-			action: () => openList("Overtime Request", { employee: emp }),
+			action: () => openList("Overtime Request", { employee: emp }), href: listUrl("Overtime Request", { employee: emp }),
 		},
 	];
 });
@@ -730,6 +745,12 @@ const attendanceMix = computed(() => {
 					: label === "Holiday" || label === "Weekly Off"
 						? null
 						: () => openAttendanceList(label),
+			href:
+				label === "On Leave"
+					? listUrl("Leave Application", { employee: data.value?.profile?.name })
+					: label === "Holiday" || label === "Weekly Off"
+						? null
+						: listUrl("Attendance", { employee: data.value?.profile?.name, status: label }),
 		}));
 });
 const mixTotal = computed(() =>

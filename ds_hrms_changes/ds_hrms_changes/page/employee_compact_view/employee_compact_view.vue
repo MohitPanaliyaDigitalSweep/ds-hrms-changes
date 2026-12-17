@@ -89,13 +89,15 @@
 			</section>
 
 			<section class="dsd-spotlight">
-				<div
+				<component
+					:is="stat.href ? 'a' : 'div'"
 					v-for="stat in compactSpotlight"
 					:key="stat.label"
+					:href="stat.href"
 					class="dsd-spot"
-					:class="{ 'dsd-spot-clickable': stat.action }"
-					:title="stat.action ? 'Click to view records' : ''"
-					@click="stat.action && stat.action()"
+					:class="{ 'dsd-spot-clickable': stat.href || stat.action }"
+					:title="stat.href || stat.action ? 'Click to view records' : ''"
+					@click="!stat.href && stat.action && stat.action()"
 				>
 					<div class="dsd-spot-top">
 						<span class="dsd-spot-icon" :style="{ background: stat.tint, color: stat.color }">{{ stat.mark }}</span>
@@ -103,7 +105,7 @@
 					</div>
 					<div class="dsd-spot-value" :style="{ color: stat.color }">{{ stat.value }}</div>
 					<div class="dsd-spot-hint">{{ stat.hint }}</div>
-				</div>
+				</component>
 			</section>
 
 			<!-- Employee focus: drone view, compacted -->
@@ -115,17 +117,19 @@
 					<span class="dsd-section-sub">{{ drone.profile?.employee_name }} ({{ drone.profile?.name }})</span>
 				</div>
 				<div class="dsd-kpis">
-					<div
+					<component
+						:is="k.href ? 'a' : 'div'"
 						v-for="k in kpiCards"
 						:key="k.label"
+						:href="k.href"
 						class="dsd-kpi"
-						:class="{ 'dsd-kpi-clickable': k.action }"
-						:title="k.action ? 'Click to view records' : ''"
-						@click="k.action && k.action()"
+						:class="{ 'dsd-kpi-clickable': k.href || k.action }"
+						:title="k.href || k.action ? 'Click to view records' : ''"
+						@click="!k.href && k.action && k.action()"
 					>
 						<div class="dsd-kpi-label">{{ k.label }}</div>
 						<div class="dsd-kpi-value" :style="{ color: k.color }">{{ k.value }}</div>
-					</div>
+					</component>
 				</div>
 				<div class="dsd-visual-grid">
 					<div class="dsd-panel">
@@ -245,17 +249,19 @@
 					<span class="dsd-section-sub">{{ allEmployees.kpis?.total_employees }} employees</span>
 				</div>
 				<div class="dsd-kpis">
-					<div
+					<component
+						:is="k.href ? 'a' : 'div'"
 						v-for="k in allKpis"
 						:key="k.label"
+						:href="k.href"
 						class="dsd-kpi"
-						:class="{ 'dsd-kpi-clickable': k.action }"
-						:title="k.action ? 'Click to view records' : ''"
-						@click="k.action && k.action()"
+						:class="{ 'dsd-kpi-clickable': k.href || k.action }"
+						:title="k.href || k.action ? 'Click to view records' : ''"
+						@click="!k.href && k.action && k.action()"
 					>
 						<div class="dsd-kpi-label">{{ k.label }}</div>
 						<div class="dsd-kpi-value" :style="{ color: k.color }">{{ k.value }}</div>
-					</div>
+					</component>
 				</div>
 				<div class="dsd-panel">
 					<h3 class="dsd-panel-title">Today's status distribution</h3>
@@ -284,17 +290,19 @@
 					<span class="dsd-section-sub">{{ daily.kpis?.present }} present today</span>
 				</div>
 				<div class="dsd-kpis">
-					<div
+					<component
+						:is="k.href ? 'a' : 'div'"
 						v-for="k in dailyKpis"
 						:key="k.label"
+						:href="k.href"
 						class="dsd-kpi"
-						:class="{ 'dsd-kpi-clickable': k.action }"
-						:title="k.action ? 'Click to view records' : ''"
-						@click="k.action && k.action()"
+						:class="{ 'dsd-kpi-clickable': k.href || k.action }"
+						:title="k.href || k.action ? 'Click to view records' : ''"
+						@click="!k.href && k.action && k.action()"
 					>
 						<div class="dsd-kpi-label">{{ k.label }}</div>
 						<div class="dsd-kpi-value" :style="{ color: k.color }">{{ k.value }}</div>
-					</div>
+					</component>
 				</div>
 				<div class="dsd-panel" v-if="daily.shifts?.length">
 					<h3 class="dsd-panel-title">Shifts</h3>
@@ -383,7 +391,16 @@ function initials(name) {
 
 function openList(doctype, filters) {
 	if (!window.frappe) return;
-	window.frappe.set_route("List", doctype, { filters: JSON.stringify(filters) });
+	window.frappe.set_route("List", doctype, filters || {});
+}
+
+// URL for a filtered list, so cards/rows can be real hyperlinks.
+function listUrl(doctype, filters) {
+	const slug = String(doctype).toLowerCase().replace(/\s+/g, "-");
+	const qs = Object.entries(filters || {})
+		.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(typeof v === "object" ? JSON.stringify(v) : v)}`)
+		.join("&");
+	return `/desk/${slug}${qs ? "?" + qs : ""}`;
 }
 
 function ageFrom(dob) {
@@ -467,13 +484,14 @@ const compactSpotlight = computed(() => {
 	const k = drone.value?.kpis || {};
 	const emp = drone.value?.profile?.name;
 	const att = (status) => () => openList("Attendance", { employee: emp, status });
+	const attHref = (status) => listUrl("Attendance", { employee: emp, status });
 	return [
-		{ label: "Attendance", value: `${k.attendance_rate ?? 0}%`, hint: "of working days", mark: "✓", color: "#047857", tint: "#d1fae5", action: att("Present") },
-		{ label: "Present days", value: k.present ?? 0, hint: `${k.late_entries ?? 0} late entries`, mark: "◉", color: "#0f766e", tint: "#ccfbf1", action: att("Present") },
-		{ label: "Hours logged", value: k.total_hours ?? 0, hint: `avg ${k.avg_hours ?? 0}h / day`, mark: "◷", color: "#1d4ed8", tint: "#dbeafe", action: att("Present") },
-		{ label: "Leave balance", value: (drone.value?.leaves || []).reduce((sum, l) => sum + (l.balance || 0), 0), hint: "days remaining", mark: "✈", color: "#7c3aed", tint: "#ede9fe", action: () => openList("Leave Application", { employee: emp }) },
-		{ label: "On leave", value: k.on_leave ?? 0, hint: `${k.absent ?? 0} absent`, mark: "◔", color: "#b45309", tint: "#fef3c7", action: () => openList("Leave Application", { employee: emp }) },
-		{ label: "Overtime", value: drone.value?.overtime?.overall_score ?? 0, hint: `${drone.value?.overtime?.total_minutes ?? 0} minutes`, mark: "＋", color: "#be123c", tint: "#ffe4e6", action: () => openList("Overtime Request", { employee: emp }) },
+		{ label: "Attendance", value: `${k.attendance_rate ?? 0}%`, hint: "of working days", mark: "✓", color: "#047857", tint: "#d1fae5", action: att("Present"), href: attHref("Present") },
+		{ label: "Present days", value: k.present ?? 0, hint: `${k.late_entries ?? 0} late entries`, mark: "◉", color: "#0f766e", tint: "#ccfbf1", action: att("Present"), href: attHref("Present") },
+		{ label: "Hours logged", value: k.total_hours ?? 0, hint: `avg ${k.avg_hours ?? 0}h / day`, mark: "◷", color: "#1d4ed8", tint: "#dbeafe", action: att("Present"), href: attHref("Present") },
+		{ label: "Leave balance", value: (drone.value?.leaves || []).reduce((sum, l) => sum + (l.balance || 0), 0), hint: "days remaining", mark: "✈", color: "#7c3aed", tint: "#ede9fe", action: () => openList("Leave Application", { employee: emp }), href: listUrl("Leave Application", { employee: emp }) },
+		{ label: "On leave", value: k.on_leave ?? 0, hint: `${k.absent ?? 0} absent`, mark: "◔", color: "#b45309", tint: "#fef3c7", action: () => openList("Leave Application", { employee: emp }), href: listUrl("Leave Application", { employee: emp }) },
+		{ label: "Overtime", value: drone.value?.overtime?.overall_score ?? 0, hint: `${drone.value?.overtime?.total_minutes ?? 0} minutes`, mark: "＋", color: "#be123c", tint: "#ffe4e6", action: () => openList("Overtime Request", { employee: emp }), href: listUrl("Overtime Request", { employee: emp }) },
 	];
 });
 
@@ -491,15 +509,16 @@ const kpiCards = computed(() => {
 	const k = drone.value?.kpis || {};
 	const emp = drone.value?.profile?.name;
 	const att = (status) => () => openList("Attendance", { employee: emp, status });
+	const attHref = (status) => listUrl("Attendance", { employee: emp, status });
 	return [
-		{ label: "Present", value: k.present, color: "#0f9d58", action: att("Present") },
-		{ label: "Half day", value: k.half_day, color: "#b7791f", action: att("Half Day") },
-		{ label: "Absent", value: k.absent, color: "#dc2626", action: att("Absent") },
-		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { employee: emp }) },
-		{ label: "Late", value: k.late_entries, color: "#b45309", action: () => openList("Attendance", { employee: emp, late_entry: 1 }) },
-		{ label: "Early", value: k.early_exits, color: "#7c3aed", action: () => openList("Attendance", { employee: emp, early_exit: 1 }) },
-		{ label: "Hours", value: k.total_hours, color: "#0f766e", action: att("Present") },
-		{ label: "Attendance %", value: `${k.attendance_rate || 0}%`, color: "#1d4ed8", action: att("Present") },
+		{ label: "Present", value: k.present, color: "#0f9d58", action: att("Present"), href: attHref("Present") },
+		{ label: "Half day", value: k.half_day, color: "#b7791f", action: att("Half Day"), href: attHref("Half Day") },
+		{ label: "Absent", value: k.absent, color: "#dc2626", action: att("Absent"), href: attHref("Absent") },
+		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { employee: emp }), href: listUrl("Leave Application", { employee: emp }) },
+		{ label: "Late", value: k.late_entries, color: "#b45309", action: () => openList("Attendance", { employee: emp, late_entry: 1 }), href: listUrl("Attendance", { employee: emp, late_entry: 1 }) },
+		{ label: "Early", value: k.early_exits, color: "#7c3aed", action: () => openList("Attendance", { employee: emp, early_exit: 1 }), href: listUrl("Attendance", { employee: emp, early_exit: 1 }) },
+		{ label: "Hours", value: k.total_hours, color: "#0f766e", action: att("Present"), href: attHref("Present") },
+		{ label: "Attendance %", value: `${k.attendance_rate || 0}%`, color: "#1d4ed8", action: att("Present"), href: attHref("Present") },
 	];
 });
 
@@ -624,12 +643,12 @@ const allKpis = computed(() => {
 	const k = allEmployees.value?.kpis || {};
 	const date = allEmployees.value?.date;
 	return [
-		{ label: "Total", value: k.total_employees, color: "#1f2937", action: () => openList("Employee", { status: "Active" }) },
-		{ label: "Present", value: k.present, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }) },
-		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }) },
-		{ label: "Absent", value: k.absent, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }) },
-		{ label: "Not marked", value: k.not_marked, color: "#9ca3af", action: () => openList("Attendance", { attendance_date: date }) },
-		{ label: "Departments", value: k.departments, color: "#7c3aed", action: () => openList("Department", {}) },
+		{ label: "Total", value: k.total_employees, color: "#1f2937", action: () => openList("Employee", { status: "Active" }), href: listUrl("Employee", { status: "Active" }) },
+		{ label: "Present", value: k.present, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }), href: listUrl("Attendance", { attendance_date: date, status: "Present" }) },
+		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }), href: listUrl("Leave Application", { status: "Approved" }) },
+		{ label: "Absent", value: k.absent, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }), href: listUrl("Attendance", { attendance_date: date, status: "Absent" }) },
+		{ label: "Not marked", value: k.not_marked, color: "#9ca3af", action: () => openList("Attendance", { attendance_date: date }), href: listUrl("Attendance", { attendance_date: date }) },
+		{ label: "Departments", value: k.departments, color: "#7c3aed", action: () => openList("Department", {}), href: listUrl("Department", {}) },
 	];
 });
 const allDistribution = computed(() => {
@@ -637,10 +656,10 @@ const allDistribution = computed(() => {
 	const date = allEmployees.value?.date;
 	const total = k.total_employees || 1;
 	return [
-		{ label: "Present", value: k.present || 0, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }) },
-		{ label: "On leave", value: k.on_leave || 0, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }) },
-		{ label: "Absent", value: k.absent || 0, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }) },
-		{ label: "Not marked", value: k.not_marked || 0, color: "#9ca3af", action: () => openList("Attendance", { attendance_date: date }) },
+		{ label: "Present", value: k.present || 0, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }), href: listUrl("Attendance", { attendance_date: date, status: "Present" }) },
+		{ label: "On leave", value: k.on_leave || 0, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }), href: listUrl("Leave Application", { status: "Approved" }) },
+		{ label: "Absent", value: k.absent || 0, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }), href: listUrl("Attendance", { attendance_date: date, status: "Absent" }) },
+		{ label: "Not marked", value: k.not_marked || 0, color: "#9ca3af", action: () => openList("Attendance", { attendance_date: date }), href: listUrl("Attendance", { attendance_date: date }) },
 	].map((s) => ({ ...s, pct: (s.value / total) * 100 }));
 });
 
@@ -648,12 +667,12 @@ const dailyKpis = computed(() => {
 	const k = daily.value?.kpis || {};
 	const date = daily.value?.date;
 	return [
-		{ label: "Present", value: k.present, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }) },
-		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }) },
-		{ label: "Absent", value: k.absent, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }) },
-		{ label: "Late", value: k.late_entries, color: "#b45309", action: () => openList("Attendance", { attendance_date: date, late_entry: 1 }) },
-		{ label: "Early", value: k.early_exits, color: "#7c3aed", action: () => openList("Attendance", { attendance_date: date, early_exit: 1 }) },
-		{ label: "Half day", value: k.half_day, color: "#d97706", action: () => openList("Attendance", { attendance_date: date, status: "Half Day" }) },
+		{ label: "Present", value: k.present, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }), href: listUrl("Attendance", { attendance_date: date, status: "Present" }) },
+		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }), href: listUrl("Leave Application", { status: "Approved" }) },
+		{ label: "Absent", value: k.absent, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }), href: listUrl("Attendance", { attendance_date: date, status: "Absent" }) },
+		{ label: "Late", value: k.late_entries, color: "#b45309", action: () => openList("Attendance", { attendance_date: date, late_entry: 1 }), href: listUrl("Attendance", { attendance_date: date, late_entry: 1 }) },
+		{ label: "Early", value: k.early_exits, color: "#7c3aed", action: () => openList("Attendance", { attendance_date: date, early_exit: 1 }), href: listUrl("Attendance", { attendance_date: date, early_exit: 1 }) },
+		{ label: "Half day", value: k.half_day, color: "#d97706", action: () => openList("Attendance", { attendance_date: date, status: "Half Day" }), href: listUrl("Attendance", { attendance_date: date, status: "Half Day" }) },
 	];
 });
 

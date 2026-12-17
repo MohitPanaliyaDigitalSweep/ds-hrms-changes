@@ -591,6 +591,14 @@
 	padding: 0.5rem 0;
 }
 
+/* Linked cards render as <a> — keep them visually identical to divs */
+a.dsd-spot,
+a.dsd-kpi,
+a.dsd-mix-row {
+	text-decoration: none;
+	color: inherit;
+}
+
 /* Custom avatar + badge (no frappe-ui card/ components anywhere) */
 .dsd-avatar {
 	border-radius: 50%;
