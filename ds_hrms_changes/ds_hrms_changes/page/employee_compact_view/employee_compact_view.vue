@@ -49,7 +49,14 @@
 				<div class="dsd-hero-info">
 					<div class="dsd-hero-eyebrow">EMPLOYEE SNAPSHOT</div>
 					<div class="dsd-hero-name-row">
-						<h2 class="dsd-hero-name">{{ drone.profile?.employee_name }}</h2>
+						<h2
+							class="dsd-hero-name"
+							style="cursor: pointer"
+							title="Open Employee"
+							@click="openDoc('Employee', drone.profile?.name)"
+						>
+							{{ drone.profile?.employee_name }}
+						</h2>
 						<span
 							class="dsd-badge"
 							:class="drone.profile?.status === 'Active' ? 'dsd-badge-green' : 'dsd-badge-gray'"
@@ -64,89 +71,20 @@
 					<div class="dsd-hero-chips">
 						<span class="dsd-chip">{{ drone.profile?.name }}</span>
 						<span v-if="drone.profile?.company" class="dsd-chip">{{ drone.profile.company }}</span>
+						<span
+							v-if="drone.profile?.cell_number"
+							class="dsd-chip"
+							style="cursor: pointer"
+							title="Open Employee"
+							@click="openDoc('Employee', drone.profile?.name)"
+						>
+							📱 {{ drone.profile.cell_number }}
+						</span>
 						<span v-if="drone.profile?.date_of_joining" class="dsd-chip">
 							Joined {{ formatDate(drone.profile.date_of_joining) }}
 						</span>
 						<span class="dsd-chip dsd-chip-accent">{{ drone.year }} · {{ monthLabel }}</span>
 					</div>
-				</div>
-				<div class="dsd-hero-actions">
-					<Button variant="outline" @click="openDoc('Employee', drone.profile?.name)">
-						Open Employee
-					</Button>
-				</div>
-			</section>
-
-			<section class="dsd-detail-grid">
-				<div class="dsd-detail-group">
-					<h4 class="dsd-detail-title">Contact & Personal</h4>
-					<div
-						v-for="row in contactDetails"
-						:key="row.label"
-						class="dsd-detail-row"
-						:class="{ clickable: !!row.action }"
-						:title="row.action ? 'Click to view' : ''"
-						@click="row.action && row.action()"
-					>
-						<span class="dsd-detail-label">{{ row.label }}</span>
-						<span class="dsd-detail-value">{{ row.value }}</span>
-					</div>
-				</div>
-				<div class="dsd-detail-group">
-					<h4 class="dsd-detail-title">Employment</h4>
-					<div
-						v-for="row in employmentDetails"
-						:key="row.label"
-						class="dsd-detail-row"
-						:class="{ clickable: !!row.action }"
-						:title="row.action ? 'Click to view' : ''"
-						@click="row.action && row.action()"
-					>
-						<span class="dsd-detail-label">{{ row.label }}</span>
-						<span class="dsd-detail-value">{{ row.value }}</span>
-					</div>
-					<div class="dsd-detail-row">
-						<span class="dsd-detail-label">Documents</span>
-						<span
-							class="dsd-detail-value"
-							style="cursor: pointer"
-							title="Open employee documents"
-							@click="openDoc('Employee', drone.profile?.name)"
-						>
-							{{ documentSummary.present }} / {{ documentSummary.required }} attached
-						</span>
-					</div>
-				</div>
-				<div class="dsd-detail-group">
-					<h4 class="dsd-detail-title">Family Background</h4>
-					<div
-						v-for="row in familyDetails"
-						:key="row.label"
-						class="dsd-detail-row"
-						:class="{ clickable: !!row.action }"
-						:title="row.action ? 'Click to view' : ''"
-						@click="row.action && row.action()"
-					>
-						<span class="dsd-detail-label">{{ row.label }}</span>
-						<span class="dsd-detail-value">{{ row.value }}</span>
-					</div>
-				</div>
-				<div class="dsd-detail-group">
-					<h4 class="dsd-detail-title">Documents</h4>
-					<div v-if="documentRows.length">
-						<div
-							v-for="row in documentRows"
-							:key="row.name"
-							class="dsd-doc-row"
-							:title="row.status === 'Missing' ? 'Missing — open employee to add' : 'Open employee documents'"
-							@click="openDoc('Employee', drone.profile?.name)"
-						>
-							<i style="width: 8px; height: 8px; border-radius: 50%; display: inline-block" :style="{ background: row.color }"></i>
-							<span class="dsd-doc-name">{{ row.name }}</span>
-							<span class="dsd-badge" :class="row.badgeClass">{{ row.badge }}</span>
-						</div>
-					</div>
-					<div v-else class="dsd-empty">No document types configured.</div>
 				</div>
 			</section>
 
