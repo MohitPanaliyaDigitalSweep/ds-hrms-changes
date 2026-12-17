@@ -656,10 +656,10 @@ a.dsd-mix-row {
 	outline: 1px solid rgb(15 23 42 / 25%);
 }
 
-/* 12-month calendar (drone) */
+/* 12-month calendar (drone): two fixed rows of six */
 .dsd-months {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+	grid-template-columns: repeat(6, 1fr);
 	gap: 0.75rem;
 }
 .dsd-month {
@@ -667,11 +667,24 @@ a.dsd-mix-row {
 	transition: border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
 }
 .dsd-month:not(.dsd-month-active) {
-	opacity: 0.55;
+	opacity: 0.45;
 }
 .dsd-month-active {
-	border-color: var(--outline-gray-6, #6b7280);
-	box-shadow: 0 0 0 2px rgb(59 130 246 / 18%);
+	border: 2px solid #2563eb;
+	box-shadow: 0 0 0 3px rgb(59 130 246 / 22%);
+}
+.dsd-month-active .dsd-month-name {
+	color: #1d4ed8;
+}
+@media (max-width: 1100px) {
+	.dsd-months {
+		grid-template-columns: repeat(3, 1fr);
+	}
+}
+@media (max-width: 640px) {
+	.dsd-months {
+		grid-template-columns: repeat(2, 1fr);
+	}
 }
 .dsd-month-name {
 	font-size: 13px;
