@@ -151,6 +151,42 @@ def get_drone_view(
 		"reports_to": emp.reports_to,
 		"branch": emp.get("branch"),
 		"user_id": emp.user_id,
+		# Contact + personal
+		"personal_email": emp.get("personal_email"),
+		"company_email": emp.get("company_email"),
+		"cell_number": emp.get("cell_number"),
+		"date_of_birth": emp.get("date_of_birth"),
+		"gender": emp.get("gender"),
+		"marital_status": emp.get("marital_status"),
+		"blood_group": emp.get("blood_group"),
+		# Employment
+		"employment_type": emp.get("employment_type"),
+		"default_shift": emp.get("default_shift"),
+		"relieving_date": emp.get("relieving_date"),
+		"contract_end_date": emp.get("contract_end_date"),
+		# Family (custom fields from our app)
+		"father_name": emp.get("father_name"),
+		"father_occupation": emp.get("father_occupation"),
+		"mother_name": emp.get("mother_name"),
+		"mother_occupation": emp.get("mother_occupation"),
+		"spouse_name": emp.get("spouse_name"),
+		"spouse_date_of_birth": emp.get("spouse_date_of_birth"),
+		"marriage_anniversary_date": emp.get("marriage_anniversary_date"),
+		"number_of_children": emp.get("number_of_children"),
+		# Documents summary (types present vs required)
+		"documents": [
+			{
+				"document_type": row.document_type,
+				"status": row.status,
+				"has_attachment": bool(row.attachment),
+			}
+			for row in (emp.get("documents") or [])
+		],
+		"required_documents": frappe.get_all(
+			"Employee Document Type", filters={"is_required": 1}, pluck="name"
+		)
+		if frappe.db.exists("DocType", "Employee Document Type")
+		else [],
 	}
 
 	attendance = frappe.get_list(

@@ -7,28 +7,28 @@
 					A complete picture of attendance, leave and work patterns
 				</p>
 			</div>
-			<div class="drv-filters">
-				<label class="drv-label" for="drv-employee">Employee</label>
+			<div class="dsd-filters">
+				<label class="dsd-label" for="drv-employee">Employee</label>
 				<Select
 					id="drv-employee"
 					:options="employeeOptions"
 					v-model="selectedEmployee"
 					placeholder="Select an employee"
-					class="drv-select"
+					class="dsd-select dsd-employee"
 				/>
-				<label class="drv-label" for="drv-year">Year</label>
+				<label class="dsd-label" for="drv-year">Year</label>
 				<Select
 					id="drv-year"
 					:options="yearOptions"
 					v-model="selectedYear"
-					class="drv-year"
+					class="dsd-select"
 				/>
-				<label class="drv-label" for="drv-month">Month</label>
+				<label class="dsd-label" for="drv-month">Month</label>
 				<Select
 					id="drv-month"
 					:options="monthOptions"
 					v-model="selectedMonth"
-					class="drv-month-select"
+					class="dsd-select"
 				/>
 				<Button @click="load" :loading="loading">Refresh</Button>
 			</div>
@@ -39,201 +39,352 @@
 
 		<template v-else-if="data">
 			<!-- Hero profile -->
-			<section class="drv-hero">
-				<div class="drv-hero-art" aria-hidden="true"></div>
-				<div class="drv-hero-avatar-wrap">
-					<Avatar
-						:image="data.profile.image"
-						:label="data.profile.employee_name"
-						size="3xl"
-						theme="gray"
-						class="drv-hero-avatar"
-					/>
+			<section class="dsd-hero">
+				<div class="dsd-hero-art" aria-hidden="true"></div>
+				<div class="dsd-hero-avatar-wrap">
+					<div class="dsd-avatar dsd-hero-avatar" :title="data.profile.employee_name">
+						<img v-if="data.profile.image" :src="data.profile.image" :alt="data.profile.employee_name" />
+						<span v-else>{{ initials(data.profile.employee_name) }}</span>
+					</div>
 					<span
-						class="drv-hero-online"
+						class="dsd-hero-online"
 						:class="data.profile.status === 'Active' ? 'is-active' : ''"
 						:title="data.profile.status"
 					></span>
 				</div>
-				<div class="drv-hero-info">
-					<div class="drv-hero-eyebrow">EMPLOYEE SNAPSHOT</div>
-					<div class="drv-hero-name-row">
-						<h2 class="drv-hero-name">{{ data.profile.employee_name }}</h2>
-						<Badge
-							variant="subtle"
-							:theme="data.profile.status === 'Active' ? 'green' : 'gray'"
+				<div class="dsd-hero-info">
+					<div class="dsd-hero-eyebrow">EMPLOYEE SNAPSHOT</div>
+					<div class="dsd-hero-name-row">
+						<h2 class="dsd-hero-name">{{ data.profile.employee_name }}</h2>
+						<span
+							class="dsd-badge"
+							:class="data.profile.status === 'Active' ? 'dsd-badge-green' : 'dsd-badge-gray'"
 						>
 							{{ data.profile.status }}
-						</Badge>
+						</span>
 					</div>
-					<div class="drv-hero-role">
+					<div class="dsd-hero-role">
 						{{ data.profile.designation || "—" }}
 						<span v-if="data.profile.department">· {{ data.profile.department }}</span>
 					</div>
-					<div class="drv-hero-chips">
-						<span class="drv-chip">{{ data.profile.name }}</span>
-						<span v-if="data.profile.company" class="drv-chip">
+					<div class="dsd-hero-chips">
+						<span class="dsd-chip">{{ data.profile.name }}</span>
+						<span v-if="data.profile.company" class="dsd-chip">
 							{{ data.profile.company }}
 						</span>
-						<span v-if="data.profile.branch" class="drv-chip">
+						<span v-if="data.profile.branch" class="dsd-chip">
 							{{ data.profile.branch }}
 						</span>
-						<span v-if="data.profile.date_of_joining" class="drv-chip">
+						<span v-if="data.profile.date_of_joining" class="dsd-chip">
 							Joined {{ formatDate(data.profile.date_of_joining) }}
 						</span>
-						<span v-if="tenure" class="drv-chip drv-chip-accent">{{ tenure }}</span>
-						<span v-if="data.profile.reports_to" class="drv-chip">
+						<span v-if="tenure" class="dsd-chip dsd-chip-accent">{{ tenure }}</span>
+						<span v-if="data.profile.reports_to" class="dsd-chip">
 							Reports to {{ data.profile.reports_to }}
 						</span>
 					</div>
 				</div>
-				<div class="drv-hero-actions">
+				<div class="dsd-hero-actions">
 					<Button variant="outline" @click="openDoc('Employee', data.profile.name)">
 						Open Employee
 					</Button>
 				</div>
 			</section>
 
+			<!-- Employee details -->
+			<section class="dsd-detail-grid">
+				<div class="dsd-detail-group">
+					<h4 class="dsd-detail-title">Contact & Personal</h4>
+					<div
+						v-for="row in contactDetails"
+						:key="row.label"
+						class="dsd-detail-row"
+						:class="{ clickable: !!row.action }"
+						:title="row.action ? 'Click to view' : ''"
+						@click="row.action && row.action()"
+					>
+						<span class="dsd-detail-label">{{ row.label }}</span>
+						<span class="dsd-detail-value">{{ row.value }}</span>
+					</div>
+				</div>
+				<div class="dsd-detail-group">
+					<h4 class="dsd-detail-title">Employment</h4>
+					<div
+						v-for="row in employmentDetails"
+						:key="row.label"
+						class="dsd-detail-row"
+						:class="{ clickable: !!row.action }"
+						:title="row.action ? 'Click to view' : ''"
+						@click="row.action && row.action()"
+					>
+						<span class="dsd-detail-label">{{ row.label }}</span>
+						<span class="dsd-detail-value">{{ row.value }}</span>
+					</div>
+					<div class="dsd-detail-row">
+						<span class="dsd-detail-label">Documents</span>
+						<span
+							class="dsd-detail-value clickable"
+							style="cursor: pointer"
+							title="Open employee documents"
+							@click="openDoc('Employee', data.profile.name)"
+						>
+							{{ documentSummary.present }} / {{ documentSummary.required }} attached
+						</span>
+					</div>
+				</div>
+				<div class="dsd-detail-group">
+					<h4 class="dsd-detail-title">Family Background</h4>
+					<div
+						v-for="row in familyDetails"
+						:key="row.label"
+						class="dsd-detail-row"
+						:class="{ clickable: !!row.action }"
+						:title="row.action ? 'Click to view' : ''"
+						@click="row.action && row.action()"
+					>
+						<span class="dsd-detail-label">{{ row.label }}</span>
+						<span class="dsd-detail-value">{{ row.value }}</span>
+					</div>
+				</div>
+				<div class="dsd-detail-group">
+					<h4 class="dsd-detail-title">Documents</h4>
+					<div v-if="documentRows.length">
+						<div
+							v-for="row in documentRows"
+							:key="row.name"
+							class="dsd-doc-row"
+							:title="row.status === 'Missing' ? 'Missing — open employee to add' : 'Open employee documents'"
+							@click="openDoc('Employee', data.profile.name)"
+						>
+							<i style="width: 8px; height: 8px; border-radius: 50%; display: inline-block" :style="{ background: row.color }"></i>
+							<span class="dsd-doc-name">{{ row.name }}</span>
+							<span class="dsd-badge" :class="row.badgeClass">{{ row.badge }}</span>
+						</div>
+					</div>
+					<div v-else class="dsd-empty">No document types configured.</div>
+				</div>
+			</section>
+
 			<!-- Headline statistics -->
-			<section class="drv-spotlight">
-				<div v-for="stat in spotlight" :key="stat.label" class="drv-spot">
-					<div class="drv-spot-top">
-						<span class="drv-spot-icon" :style="{ background: stat.tint, color: stat.color }">
+			<section class="dsd-spotlight">
+				<div
+					v-for="stat in spotlight"
+					:key="stat.label"
+					class="dsd-spot"
+					:class="{ 'dsd-spot-clickable': stat.action }"
+					:title="stat.action ? 'Click to view records' : ''"
+					@click="stat.action && stat.action()"
+				>
+					<div class="dsd-spot-top">
+						<span class="dsd-spot-icon" :style="{ background: stat.tint, color: stat.color }">
 							{{ stat.mark }}
 						</span>
-						<span class="drv-spot-label">{{ stat.label }}</span>
+						<span class="dsd-spot-label">{{ stat.label }}</span>
 					</div>
-					<div class="drv-spot-value" :style="{ color: stat.color }">{{ stat.value }}</div>
-					<div class="drv-spot-hint">{{ stat.hint }}</div>
+					<div class="dsd-spot-value" :style="{ color: stat.color }">{{ stat.value }}</div>
+					<div class="dsd-spot-hint">{{ stat.hint }}</div>
 				</div>
 			</section>
 
 			<!-- Visual analytics -->
-			<div class="drv-visual-grid">
-				<section class="drv-card drv-panel">
-					<h3 class="drv-panel-title">Attendance mix · {{ monthLabel }}</h3>
-					<div class="drv-mix">
-						<div class="drv-donut" :style="{ background: donutStyle }">
-							<div class="drv-donut-hole">
+			<div class="dsd-visual-grid">
+				<section class="dsd-panel">
+					<h3 class="dsd-panel-title">Attendance mix · {{ monthLabel }}</h3>
+					<div class="dsd-donut-row">
+						<div class="dsd-donut" :style="{ background: donutStyle }">
+							<div class="dsd-donut-hole">
 								<b>{{ mixTotal }}</b><span>days</span>
 							</div>
 						</div>
-						<div class="drv-mix-legend">
-							<div v-for="part in attendanceMix" :key="part.label" class="drv-mix-row">
+						<div class="dsd-mix-legend">
+							<div
+								v-for="part in attendanceMix"
+								:key="part.label"
+								class="dsd-mix-row"
+								:class="{ clickable: part.action }"
+								:title="part.action ? 'Click to view records' : ''"
+								@click="part.action && part.action()"
+							>
 								<i :style="{ background: part.color }"></i>
 								<span>{{ part.label }}</span>
+								<span style="color: var(--ink-gray-6, #6b7280)">{{ part.pct }}%</span>
 								<b>{{ part.value }}</b>
 							</div>
 						</div>
 					</div>
 				</section>
 
-				<section class="drv-card drv-panel">
-					<h3 class="drv-panel-title">Monthly activity · {{ data.year }}</h3>
-					<div class="drv-trend">
-						<div v-for="m in trend" :key="m.label" class="drv-trend-col" :title="m.title">
-							<div class="drv-trend-bars">
-								<i class="drv-bar-present" :style="{ height: m.present + '%' }"></i>
-								<i class="drv-bar-leave" :style="{ height: m.leave + '%' }"></i>
-								<i class="drv-bar-absent" :style="{ height: m.absent + '%' }"></i>
+				<section class="dsd-panel">
+					<h3 class="dsd-panel-title">Monthly activity · {{ data.year }}</h3>
+					<svg class="dsd-line-chart" viewBox="0 0 300 150" preserveAspectRatio="none" aria-hidden="true">
+						<line class="dsd-line-grid" x1="0" y1="37" x2="300" y2="37" />
+						<line class="dsd-line-grid" x1="0" y1="75" x2="300" y2="75" />
+						<line class="dsd-line-grid" x1="0" y1="112" x2="300" y2="112" />
+						<polygon class="dsd-line-area" :points="trendAreaPoints" />
+						<polyline class="dsd-line-present" :points="trendPresentPoints" />
+						<polyline class="dsd-line-attendance" :points="trendRatePoints" />
+						<circle
+							v-for="(p, i) in trendPoints"
+							:key="'p' + i"
+							class="dsd-line-dot"
+							stroke="#10b981"
+							:cx="p.x"
+							:cy="p.presentY"
+							r="2.5"
+						/>
+						<circle
+							v-for="(p, i) in trendPoints"
+							:key="'r' + i"
+							class="dsd-line-dot"
+							stroke="#3b82f6"
+							:cx="p.x"
+							:cy="p.rateY"
+							r="2.5"
+						/>
+					</svg>
+					<div class="dsd-trend-labels">
+						<span v-for="m in trend" :key="m.label" :title="m.title + ' — click for month'" style="cursor: pointer" @click="selectedMonth = String(m.month)">{{ m.short }}</span>
+					</div>
+					<div class="dsd-trend-legend">
+						<span><i class="dsd-bar-present"></i>Present days</span>
+						<span><i class="dsd-bar-leave"></i>Attendance %</span>
+					</div>
+					<div class="dsd-stack" style="margin-top: 0.75rem; height: 110px">
+						<div
+							v-for="m in monthlyStacks"
+							:key="m.label"
+							class="dsd-stack-col"
+							:title="m.title + ' — click for month'"
+							@click="selectedMonth = String(m.month)"
+						>
+							<div class="dsd-stack-bars">
+								<i class="dsd-seg-present" :style="{ height: m.presentPct + '%' }"></i>
+								<i class="dsd-seg-leave" :style="{ height: m.leavePct + '%' }"></i>
+								<i class="dsd-seg-half" :style="{ height: m.halfPct + '%' }"></i>
+								<i class="dsd-seg-absent" :style="{ height: m.absentPct + '%' }"></i>
 							</div>
-							<span>{{ m.label }}</span>
+							<span>{{ m.short }}</span>
 						</div>
 					</div>
-					<div class="drv-trend-legend">
-						<span><i class="drv-bar-present"></i>Present</span>
-						<span><i class="drv-bar-leave"></i>On leave</span>
-						<span><i class="drv-bar-absent"></i>Absent</span>
+					<div class="dsd-trend-legend">
+						<span><i class="dsd-seg-present"></i>Present</span>
+						<span><i class="dsd-seg-leave"></i>On leave</span>
+						<span><i class="dsd-seg-half"></i>Half day</span>
+						<span><i class="dsd-seg-absent"></i>Absent</span>
 					</div>
 				</section>
 
-				<section class="drv-card drv-panel">
-					<h3 class="drv-panel-title">Leave balance</h3>
-					<div v-if="data.leaves.length" class="drv-leaves">
-						<div v-for="leave in data.leaves" :key="leave.leave_type" class="drv-leave">
-							<div class="drv-leave-top">
-								<span class="drv-leave-name">{{ leave.leave_type }}</span>
-								<span class="drv-leave-balance">{{ leave.balance }}</span>
-							</div>
-							<div class="drv-leave-caption">
-								days left · {{ leave.taken }}/{{ leave.allocated }} used
-							</div>
-							<div class="drv-leave-track">
-								<i :style="{ width: leavePercent(leave) + '%' }"></i>
+				<section class="dsd-panel">
+					<h3 class="dsd-panel-title">Leave balance</h3>
+					<div v-if="data.leaves.length" class="dsd-leaves">
+						<div
+							v-for="leave in data.leaves"
+							:key="leave.leave_type"
+							class="dsd-mix-row clickable"
+							:title="'View Leave Applications'"
+							@click="openList('Leave Application', { employee: data.profile.name, leave_type: leave.leave_type })"
+						>
+							<div style="flex: 1">
+								<div class="dsd-leave-top">
+									<span>{{ leave.leave_type }}</span>
+									<span class="dsd-leave-balance">{{ leave.balance }}</span>
+								</div>
+								<div class="dsd-leave-caption">
+									days left · {{ leave.taken }}/{{ leave.allocated }} used
+								</div>
+								<div class="dsd-track">
+									<i :style="{ width: leavePercent(leave) + '%' }"></i>
+								</div>
 							</div>
 						</div>
 					</div>
-					<div v-else class="drv-empty">No leave allocation found.</div>
+					<div v-else class="dsd-empty">No leave allocation found.</div>
 				</section>
 			</div>
 
 			<!-- Requests and overtime -->
-			<div class="drv-pair">
-				<section class="drv-section">
-					<div class="drv-calendar-head">
-						<h2 class="drv-section-title">Manual Attendance CheckIn Requests</h2>
+			<div class="dsd-pair">
+				<section class="dsd-section">
+					<div class="dsd-section-head">
+						<h2 class="dsd-section-title">Manual Attendance CheckIn Requests</h2>
 						<Button variant="solid" @click="newManualRequest">New Request</Button>
 					</div>
-					<div class="drv-card drv-manual">
-						<div class="drv-manual-top">
+					<div class="dsd-panel">
+						<div class="dsd-manual-top">
 							<div>
-								<div class="drv-manual-value">
+								<div class="dsd-manual-value">
 									{{ data.manual_requests?.remaining ?? 0 }}
-									<span class="drv-manual-limit"
+									<span class="dsd-manual-limit"
 										>/ {{ data.manual_requests?.limit ?? 0 }}</span
 									>
 								</div>
-								<div class="drv-leave-caption">
+								<div class="dsd-leave-caption">
 									requests left this month ·
 									{{ data.manual_requests?.used ?? 0 }} used
 								</div>
 							</div>
-							<Progress :value="manualUsedPercent" />
+							<div class="dsd-track" style="flex: 1; max-width: 180px">
+								<i :style="{ width: manualUsedPercent + '%' }"></i>
+							</div>
 						</div>
-						<div v-if="data.manual_requests?.recent?.length" class="drv-manual-list">
+						<div v-if="data.manual_requests?.recent?.length" class="dsd-manual-list">
 							<div
 								v-for="request in data.manual_requests.recent"
 								:key="request.name"
-								class="drv-manual-item"
+								class="dsd-manual-item"
 								@click="openDoc('Manual Attendance CheckIn Request', request.name)"
 							>
 								<span>{{ formatDate(request.date) }}</span>
 								<span>{{ request.check_in }} – {{ request.check_out }}</span>
-								<Badge theme="blue" variant="subtle">{{ request.status }}</Badge>
+								<span class="dsd-badge dsd-badge-blue">{{ request.status }}</span>
 								<span
 									v-if="request.override_monthly_limit"
-									class="drv-manual-override"
+									class="dsd-manual-override"
 								>
 									HR override
 								</span>
 							</div>
 						</div>
-						<div v-else class="drv-empty">No manual requests this month.</div>
+						<div v-else class="dsd-empty">No manual requests this month.</div>
 					</div>
 				</section>
 
-				<section class="drv-section">
-					<div class="drv-calendar-head">
-						<h2 class="drv-section-title">Overtime · this month</h2>
+				<section class="dsd-section">
+					<div class="dsd-section-head">
+						<h2 class="dsd-section-title">Overtime · this month</h2>
 					</div>
-					<div class="drv-card drv-overtime">
-						<div class="drv-overtime-top">
+					<div class="dsd-panel">
+						<div class="dsd-overtime-top">
 							<div>
-								<div class="drv-overtime-value">
+								<div class="dsd-overtime-value">
 									{{ data.overtime?.overall_score ?? 0 }}
 								</div>
-								<div class="drv-leave-caption">
+								<div class="dsd-leave-caption">
 									overall score · {{ data.overtime?.total_minutes ?? 0 }} overtime
 									minutes
 								</div>
 							</div>
-							<div class="drv-overtime-breakdown">
-								<span>Justified: <b>{{ data.overtime?.justified_minutes ?? 0 }}m</b></span>
-								<span>
+							<div class="dsd-overtime-breakdown">
+								<span
+									class="clickable"
+									title="View justified overtime"
+									@click="openList('Overtime Request', { employee: data.profile.name, hr_decision: 'Justified' })"
+								>
+									Justified: <b>{{ data.overtime?.justified_minutes ?? 0 }}m</b>
+								</span>
+								<span
+									class="clickable"
+									title="View partially justified overtime"
+									@click="openList('Overtime Request', { employee: data.profile.name, hr_decision: 'Partially Justified' })"
+								>
 									Partially:
 									<b>{{ data.overtime?.partially_justified_minutes ?? 0 }}m</b>
 								</span>
-								<span>
+								<span
+									class="clickable"
+									title="View not justified overtime"
+									@click="openList('Overtime Request', { employee: data.profile.name, hr_decision: 'Not Justified' })"
+								>
 									Not justified:
 									<b>{{ data.overtime?.not_justified_minutes ?? 0 }}m</b>
 								</span>
@@ -244,55 +395,66 @@
 			</div>
 
 			<!-- All statistics -->
-			<section class="drv-section">
-				<h2 class="drv-section-title">
+			<section class="dsd-section">
+				<h2 class="dsd-section-title">
 					All statistics · {{ data.year }} · {{ monthLabel }}
 				</h2>
-				<div class="drv-kpi-grid">
-					<div v-for="kpi in kpis" :key="kpi.label" class="drv-card drv-kpi">
-						<div class="drv-kpi-label">{{ kpi.label }}</div>
-						<div class="drv-kpi-value" :style="{ color: kpi.color }">
+				<div class="dsd-kpis">
+					<div
+						v-for="kpi in kpis"
+						:key="kpi.label"
+						class="dsd-kpi"
+						:class="{ 'dsd-kpi-clickable': kpi.action }"
+						:title="kpi.action ? 'Click to view records' : ''"
+						@click="kpi.action && kpi.action()"
+					>
+						<div class="dsd-kpi-label">{{ kpi.label }}</div>
+						<div class="dsd-kpi-value" :style="{ color: kpi.color }">
 							{{ kpi.value }}
 						</div>
-						<div class="drv-kpi-hint">{{ kpi.hint }}</div>
+						<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
 					</div>
 				</div>
 			</section>
 
 			<!-- Calendar -->
-			<section class="drv-section">
-				<div class="drv-calendar-head">
-					<h2 class="drv-section-title">
+			<section class="dsd-section">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">
 						Attendance calendar · {{ data.year }} · {{ monthLabel }}
 					</h2>
-					<div class="drv-legend">
-						<span v-for="item in legend" :key="item.label" class="drv-legend-item">
-							<i :class="['drv-swatch', item.class]"></i>{{ item.label }}
+					<div class="dsd-legend">
+						<span v-for="item in legend" :key="item.label" class="dsd-legend-item">
+							<i :class="['dsd-swatch', item.class]"></i>{{ item.label }}
 						</span>
 					</div>
 				</div>
-				<div class="drv-months">
+				<div class="dsd-months">
 					<div
 						v-for="month in months"
 						:key="month.label"
-						class="drv-card drv-month"
-						:class="{ 'drv-month-active': month.active }"
+						class="dsd-panel dsd-month"
+						:class="{ 'dsd-month-active': month.active }"
 					>
-						<h3 class="drv-month-name">{{ month.label }}</h3>
-						<div class="drv-weekdays">
-							<span v-for="day in weekdays" :key="day">{{ day }}</span>
-						</div>
-						<div class="drv-grid">
+						<h3
+							class="dsd-month-name"
+							:title="'Filter to ' + month.label"
+							@click="selectedMonth = String(month.month)"
+						>
+							{{ month.label }}
+						</h3>
+						<div class="dsd-cal">
+							<div v-for="(day, di) in weekdays" :key="di" class="dsd-cal-wd">{{ day }}</div>
 							<div
 								v-for="(cell, index) in month.cells"
 								:key="index"
-								:class="['drv-day', cell.class, { 'drv-clickable': cell.name }]"
+								:class="['dsd-day', cell.class, { clickable: cell.name }]"
 								:title="cell.title"
 								@click="openCell(cell)"
 							>
 								<span v-if="cell.day">{{ cell.day }}</span>
-								<span v-if="cell.late" class="drv-dot drv-dot-late"></span>
-								<span v-if="cell.early" class="drv-dot drv-dot-early"></span>
+								<span v-if="cell.late" class="dsd-dot dsd-dot-late"></span>
+								<span v-if="cell.early" class="dsd-dot dsd-dot-early"></span>
 							</div>
 						</div>
 					</div>
@@ -304,7 +466,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
-import { Avatar, Badge, Button, LoadingIndicator, Progress, Select } from "frappe-ui";
+import { Button, LoadingIndicator, Select } from "frappe-ui";
 
 const API = "ds_hrms_changes.api.employee_drone_view";
 
@@ -349,9 +511,32 @@ const mixColors = {
 };
 
 function statusClass(status) {
-	return `drv-status-${String(status || "none")
+	return `dsd-s-${String(status || "none")
 		.toLowerCase()
 		.replace(/\s+/g, "-")}`;
+}
+
+function initials(name) {
+	return String(name || "?")
+		.trim()
+		.split(/\s+/)
+		.slice(0, 2)
+		.map((part) => part[0])
+		.join("")
+		.toUpperCase();
+}
+
+function openList(doctype, filters) {
+	if (!window.frappe) return;
+	window.frappe.set_route("List", doctype, { filters: JSON.stringify(filters) });
+}
+
+function openAttendanceList(status) {
+	openList("Attendance", { employee: data.value?.profile?.name, status: status });
+}
+
+function openLeaveList() {
+	openList("Leave Application", { employee: data.value?.profile?.name });
 }
 
 const legend = [
@@ -379,37 +564,49 @@ const tenure = computed(() => {
 
 const kpis = computed(() => {
 	const k = data.value?.kpis || {};
+	const emp = data.value?.profile?.name;
 	return [
-		{ label: "Present days", value: k.present ?? 0, hint: "including WFH", color: "#0f9d58" },
+		{
+			label: "Present days",
+			value: k.present ?? 0,
+			hint: "including WFH",
+			color: "#0f9d58",
+			action: () => openAttendanceList("Present"),
+		},
 		{
 			label: "Half days",
 			value: k.half_day ?? 0,
 			hint: "marked for the period",
 			color: "#b7791f",
+			action: () => openAttendanceList("Half Day"),
 		},
 		{
 			label: "Absent days",
 			value: k.absent ?? 0,
 			hint: "marked for the period",
 			color: "#dc2626",
+			action: () => openAttendanceList("Absent"),
 		},
 		{
 			label: "On leave",
 			value: k.on_leave ?? 0,
 			hint: "marked for the period",
 			color: "#2563eb",
+			action: openLeaveList,
 		},
 		{
 			label: "Late entries",
 			value: k.late_entries ?? 0,
 			hint: "from attendance flags",
 			color: "#b45309",
+			action: () => openList("Attendance", { employee: emp, late_entry: 1 }),
 		},
 		{
 			label: "Early exits",
 			value: k.early_exits ?? 0,
 			hint: "from attendance flags",
 			color: "#7c3aed",
+			action: () => openList("Attendance", { employee: emp, early_exit: 1 }),
 		},
 		{
 			label: "Avg in time",
@@ -440,12 +637,14 @@ const kpis = computed(() => {
 			value: data.value?.manual_requests?.remaining ?? 0,
 			hint: `of ${data.value?.manual_requests?.limit ?? 0} this month`,
 			color: "#b45309",
+			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }),
 		},
 		{
 			label: "Overtime score",
 			value: data.value?.overtime?.overall_score ?? 0,
 			hint: `${data.value?.overtime?.total_minutes ?? 0} minutes this month`,
 			color: "#0f766e",
+			action: () => openList("Overtime Request", { employee: emp }),
 		},
 	];
 });
@@ -453,6 +652,7 @@ const kpis = computed(() => {
 const spotlight = computed(() => {
 	const k = data.value?.kpis || {};
 	const leaves = data.value?.leaves || [];
+	const emp = data.value?.profile?.name;
 	return [
 		{
 			label: "Attendance",
@@ -461,6 +661,7 @@ const spotlight = computed(() => {
 			mark: "✓",
 			color: "#047857",
 			tint: "#d1fae5",
+			action: () => openAttendanceList("Present"),
 		},
 		{
 			label: "Present days",
@@ -469,6 +670,7 @@ const spotlight = computed(() => {
 			mark: "◉",
 			color: "#0f766e",
 			tint: "#ccfbf1",
+			action: () => openAttendanceList("Present"),
 		},
 		{
 			label: "Hours logged",
@@ -477,6 +679,7 @@ const spotlight = computed(() => {
 			mark: "◷",
 			color: "#1d4ed8",
 			tint: "#dbeafe",
+			action: () => openAttendanceList("Present"),
 		},
 		{
 			label: "Leave balance",
@@ -485,6 +688,7 @@ const spotlight = computed(() => {
 			mark: "✈",
 			color: "#7c3aed",
 			tint: "#ede9fe",
+			action: openLeaveList,
 		},
 		{
 			label: "Punctuality",
@@ -493,6 +697,7 @@ const spotlight = computed(() => {
 			mark: "◔",
 			color: "#b45309",
 			tint: "#fef3c7",
+			action: () => openList("Attendance", { employee: emp, late_entry: 1 }),
 		},
 		{
 			label: "Overtime",
@@ -501,6 +706,7 @@ const spotlight = computed(() => {
 			mark: "＋",
 			color: "#be123c",
 			tint: "#ffe4e6",
+			action: () => openList("Overtime Request", { employee: emp }),
 		},
 	];
 });
@@ -510,9 +716,21 @@ const attendanceMix = computed(() => {
 	Object.values(data.value?.month_events || {}).forEach((event) => {
 		counts[event.status] = (counts[event.status] || 0) + 1;
 	});
+	const total = Math.max(1, Object.values(counts).reduce((s, v) => s + v, 0));
 	return Object.entries(counts)
 		.sort((a, b) => b[1] - a[1])
-		.map(([label, value]) => ({ label, value, color: mixColors[label] || "#cbd5e1" }));
+		.map(([label, value]) => ({
+			label,
+			value,
+			pct: Math.round((value / total) * 100),
+			color: mixColors[label] || "#cbd5e1",
+			action:
+				label === "On Leave"
+					? openLeaveList
+					: label === "Holiday" || label === "Weekly Off"
+						? null
+						: () => openAttendanceList(label),
+		}));
 });
 const mixTotal = computed(() =>
 	attendanceMix.value.reduce((sum, part) => sum + part.value, 0)
@@ -545,8 +763,9 @@ const trend = computed(() => {
 		else if (event.status === "Absent") buckets[index].absent++;
 	});
 	const max = Math.max(1, ...buckets.flatMap((b) => [b.present, b.leave, b.absent]));
-	return buckets.map((bucket) => ({
+	return buckets.map((bucket, index) => ({
 		...bucket,
+		month: index + 1,
 		present: (bucket.present / max) * 100,
 		leave: (bucket.leave / max) * 100,
 		absent: (bucket.absent / max) * 100,
@@ -555,6 +774,140 @@ const trend = computed(() => {
 		)}% · Absent ${Math.round(bucket.absent)}%`,
 	}));
 });
+
+function ageFrom(dob) {
+	if (!dob) return "";
+	const birth = new Date(String(dob).slice(0, 10));
+	if (Number.isNaN(birth.getTime())) return "";
+	const now = new Date();
+	let years = now.getFullYear() - birth.getFullYear();
+	const m = now.getMonth() - birth.getMonth();
+	if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) years -= 1;
+	return `${years}y`;
+}
+
+const contactDetails = computed(() => {
+	const p = data.value?.profile || {};
+	const emp = p.name;
+	return [
+		{ label: "Mobile", value: p.cell_number || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Personal Email", value: p.personal_email || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Company Email", value: p.company_email || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Date of Birth", value: p.date_of_birth ? `${formatDate(p.date_of_birth)} (${ageFrom(p.date_of_birth)})` : "—" },
+		{ label: "Gender", value: p.gender || "—" },
+		{ label: "Marital Status", value: p.marital_status || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Blood Group", value: p.blood_group || "—", action: () => openDoc("Employee", emp) },
+	];
+});
+
+const employmentDetails = computed(() => {
+	const p = data.value?.profile || {};
+	const emp = p.name;
+	return [
+		{ label: "Employment Type", value: p.employment_type || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Default Shift", value: p.default_shift || "—", action: p.default_shift ? () => openDoc("Shift Type", p.default_shift) : null },
+		{ label: "Joined", value: p.date_of_joining ? formatDate(p.date_of_joining) : "—", action: () => openDoc("Employee", emp) },
+		{ label: "Relieving Date", value: p.relieving_date ? formatDate(p.relieving_date) : "—", action: () => openDoc("Employee", emp) },
+		{ label: "Contract Ends", value: p.contract_end_date ? formatDate(p.contract_end_date) : "—", action: () => openDoc("Employee", emp) },
+		{ label: "Reports To", value: p.reports_to || "—", action: p.reports_to ? () => openDoc("Employee", p.reports_to) : null },
+		{ label: "Department", value: p.department || "—", action: () => openList("Employee", { department: p.department }) },
+	];
+});
+
+const familyDetails = computed(() => {
+	const p = data.value?.profile || {};
+	const emp = p.name;
+	return [
+		{ label: "Father", value: p.father_name || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Father Occupation", value: p.father_occupation || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Mother", value: p.mother_name || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Mother Occupation", value: p.mother_occupation || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Spouse", value: p.spouse_name || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Spouse DOB", value: p.spouse_date_of_birth ? formatDate(p.spouse_date_of_birth) : "—", action: () => openDoc("Employee", emp) },
+		{ label: "Anniversary", value: p.marriage_anniversary_date ? formatDate(p.marriage_anniversary_date) : "—", action: () => openDoc("Employee", emp) },
+		{ label: "Children", value: p.number_of_children ?? "—", action: () => openDoc("Employee", emp) },
+	];
+});
+
+const documentRows = computed(() => {
+	const p = data.value?.profile || {};
+	const given = new Map((p.documents || []).map((d) => [d.document_type, d]));
+	return (p.required_documents || []).map((name) => {
+		const row = given.get(name);
+		const attached = !!(row && row.has_attachment);
+		return {
+			name,
+			status: attached ? row.status || "Submitted" : "Missing",
+			badge: attached ? row.status || "Submitted" : "Missing",
+			badgeClass: attached ? "dsd-badge-green" : "dsd-badge-gray",
+			color: attached ? "#10b981" : "#ef4444",
+		};
+	});
+});
+
+const documentSummary = computed(() => ({
+	present: documentRows.value.filter((r) => r.badge !== "Missing").length,
+	required: documentRows.value.length,
+}));
+
+const monthlyDetail = computed(() => {
+	const buckets = Array.from({ length: 12 }, (_, i) => {
+		const first = new Date(2000, i, 1);
+		return {
+			month: i + 1,
+			label: first.toLocaleDateString("en", { month: "long" }),
+			short: first.toLocaleDateString("en", { month: "short" }),
+			present: 0,
+			leave: 0,
+			half: 0,
+			absent: 0,
+		};
+	});
+	Object.entries(data.value?.events || {}).forEach(([dateStr, event]) => {
+		const index = Number(dateStr.slice(5, 7)) - 1;
+		if (!buckets[index]) return;
+		if (event.status === "Present" || event.status === "Work From Home") buckets[index].present++;
+		else if (event.status === "On Leave") buckets[index].leave++;
+		else if (event.status === "Half Day") buckets[index].half++;
+		else if (event.status === "Absent") buckets[index].absent++;
+	});
+	return buckets;
+});
+
+const trendPoints = computed(() => {
+	const maxPresent = Math.max(1, ...monthlyDetail.value.map((b) => b.present));
+	return monthlyDetail.value.map((b, i) => {
+		const x = (i / 11) * 290 + 5;
+		const working = b.present + b.leave + b.half + b.absent;
+		const rate = working ? (b.present / working) * 100 : 0;
+		return {
+			x,
+			presentY: 135 - (b.present / maxPresent) * 120,
+			rateY: 135 - (rate / 100) * 120,
+			rate,
+		};
+	});
+});
+const trendPresentPoints = computed(() => trendPoints.value.map((p) => `${p.x},${p.presentY}`).join(" "));
+const trendRatePoints = computed(() => trendPoints.value.map((p) => `${p.x},${p.rateY}`).join(" "));
+const trendAreaPoints = computed(
+	() => `5,135 ${trendPresentPoints.value} 295,135`
+);
+
+const monthlyStacks = computed(() =>
+	monthlyDetail.value.map((b) => {
+		const total = Math.max(1, b.present + b.leave + b.half + b.absent);
+		const pct = (v) => Math.round((v / total) * 100);
+		return {
+			...b,
+			presentPct: pct(b.present),
+			leavePct: pct(b.leave),
+			halfPct: pct(b.half),
+			absentPct: pct(b.absent),
+			title: `${b.present} present · ${b.leave} on leave · ${b.half} half day · ${b.absent} absent`,
+		};
+	})
+);
 
 const manualUsedPercent = computed(() => {
 	const q = data.value?.manual_requests;
@@ -685,6 +1038,7 @@ onMounted(async () => {
 watch([selectedEmployee, selectedYear, selectedMonth], load);
 </script>
 
+<style src="../dashboard-ui.css"></style>
 <style scoped>
 .drv {
 	box-sizing: border-box;
@@ -710,582 +1064,15 @@ watch([selectedEmployee, selectedYear, selectedMonth], load);
 	background: var(--surface-modal, #fff);
 	box-shadow: 0 1px 0 var(--outline-gray-3, #e5e7eb);
 }
-.drv-title {
-	font-size: 20px;
-	font-weight: 700;
-	margin: 0;
-}
-.drv-subtitle {
-	margin: 4px 0 0;
-	color: var(--ink-gray-6, #6b7280);
-}
-.drv-filters {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 0.5rem;
-}
-.drv-label {
-	font-size: 12px;
-	font-weight: 600;
-}
-.drv-select {
-	width: 230px;
-}
-.drv-year {
-	width: 90px;
-}
-.drv-month-select {
-	width: 130px;
-}
-.drv-state {
-	padding: 3rem;
-	text-align: center;
-}
-.drv-error {
-	color: #b91c1c;
-}
-
-/* Hero */
-.drv-hero {
-	position: relative;
-	display: flex;
-	align-items: center;
-	gap: 1.5rem;
-	overflow: hidden;
-	border-radius: 16px;
-	padding: 1.5rem 1.75rem;
-	margin-bottom: 1rem;
-	color: #fff;
-	background: linear-gradient(120deg, #0f766e 0%, #0ea5e9 52%, #4f46e5 100%);
-	box-shadow: 0 12px 30px rgb(15 118 110 / 18%);
-}
-.drv-hero-art {
-	position: absolute;
-	inset: 0;
-	pointer-events: none;
-	background:
-		radial-gradient(circle at 88% 20%, rgb(255 255 255 / 22%) 0 90px, transparent 92px),
-		radial-gradient(circle at 70% 120%, rgb(255 255 255 / 12%) 0 160px, transparent 162px);
-}
-.drv-hero-avatar-wrap {
-	position: relative;
-	flex: 0 0 auto;
-}
-.drv-hero-avatar {
-	width: 112px !important;
-	height: 112px !important;
-	border: 4px solid rgb(255 255 255 / 85%);
-	box-shadow: 0 10px 24px rgb(2 6 23 / 28%);
-}
-.drv-hero-online {
-	position: absolute;
-	right: 4px;
-	bottom: 6px;
-	width: 16px;
-	height: 16px;
-	border: 3px solid #fff;
-	border-radius: 50%;
-	background: #cbd5e1;
-}
-.drv-hero-online.is-active {
-	background: #22c55e;
-}
-.drv-hero-info {
-	position: relative;
-	flex: 1;
-	min-width: 0;
-}
-.drv-hero-eyebrow {
-	font-size: 10px;
-	font-weight: 700;
-	letter-spacing: 0.16em;
-	opacity: 0.8;
-}
-.drv-hero-name-row {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 0.5rem;
-	margin-top: 2px;
-}
-.drv-hero-name {
-	margin: 0;
-	font-size: 26px;
-	font-weight: 700;
-	line-height: 1.2;
-}
-.drv-hero-role {
-	margin-top: 2px;
-	font-size: 13px;
-	opacity: 0.9;
-}
-.drv-hero-chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.4rem;
-	margin-top: 0.75rem;
-}
-.drv-chip {
-	border: 1px solid rgb(255 255 255 / 28%);
-	border-radius: 999px;
-	padding: 2px 9px;
-	font-size: 11px;
-	background: rgb(255 255 255 / 12%);
-}
-.drv-chip-accent {
-	background: rgb(255 255 255 / 25%);
-	font-weight: 700;
-}
-.drv-hero-actions {
-	position: relative;
-	flex: 0 0 auto;
-}
-.drv-hero-actions :deep(.btn) {
-	border-color: rgb(255 255 255 / 70%);
-	color: #fff;
-	background: rgb(255 255 255 / 10%);
-}
-
-/* Spotlight stats */
-.drv-spotlight {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-	gap: 0.75rem;
-	margin-bottom: 1rem;
-}
-.drv-spot {
-	border: 1px solid var(--outline-gray-3, #e5e7eb);
-	border-radius: 12px;
-	padding: 0.85rem 1rem;
-	background: var(--surface-modal, #fff);
-	box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
-}
-.drv-spot-top {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-}
-.drv-spot-icon {
-	display: grid;
-	place-items: center;
-	width: 26px;
-	height: 26px;
-	border-radius: 8px;
-	font-size: 14px;
-	font-weight: 700;
-}
-.drv-spot-label {
-	font-size: 11px;
-	font-weight: 600;
-	color: var(--ink-gray-6, #6b7280);
-}
-.drv-spot-value {
-	margin-top: 0.35rem;
-	font-size: 26px;
-	font-weight: 700;
-	line-height: 1;
-}
-.drv-spot-hint {
-	margin-top: 0.25rem;
-	font-size: 10px;
-	color: var(--ink-gray-6, #6b7280);
-}
-
-/* Visual grid */
-.drv-visual-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-	gap: 0.75rem;
-	margin-bottom: 1rem;
-}
-.drv-card {
-	background: var(--surface-modal, #fff);
-	border: 1px solid var(--outline-gray-3, #e5e7eb);
-	border-radius: 10px;
-	padding: 1rem;
-}
-.drv-panel-title {
-	font-size: 13px;
-	font-weight: 700;
-	margin: 0 0 0.75rem;
-}
-.drv-mix {
-	display: flex;
-	align-items: center;
-	gap: 1rem;
-}
-.drv-donut {
-	position: relative;
-	width: 128px;
-	height: 128px;
-	flex: 0 0 auto;
-	border-radius: 50%;
-	display: grid;
-	place-items: center;
-}
-.drv-donut-hole {
-	width: 82px;
-	height: 82px;
-	border-radius: 50%;
-	background: var(--surface-modal, #fff);
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-}
-.drv-donut-hole b {
-	font-size: 21px;
-	line-height: 1;
-}
-.drv-donut-hole span {
-	font-size: 10px;
-	color: var(--ink-gray-6, #6b7280);
-}
-.drv-mix-legend {
-	flex: 1;
-	min-width: 0;
-	font-size: 11px;
-}
-.drv-mix-row {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	margin-bottom: 5px;
-}
-.drv-mix-row i {
-	width: 9px;
-	height: 9px;
-	border-radius: 2px;
-	flex: 0 0 auto;
-}
-.drv-mix-row span {
-	flex: 1;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.drv-trend {
-	display: flex;
-	align-items: flex-end;
-	gap: 4px;
-	height: 130px;
-}
-.drv-trend-col {
-	flex: 1;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	height: 100%;
-	font-size: 10px;
-	color: var(--ink-gray-6, #6b7280);
-}
-.drv-trend-bars {
-	display: flex;
-	align-items: flex-end;
-	justify-content: center;
-	gap: 1px;
-	width: 100%;
-	height: 108px;
-}
-.drv-trend-bars i {
-	display: block;
-	width: 6px;
-	border-radius: 2px 2px 0 0;
-}
-.drv-bar-present {
-	background: #10b981;
-}
-.drv-bar-leave {
-	background: #3b82f6;
-}
-.drv-bar-absent {
-	background: #ef4444;
-}
-.drv-trend-legend {
-	display: flex;
-	gap: 0.75rem;
-	margin-top: 0.5rem;
-	font-size: 10px;
-}
-.drv-trend-legend span {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-}
-.drv-trend-legend i {
-	width: 8px;
-	height: 8px;
-	border-radius: 2px;
-}
-.drv-leaves {
-	display: flex;
-	flex-direction: column;
-	gap: 0.75rem;
-}
-.drv-leave-top {
-	display: flex;
-	justify-content: space-between;
-	align-items: baseline;
-}
-.drv-leave-name {
-	font-weight: 600;
-}
-.drv-leave-balance {
-	font-size: 20px;
-	font-weight: 700;
-	color: #2563eb;
-}
-.drv-leave-caption {
-	color: var(--ink-gray-6, #6b7280);
-	font-size: 11px;
-	margin-top: 2px;
-}
-.drv-leave-track {
-	height: 7px;
-	margin-top: 6px;
-	border-radius: 4px;
-	background: #e5e7eb;
-	overflow: hidden;
-}
-.drv-leave-track i {
-	display: block;
-	height: 100%;
-	border-radius: 4px;
-	background: linear-gradient(90deg, #3b82f6, #6366f1);
-}
-
-/* Pairs and cards */
-.drv-pair {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-	gap: 0.75rem;
-	align-items: start;
-	margin-bottom: 1.25rem;
-}
-.drv-pair .drv-section,
-.drv-pair .drv-profile {
-	margin-bottom: 0;
-}
-.drv-section {
-	margin-bottom: 1.25rem;
-}
-.drv-section-title {
-	font-size: 15px;
-	font-weight: 700;
-	margin: 0 0 0.75rem;
-}
-.drv-calendar-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.5rem;
-	margin-bottom: 0.5rem;
-}
-.drv-empty {
-	color: var(--ink-gray-6, #6b7280);
-	font-size: 12px;
-	padding: 0.5rem 0;
-}
-.drv-manual-top,
-.drv-overtime-top {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 1rem;
-}
-.drv-manual-value,
-.drv-overtime-value {
-	font-size: 30px;
-	font-weight: 700;
-	line-height: 1;
-}
-.drv-manual-limit {
-	font-size: 16px;
-	color: var(--ink-gray-6, #6b7280);
-}
-.drv-overtime-breakdown {
-	display: flex;
-	flex-direction: column;
-	gap: 3px;
-	font-size: 11px;
-}
-.drv-manual-list {
-	margin-top: 0.75rem;
-	border-top: 1px solid var(--outline-gray-3, #e5e7eb);
-}
-.drv-manual-item {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-	padding: 0.4rem 0;
-	font-size: 11px;
-	cursor: pointer;
-	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
-}
-.drv-manual-item:hover {
-	background: var(--surface-gray-2, #f8fafc);
-}
-.drv-manual-override {
-	color: #b45309;
-	font-weight: 600;
-}
-.drv-kpi-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-	gap: 0.75rem;
-}
-.drv-kpi-label {
-	font-size: 11px;
-	color: var(--ink-gray-6, #6b7280);
-}
-.drv-kpi-value {
-	font-size: 22px;
-	font-weight: 700;
-	margin-top: 2px;
-}
-.drv-kpi-hint {
-	font-size: 10px;
-	color: var(--ink-gray-6, #6b7280);
-	margin-top: 2px;
-}
-.drv-legend {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.75rem;
-	font-size: 10px;
-}
-.drv-legend-item {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-}
-.drv-swatch {
-	width: 9px;
-	height: 9px;
-	border-radius: 2px;
-	display: inline-block;
-}
-.drv-months {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-	gap: 0.75rem;
-}
-.drv-month {
-	padding: 0.75rem;
-	transition:
-		border-color 120ms ease,
-		box-shadow 120ms ease,
-		opacity 120ms ease;
-}
-.drv-month:not(.drv-month-active) {
-	opacity: 0.55;
-}
-.drv-month-active {
-	border-color: var(--outline-gray-6, #6b7280);
-	box-shadow: 0 0 0 2px rgb(59 130 246 / 18%);
-}
-.drv-month-name {
-	font-size: 13px;
-	font-weight: 700;
-	margin: 0 0 0.5rem;
-}
-.drv-weekdays,
-.drv-grid {
-	display: grid;
-	grid-template-columns: repeat(7, 1fr);
-	gap: 2px;
-	text-align: center;
-	font-size: 9px;
-}
-.drv-weekdays {
-	color: var(--ink-gray-6, #6b7280);
-	margin-bottom: 3px;
-}
-.drv-day {
-	position: relative;
-	aspect-ratio: 1;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: 3px;
-}
-.drv-clickable {
-	cursor: pointer;
-}
-.drv-dot {
-	position: absolute;
-	bottom: 1px;
-	right: 1px;
-	width: 4px;
-	height: 4px;
-	border-radius: 50%;
-}
-.drv-dot-late {
-	background: #b45309;
-}
-.drv-dot-early {
-	background: #7c3aed;
-}
-.drv-status-present {
-	background: #a7f3d0;
-	color: #065f46;
-}
-.drv-status-work-from-home {
-	background: #99f6e4;
-	color: #115e59;
-}
-.drv-status-half-day {
-	background: #fde68a;
-	color: #92400e;
-}
-.drv-status-on-leave {
-	background: #bfdbfe;
-	color: #1e40af;
-}
-.drv-status-absent {
-	background: #fecaca;
-	color: #991b1b;
-}
-.drv-status-holiday {
-	background: #e2e8f0;
-	color: #475569;
-}
-.drv-status-weekly-off {
-	background: #f1f5f9;
-	color: #64748b;
-}
-.drv-status-none {
-	background: transparent;
-}
-.drv-empty-day {
-	background: transparent;
-}
-
+.drv-title { font-size: 20px; font-weight: 700; margin: 0; }
+.drv-subtitle { margin: 4px 0 0; color: var(--ink-gray-6, #6b7280); }
+.drv-state { padding: 3rem; text-align: center; }
+.drv-error { color: #b91c1c; }
 @media (max-width: 768px) {
 	.drv { padding: 0.75rem; }
 	.drv-header { margin: -0.75rem 0 0.75rem; padding-top: 0.75rem; }
-	.drv-hero {
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.85rem;
-		padding: 1.1rem 1.15rem;
-		border-radius: 12px;
-	}
-	.drv-hero-avatar { width: 76px !important; height: 76px !important; }
-	.drv-hero-name { font-size: 20px; }
-	.drv-hero-actions { align-self: stretch; }
-	.drv-hero-actions :deep(.btn) { width: 100%; justify-content: center; }
-	.drv-hero-art {
-		background:
-			radial-gradient(circle at 92% 10%, rgb(255 255 255 / 18%) 0 60px, transparent 62px),
-			radial-gradient(circle at 78% 110%, rgb(255 255 255 / 10%) 0 90px, transparent 92px);
-	}
-	.drv-spotlight { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0.5rem; }
-	.drv-spot { padding: 0.65rem 0.75rem; }
-	.drv-spot-value { font-size: 21px; }
-	.drv-select, .drv-year, .drv-month-select { width: 100% !important; }
-	.drv-pair { grid-template-columns: 1fr; }
-	.drv-kpi-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+	.dsd-filters .dsd-select { width: 100% !important; }
+	.dsd-pair { grid-template-columns: 1fr; }
+	.dsd-kpis { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 }
 </style>

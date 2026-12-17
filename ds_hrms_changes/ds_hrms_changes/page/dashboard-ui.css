@@ -276,6 +276,560 @@
 	background: linear-gradient(90deg, #3b82f6, #6366f1);
 }
 
+/* KPI grid cards (custom, clickable where action is set) */
+.dsd-kpis {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+	gap: 0.5rem;
+	margin-bottom: 0.75rem;
+}
+.dsd-kpi {
+	border: 1px solid var(--outline-gray-3, #e5e7eb);
+	border-radius: 12px;
+	padding: 0.75rem 0.9rem;
+	background: var(--surface-modal, #fff);
+	box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+}
+.dsd-kpi-clickable {
+	cursor: pointer;
+	transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.dsd-kpi-clickable:hover {
+	border-color: var(--outline-gray-5, #9ca3af);
+	box-shadow: 0 4px 14px rgb(15 23 42 / 8%);
+}
+.dsd-kpi-label {
+	font-size: 11px;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-kpi-value {
+	font-size: 22px;
+	font-weight: 700;
+	margin-top: 2px;
+}
+.dsd-kpi-hint {
+	font-size: 10px;
+	color: var(--ink-gray-6, #6b7280);
+	margin-top: 2px;
+}
+
+/* Section headings */
+.dsd-section {
+	margin-bottom: 1.25rem;
+}
+.dsd-section-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-bottom: 0.5rem;
+}
+.dsd-section-title {
+	font-size: 15px;
+	font-weight: 700;
+	margin: 0;
+}
+.dsd-section-sub {
+	font-size: 12px;
+	color: var(--ink-gray-6, #6b7280);
+}
+
+/* Donut + legend */
+.dsd-donut-row {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+}
+.dsd-mix-legend {
+	flex: 1;
+	min-width: 0;
+	font-size: 11px;
+}
+.dsd-mix-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 4px;
+}
+.dsd-mix-row i {
+	width: 9px;
+	height: 9px;
+	border-radius: 2px;
+	flex: 0 0 auto;
+}
+.dsd-mix-row span {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dsd-mix-row.clickable {
+	cursor: pointer;
+}
+.dsd-mix-row.clickable:hover span {
+	text-decoration: underline;
+}
+
+/* Leave balances */
+.dsd-leaves {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+.dsd-leave-top {
+	display: flex;
+	justify-content: space-between;
+	font-size: 12px;
+}
+.dsd-leave-balance {
+	font-size: 20px;
+	font-weight: 700;
+	color: #2563eb;
+}
+.dsd-leave-caption {
+	font-size: 11px;
+	color: var(--ink-gray-6, #6b7280);
+	margin: 2px 0 4px;
+}
+
+/* Status distribution bars */
+.dsd-dist-row {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin-bottom: 6px;
+	font-size: 12px;
+}
+.dsd-dist-label {
+	width: 90px;
+}
+.dsd-dist-track {
+	flex: 1;
+	height: 8px;
+	border-radius: 4px;
+	background: #e5e7eb;
+	overflow: hidden;
+}
+.dsd-dist-track i {
+	display: block;
+	height: 100%;
+}
+
+/* Calendar (shared by drone 12-month and compact single-month) */
+.dsd-cal {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 3px;
+}
+.dsd-cal-wd {
+	font-size: 10px;
+	text-align: center;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-day {
+	aspect-ratio: 1;
+	border-radius: 4px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 10px;
+	font-weight: 600;
+	position: relative;
+}
+.dsd-day.clickable {
+	cursor: pointer;
+}
+.dsd-day.clickable:hover {
+	outline: 2px solid rgb(59 130 246 / 45%);
+	outline-offset: -2px;
+}
+.dsd-s-present {
+	background: #d1fae5;
+	color: #065f46;
+}
+.dsd-s-work-from-home {
+	background: #99f6e4;
+	color: #115e59;
+}
+.dsd-s-half-day {
+	background: #fde68a;
+	color: #92400e;
+}
+.dsd-s-on-leave {
+	background: #bfdbfe;
+	color: #1e40af;
+}
+.dsd-s-absent {
+	background: #fecaca;
+	color: #991b1b;
+}
+.dsd-s-holiday,
+.dsd-s-weekly-off {
+	background: #e5e7eb;
+	color: #475569;
+}
+.dsd-s-none {
+	background: transparent;
+}
+.dsd-dot {
+	position: absolute;
+	bottom: 1px;
+	right: 1px;
+	width: 4px;
+	height: 4px;
+	border-radius: 50%;
+}
+.dsd-dot-late {
+	background: #b45309;
+}
+.dsd-dot-early {
+	background: #7c3aed;
+}
+.dsd-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	font-size: 10px;
+}
+.dsd-legend-item {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.dsd-swatch {
+	width: 9px;
+	height: 9px;
+	border-radius: 2px;
+	display: inline-block;
+}
+
+/* Manual requests + overtime breakdown */
+.dsd-pair {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+	gap: 0.75rem;
+	align-items: start;
+	margin-bottom: 1.25rem;
+}
+.dsd-manual-top,
+.dsd-overtime-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+}
+.dsd-manual-value,
+.dsd-overtime-value {
+	font-size: 30px;
+	font-weight: 700;
+	line-height: 1;
+}
+.dsd-manual-limit {
+	font-size: 16px;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-manual-list {
+	margin-top: 0.75rem;
+	border-top: 1px solid var(--outline-gray-3, #e5e7eb);
+}
+.dsd-manual-item {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.4rem 0;
+	font-size: 11px;
+	cursor: pointer;
+	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
+}
+.dsd-manual-item:hover {
+	background: var(--surface-gray-2, #f8fafc);
+}
+.dsd-manual-override {
+	color: #b45309;
+	font-weight: 600;
+}
+.dsd-overtime-breakdown {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	font-size: 11px;
+}
+.dsd-overtime-breakdown .clickable {
+	cursor: pointer;
+}
+.dsd-overtime-breakdown .clickable:hover {
+	text-decoration: underline;
+}
+
+/* Visual panels grid */
+.dsd-visual-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 0.75rem;
+	margin-bottom: 1rem;
+}
+
+/* Footer links */
+.dsd-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem;
+	padding-top: 0.5rem;
+}
+.dsd-links a {
+	color: var(--primary, #2563eb);
+	font-size: 13px;
+	text-decoration: none;
+}
+.dsd-links a:hover {
+	text-decoration: underline;
+}
+.dsd-empty {
+	color: var(--ink-gray-6, #6b7280);
+	font-size: 12px;
+	padding: 0.5rem 0;
+}
+
+/* Custom avatar + badge (no frappe-ui card/ components anywhere) */
+.dsd-avatar {
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	background: var(--surface-gray-2, #f3f4f6);
+	color: var(--ink-gray-6, #6b7280);
+	font-weight: 700;
+	flex: 0 0 auto;
+}
+.dsd-avatar img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.dsd-badge {
+	display: inline-flex;
+	align-items: center;
+	border-radius: 999px;
+	padding: 1px 8px;
+	font-size: 10px;
+	font-weight: 600;
+	line-height: 1.5;
+}
+.dsd-badge-green {
+	background: #dcfce7;
+	color: #166534;
+}
+.dsd-badge-gray {
+	background: #f3f4f6;
+	color: #4b5563;
+}
+.dsd-badge-blue {
+	background: #dbeafe;
+	color: #1e40af;
+}
+
+/* Clickable spotlight tiles */
+.dsd-spot-clickable {
+	cursor: pointer;
+	transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.dsd-spot-clickable:hover {
+	border-color: var(--outline-gray-5, #9ca3af);
+	box-shadow: 0 4px 14px rgb(15 23 42 / 8%);
+}
+
+/* Clickable trend columns */
+.dsd-trend-col.clickable {
+	cursor: pointer;
+}
+.dsd-trend-col.clickable:hover .dsd-trend-bars i {
+	outline: 1px solid rgb(15 23 42 / 25%);
+}
+
+/* 12-month calendar (drone) */
+.dsd-months {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+	gap: 0.75rem;
+}
+.dsd-month {
+	padding: 0.75rem;
+	transition: border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+}
+.dsd-month:not(.dsd-month-active) {
+	opacity: 0.55;
+}
+.dsd-month-active {
+	border-color: var(--outline-gray-6, #6b7280);
+	box-shadow: 0 0 0 2px rgb(59 130 246 / 18%);
+}
+.dsd-month-name {
+	font-size: 13px;
+	font-weight: 700;
+	margin: 0 0 0.5rem;
+	cursor: pointer;
+}
+.dsd-month-name:hover {
+	text-decoration: underline;
+}
+
+/* Employee detail tiles (profile details grid) */
+.dsd-detail-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+	gap: 0.75rem;
+	margin-bottom: 1rem;
+}
+.dsd-detail-group {
+	border: 1px solid var(--outline-gray-3, #e5e7eb);
+	border-radius: 12px;
+	padding: 0.9rem 1rem;
+	background: var(--surface-modal, #fff);
+	box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+}
+.dsd-detail-title {
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--ink-gray-6, #6b7280);
+	margin: 0 0 0.6rem;
+}
+.dsd-detail-row {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 3px 0;
+	font-size: 12px;
+}
+.dsd-detail-row.clickable {
+	cursor: pointer;
+}
+.dsd-detail-row.clickable:hover {
+	text-decoration: underline;
+}
+.dsd-detail-row .dsd-detail-label {
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-detail-row .dsd-detail-value {
+	font-weight: 600;
+	text-align: right;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dsd-doc-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 0;
+	font-size: 12px;
+	cursor: pointer;
+}
+.dsd-doc-row:hover {
+	text-decoration: underline;
+}
+.dsd-doc-row .dsd-doc-name {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Attendance trend line chart (SVG) */
+.dsd-line-chart {
+	width: 100%;
+	height: 150px;
+	display: block;
+}
+.dsd-line-grid {
+	stroke: #e5e7eb;
+	stroke-width: 1;
+}
+.dsd-line-area {
+	fill: rgb(16 185 129 / 14%);
+}
+.dsd-line-present {
+	fill: none;
+	stroke: #10b981;
+	stroke-width: 2;
+	stroke-linecap: round;
+}
+.dsd-line-attendance {
+	fill: none;
+	stroke: #3b82f6;
+	stroke-width: 2;
+	stroke-linecap: round;
+}
+.dsd-line-dot {
+	fill: #fff;
+	stroke-width: 2;
+}
+.dsd-line-axis {
+	font-size: 9px;
+	fill: var(--ink-gray-6, #6b7280);
+}
+.dsd-trend-labels {
+	display: flex;
+	gap: 4px;
+	font-size: 9px;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-trend-labels span {
+	flex: 1;
+	text-align: center;
+}
+
+/* Stacked monthly bars */
+.dsd-stack {
+	display: flex;
+	align-items: flex-end;
+	gap: 4px;
+	height: 130px;
+}
+.dsd-stack-col {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	height: 100%;
+	font-size: 10px;
+	color: var(--ink-gray-6, #6b7280);
+	cursor: pointer;
+}
+.dsd-stack-col:hover .dsd-stack-bars {
+	outline: 1px solid rgb(15 23 42 / 25%);
+	outline-offset: 1px;
+}
+.dsd-stack-bars {
+	display: flex;
+	flex-direction: column-reverse;
+	justify-content: flex-start;
+	width: 16px;
+	height: 108px;
+	border-radius: 3px 3px 0 0;
+	overflow: hidden;
+	background: #f1f5f9;
+}
+.dsd-stack-bars i {
+	display: block;
+	width: 100%;
+}
+.dsd-seg-present {
+	background: #10b981;
+}
+.dsd-seg-leave {
+	background: #3b82f6;
+}
+.dsd-seg-half {
+	background: #f59e0b;
+}
+.dsd-seg-absent {
+	background: #ef4444;
+}
+
 /* Small screens: stack the hero, shrink the art and let filters wrap */
 @media (max-width: 768px) {
 	.dsd-hero {

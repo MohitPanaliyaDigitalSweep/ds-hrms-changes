@@ -37,12 +37,10 @@
 			<section class="dsd-hero">
 				<div class="dsd-hero-art" aria-hidden="true"></div>
 				<div class="dsd-hero-avatar-wrap">
-					<Avatar
-						:image="drone.profile?.image"
-						:label="drone.profile?.employee_name"
-						size="3xl"
-						class="dsd-hero-avatar"
-					/>
+					<div class="dsd-avatar dsd-hero-avatar" :title="drone.profile?.employee_name">
+						<img v-if="drone.profile?.image" :src="drone.profile.image" :alt="drone.profile?.employee_name" />
+						<span v-else>{{ initials(drone.profile?.employee_name) }}</span>
+					</div>
 					<span
 						class="dsd-hero-online"
 						:class="drone.profile?.status === 'Active' ? 'is-active' : ''"
@@ -52,9 +50,12 @@
 					<div class="dsd-hero-eyebrow">EMPLOYEE SNAPSHOT</div>
 					<div class="dsd-hero-name-row">
 						<h2 class="dsd-hero-name">{{ drone.profile?.employee_name }}</h2>
-						<Badge variant="subtle" :theme="drone.profile?.status === 'Active' ? 'green' : 'gray'">
+						<span
+							class="dsd-badge"
+							:class="drone.profile?.status === 'Active' ? 'dsd-badge-green' : 'dsd-badge-gray'"
+						>
 							{{ drone.profile?.status }}
-						</Badge>
+						</span>
 					</div>
 					<div class="dsd-hero-role">
 						{{ drone.profile?.designation || "—" }}
@@ -76,9 +77,89 @@
 				</div>
 			</section>
 
+			<section class="dsd-detail-grid">
+				<div class="dsd-detail-group">
+					<h4 class="dsd-detail-title">Contact & Personal</h4>
+					<div
+						v-for="row in contactDetails"
+						:key="row.label"
+						class="dsd-detail-row"
+						:class="{ clickable: !!row.action }"
+						:title="row.action ? 'Click to view' : ''"
+						@click="row.action && row.action()"
+					>
+						<span class="dsd-detail-label">{{ row.label }}</span>
+						<span class="dsd-detail-value">{{ row.value }}</span>
+					</div>
+				</div>
+				<div class="dsd-detail-group">
+					<h4 class="dsd-detail-title">Employment</h4>
+					<div
+						v-for="row in employmentDetails"
+						:key="row.label"
+						class="dsd-detail-row"
+						:class="{ clickable: !!row.action }"
+						:title="row.action ? 'Click to view' : ''"
+						@click="row.action && row.action()"
+					>
+						<span class="dsd-detail-label">{{ row.label }}</span>
+						<span class="dsd-detail-value">{{ row.value }}</span>
+					</div>
+					<div class="dsd-detail-row">
+						<span class="dsd-detail-label">Documents</span>
+						<span
+							class="dsd-detail-value"
+							style="cursor: pointer"
+							title="Open employee documents"
+							@click="openDoc('Employee', drone.profile?.name)"
+						>
+							{{ documentSummary.present }} / {{ documentSummary.required }} attached
+						</span>
+					</div>
+				</div>
+				<div class="dsd-detail-group">
+					<h4 class="dsd-detail-title">Family Background</h4>
+					<div
+						v-for="row in familyDetails"
+						:key="row.label"
+						class="dsd-detail-row"
+						:class="{ clickable: !!row.action }"
+						:title="row.action ? 'Click to view' : ''"
+						@click="row.action && row.action()"
+					>
+						<span class="dsd-detail-label">{{ row.label }}</span>
+						<span class="dsd-detail-value">{{ row.value }}</span>
+					</div>
+				</div>
+				<div class="dsd-detail-group">
+					<h4 class="dsd-detail-title">Documents</h4>
+					<div v-if="documentRows.length">
+						<div
+							v-for="row in documentRows"
+							:key="row.name"
+							class="dsd-doc-row"
+							:title="row.status === 'Missing' ? 'Missing — open employee to add' : 'Open employee documents'"
+							@click="openDoc('Employee', drone.profile?.name)"
+						>
+							<i style="width: 8px; height: 8px; border-radius: 50%; display: inline-block" :style="{ background: row.color }"></i>
+							<span class="dsd-doc-name">{{ row.name }}</span>
+							<span class="dsd-badge" :class="row.badgeClass">{{ row.badge }}</span>
+						</div>
+					</div>
+					<div v-else class="dsd-empty">No document types configured.</div>
+				</div>
+			</section>
+
 			<section class="dsd-spotlight">
-				<div v-for="stat in compactSpotlight" :key="stat.label" class="dsd-spot">
-					<div class="ecv-spot-top">
+				<div
+					v-for="stat in compactSpotlight"
+					:key="stat.label"
+					class="dsd-spot"
+					:class="{ 'dsd-spot-clickable': stat.action }"
+					:title="stat.action ? 'Click to view records' : ''"
+					@click="stat.action && stat.action()"
+				>
+					<div class="dsd-spot-top">
 						<span class="dsd-spot-icon" :style="{ background: stat.tint, color: stat.color }">{{ stat.mark }}</span>
 						<span class="dsd-spot-label">{{ stat.label }}</span>
 					</div>
@@ -88,96 +169,170 @@
 			</section>
 
 			<!-- Employee focus: drone view, compacted -->
-			<section class="ecv-section">
-				<div class="ecv-section-head">
-					<h2 class="ecv-section-title">
+			<section class="dsd-section">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">
 						Employee focus &middot; {{ drone.year }} &middot; {{ monthLabel }}
 					</h2>
-					<span class="ecv-section-sub">{{ drone.profile?.employee_name }} ({{ drone.profile?.name }})</span>
+					<span class="dsd-section-sub">{{ drone.profile?.employee_name }} ({{ drone.profile?.name }})</span>
 				</div>
-				<div class="ecv-kpis">
-					<div v-for="k in kpiCards" :key="k.label" class="ecv-card">
-						<div class="ecv-kpi-label">{{ k.label }}</div>
-						<div class="ecv-kpi-value" :style="{ color: k.color }">{{ k.value }}</div>
+				<div class="dsd-kpis">
+					<div
+						v-for="k in kpiCards"
+						:key="k.label"
+						class="dsd-kpi"
+						:class="{ 'dsd-kpi-clickable': k.action }"
+						:title="k.action ? 'Click to view records' : ''"
+						@click="k.action && k.action()"
+					>
+						<div class="dsd-kpi-label">{{ k.label }}</div>
+						<div class="dsd-kpi-value" :style="{ color: k.color }">{{ k.value }}</div>
 					</div>
 				</div>
-				<div class="ecv-panels">
-					<div class="ecv-card ecv-panel">
-						<h3 class="ecv-panel-title">Attendance split</h3>
-						<div class="ecv-donut-row">
-							<div class="ecv-donut" :style="{ background: donutStyle }">
-								<div class="ecv-donut-hole">{{ splitTotal }}</div>
-							</div>
-							<ul class="ecv-legend">
-								<li v-for="s in splitLegend" :key="s.label">
-									<i :style="{ background: s.color }"></i>{{ s.label }}: <b>{{ s.value }}</b>
-								</li>
-							</ul>
-						</div>
-					</div>
-					<div class="ecv-card ecv-panel">
-						<h3 class="ecv-panel-title">Monthly trend</h3>
-						<div class="ecv-trend">
-							<div v-for="m in trend" :key="m.label" class="ecv-trend-col" :title="m.title">
-								<div class="ecv-trend-bars">
-									<i class="ecv-trend-present" :style="{ height: m.present + '%' }"></i>
-									<i class="ecv-trend-leave" :style="{ height: m.leave + '%' }"></i>
-									<i class="ecv-trend-absent" :style="{ height: m.absent + '%' }"></i>
+				<div class="dsd-visual-grid">
+					<div class="dsd-panel">
+						<h3 class="dsd-panel-title">Attendance split</h3>
+						<div class="dsd-donut-row">
+							<div class="dsd-donut" :style="{ background: donutStyle }">
+								<div class="dsd-donut-hole">
+									<b>{{ splitTotal }}</b><span>days</span>
 								</div>
-								<span>{{ m.label }}</span>
 							</div>
-						</div>
-						<div class="ecv-trend-legend">
-							<span><i class="ecv-trend-present"></i>Present</span>
-							<span><i class="ecv-trend-leave"></i>On leave</span>
-							<span><i class="ecv-trend-absent"></i>Absent</span>
-						</div>
-					</div>
-					<div class="ecv-card ecv-panel">
-						<h3 class="ecv-panel-title">Selected month calendar</h3>
-						<div class="ecv-cal">
-							<div v-for="(wd, i) in weekdays" :key="i" class="ecv-cal-wd">{{ wd }}</div>
-							<div v-for="cell in calendar" :key="cell.key" class="ecv-day" :class="cell.class" :title="cell.title">
-								{{ cell.day }}
-							</div>
-						</div>
-					</div>
-					<div class="ecv-card ecv-panel">
-						<h3 class="ecv-panel-title">Leave balance</h3>
-						<div v-if="drone.leaves?.length" class="ecv-leaves">
-							<div v-for="l in drone.leaves" :key="l.leave_type" class="ecv-leave">
-								<div class="ecv-leave-head">
-									<span>{{ l.leave_type }}</span><b>{{ l.balance }} / {{ l.allocated }}</b>
+							<div class="dsd-mix-legend">
+								<div
+									v-for="s in splitLegend"
+									:key="s.label"
+									class="dsd-mix-row"
+									:class="{ clickable: s.action }"
+									:title="s.action ? 'Click to view records' : ''"
+									@click="s.action && s.action()"
+								>
+									<i :style="{ background: s.color }"></i>
+									<span>{{ s.label }}</span>
+									<span style="color: var(--ink-gray-6, #6b7280)">{{ s.pct }}%</span>
+									<b>{{ s.value }}</b>
 								</div>
-								<Progress
-									:value="Math.min(100, ((l.allocated - l.balance) / (l.allocated || 1)) * 100)"
-									label="Used"
-								/>
 							</div>
 						</div>
-						<div v-else class="ecv-muted">No leave allocation</div>
+					</div>
+					<div class="dsd-panel">
+						<h3 class="dsd-panel-title">Monthly trend</h3>
+						<svg class="dsd-line-chart" viewBox="0 0 300 150" preserveAspectRatio="none" aria-hidden="true">
+							<line class="dsd-line-grid" x1="0" y1="37" x2="300" y2="37" />
+							<line class="dsd-line-grid" x1="0" y1="75" x2="300" y2="75" />
+							<line class="dsd-line-grid" x1="0" y1="112" x2="300" y2="112" />
+							<polygon class="dsd-line-area" :points="trendAreaPoints" />
+							<polyline class="dsd-line-present" :points="trendPresentPoints" />
+							<polyline class="dsd-line-attendance" :points="trendRatePoints" />
+							<circle v-for="(p, i) in trendPoints" :key="'p' + i" class="dsd-line-dot" stroke="#10b981" :cx="p.x" :cy="p.presentY" r="2.5" />
+							<circle v-for="(p, i) in trendPoints" :key="'r' + i" class="dsd-line-dot" stroke="#3b82f6" :cx="p.x" :cy="p.rateY" r="2.5" />
+						</svg>
+						<div class="dsd-trend-labels">
+							<span v-for="m in trend" :key="m.label" :title="m.title + ' — click for month'" style="cursor: pointer" @click="selectedMonth = String(m.month)">{{ m.short }}</span>
+						</div>
+						<div class="dsd-trend-legend">
+							<span><i class="dsd-bar-present"></i>Present days</span>
+							<span><i class="dsd-bar-leave"></i>Attendance %</span>
+						</div>
+						<div class="dsd-stack" style="margin-top: 0.75rem; height: 110px">
+							<div
+								v-for="m in monthlyStacks"
+								:key="m.label"
+								class="dsd-stack-col"
+								:title="m.title + ' — click for month'"
+								@click="selectedMonth = String(m.month)"
+							>
+								<div class="dsd-stack-bars">
+									<i class="dsd-seg-present" :style="{ height: m.presentPct + '%' }"></i>
+									<i class="dsd-seg-leave" :style="{ height: m.leavePct + '%' }"></i>
+									<i class="dsd-seg-half" :style="{ height: m.halfPct + '%' }"></i>
+									<i class="dsd-seg-absent" :style="{ height: m.absentPct + '%' }"></i>
+								</div>
+								<span>{{ m.short }}</span>
+							</div>
+						</div>
+						<div class="dsd-trend-legend">
+							<span><i class="dsd-seg-present"></i>Present</span>
+							<span><i class="dsd-seg-leave"></i>On leave</span>
+							<span><i class="dsd-seg-half"></i>Half day</span>
+							<span><i class="dsd-seg-absent"></i>Absent</span>
+						</div>
+					</div>
+					<div class="dsd-panel">
+						<h3 class="dsd-panel-title">Selected month calendar</h3>
+						<div class="dsd-cal">
+							<div v-for="(wd, i) in weekdays" :key="i" class="dsd-cal-wd">{{ wd }}</div>
+							<div
+								v-for="cell in calendar"
+								:key="cell.key"
+								:class="['dsd-day', cell.class, { clickable: cell.name }]"
+								:title="cell.title"
+								@click="cell.name && openDoc(cell.doctype, cell.name)"
+							>
+								<span v-if="cell.day">{{ cell.day }}</span>
+								<span v-if="cell.late" class="dsd-dot dsd-dot-late"></span>
+								<span v-if="cell.early" class="dsd-dot dsd-dot-early"></span>
+							</div>
+						</div>
+					</div>
+					<div class="dsd-panel">
+						<h3 class="dsd-panel-title">Leave balance</h3>
+						<div v-if="drone.leaves?.length" class="dsd-leaves">
+							<div
+								v-for="l in drone.leaves"
+								:key="l.leave_type"
+								class="dsd-mix-row clickable"
+								title="View Leave Applications"
+								@click="openList('Leave Application', { employee: drone.profile?.name, leave_type: l.leave_type })"
+							>
+								<div style="flex: 1">
+									<div class="dsd-leave-top">
+										<span>{{ l.leave_type }}</span><b>{{ l.balance }} / {{ l.allocated }}</b>
+									</div>
+									<div class="dsd-track">
+										<i :style="{ width: Math.min(100, ((l.allocated - l.balance) / (l.allocated || 1)) * 100) + '%' }"></i>
+									</div>
+								</div>
+							</div>
+						</div>
+						<div v-else class="dsd-empty">No leave allocation</div>
 					</div>
 				</div>
 			</section>
 
 			<!-- All employees dashboard, compacted -->
-			<section class="ecv-section" v-if="allEmployees">
-				<div class="ecv-section-head">
-					<h2 class="ecv-section-title">All employees &middot; {{ allEmployees.date }}</h2>
-					<span class="ecv-section-sub">{{ allEmployees.kpis?.total_employees }} employees</span>
+			<section class="dsd-section" v-if="allEmployees">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">All employees &middot; {{ allEmployees.date }}</h2>
+					<span class="dsd-section-sub">{{ allEmployees.kpis?.total_employees }} employees</span>
 				</div>
-				<div class="ecv-kpis">
-					<div v-for="k in allKpis" :key="k.label" class="ecv-card">
-						<div class="ecv-kpi-label">{{ k.label }}</div>
-						<div class="ecv-kpi-value" :style="{ color: k.color }">{{ k.value }}</div>
+				<div class="dsd-kpis">
+					<div
+						v-for="k in allKpis"
+						:key="k.label"
+						class="dsd-kpi"
+						:class="{ 'dsd-kpi-clickable': k.action }"
+						:title="k.action ? 'Click to view records' : ''"
+						@click="k.action && k.action()"
+					>
+						<div class="dsd-kpi-label">{{ k.label }}</div>
+						<div class="dsd-kpi-value" :style="{ color: k.color }">{{ k.value }}</div>
 					</div>
 				</div>
-				<div class="ecv-card">
-					<h3 class="ecv-panel-title">Today's status distribution</h3>
-					<div class="ecv-dist">
-						<div v-for="s in allDistribution" :key="s.label" class="ecv-dist-row">
-							<span class="ecv-dist-label">{{ s.label }}</span>
-							<div class="ecv-dist-track"><i :style="{ width: s.pct + '%', background: s.color }"></i></div>
+				<div class="dsd-panel">
+					<h3 class="dsd-panel-title">Today's status distribution</h3>
+					<div>
+						<div
+							v-for="s in allDistribution"
+							:key="s.label"
+							class="dsd-dist-row"
+							:class="{ clickable: s.action }"
+							:title="s.action ? 'Click to view records' : ''"
+							style="cursor: pointer"
+							@click="s.action && s.action()"
+						>
+							<span class="dsd-dist-label">{{ s.label }}</span>
+							<div class="dsd-dist-track"><i :style="{ width: s.pct + '%', background: s.color }"></i></div>
 							<b>{{ s.value }}</b>
 						</div>
 					</div>
@@ -185,29 +340,45 @@
 			</section>
 
 			<!-- Daily attendance dashboard, compacted -->
-			<section class="ecv-section" v-if="daily">
-				<div class="ecv-section-head">
-					<h2 class="ecv-section-title">Daily attendance &middot; {{ daily.date }}</h2>
-					<span class="ecv-section-sub">{{ daily.kpis?.present }} present today</span>
+			<section class="dsd-section" v-if="daily">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">Daily attendance &middot; {{ daily.date }}</h2>
+					<span class="dsd-section-sub">{{ daily.kpis?.present }} present today</span>
 				</div>
-				<div class="ecv-kpis">
-					<div v-for="k in dailyKpis" :key="k.label" class="ecv-card">
-						<div class="ecv-kpi-label">{{ k.label }}</div>
-						<div class="ecv-kpi-value" :style="{ color: k.color }">{{ k.value }}</div>
+				<div class="dsd-kpis">
+					<div
+						v-for="k in dailyKpis"
+						:key="k.label"
+						class="dsd-kpi"
+						:class="{ 'dsd-kpi-clickable': k.action }"
+						:title="k.action ? 'Click to view records' : ''"
+						@click="k.action && k.action()"
+					>
+						<div class="dsd-kpi-label">{{ k.label }}</div>
+						<div class="dsd-kpi-value" :style="{ color: k.color }">{{ k.value }}</div>
 					</div>
 				</div>
-				<div class="ecv-card" v-if="daily.shifts?.length">
-					<h3 class="ecv-panel-title">Shifts</h3>
-					<div class="ecv-shifts">
-						<span v-for="s in daily.shifts" :key="s.name" class="ecv-badge">{{ s.name }}</span>
+				<div class="dsd-panel" v-if="daily.shifts?.length">
+					<h3 class="dsd-panel-title">Shifts</h3>
+					<div style="display: flex; flex-wrap: wrap; gap: 0.5rem">
+						<span
+							v-for="s in daily.shifts"
+							:key="s.name"
+							class="dsd-badge dsd-badge-blue"
+							style="cursor: pointer; padding: 3px 10px"
+							:title="'View shift assignments'"
+							@click="openList('Shift Assignment', { shift_type: s.name })"
+						>
+							{{ s.name }}
+						</span>
 					</div>
 				</div>
 			</section>
 
-			<div class="ecv-links">
-				<a :href="'/desk/dashboard-view/Employee Drone View'">Full Drone View</a>
-				<a :href="'/desk/dashboard-view/Daily Attendance Dashboard'">Daily Attendance</a>
-				<a :href="'/desk/dashboard-view/All Employees Dashboard'">All Employees</a>
+			<div class="dsd-links">
+				<a :href="'/desk/performance/employee-drone-view'">Full Drone View</a>
+				<a :href="'/desk/performance/daily-attendance-dashboard'">Daily Attendance</a>
+				<a :href="'/desk/performance/all-employees-dashboard'">All Employees</a>
 			</div>
 		</template>
 	</div>
@@ -215,7 +386,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
-import { Avatar, Badge, Button, LoadingIndicator, Progress, Select } from "frappe-ui";
+import { Button, LoadingIndicator, Select } from "frappe-ui";
 
 const DRONE_API = "ds_hrms_changes.api.employee_drone_view";
 const DASH_API = "ds_hrms_changes.api.employee_dashboards";
@@ -259,18 +430,112 @@ const statusColors = {
 const fallbackColor = "#9ca3af";
 
 function statusClass(status) {
-	return `ecv-s-${String(status || "none").toLowerCase().replace(/\s+/g, "-")}`;
+	return `dsd-s-${String(status || "none").toLowerCase().replace(/\s+/g, "-")}`;
 }
+
+function initials(name) {
+	return String(name || "?")
+		.trim()
+		.split(/\s+/)
+		.slice(0, 2)
+		.map((part) => part[0])
+		.join("")
+		.toUpperCase();
+}
+
+function openList(doctype, filters) {
+	if (!window.frappe) return;
+	window.frappe.set_route("List", doctype, { filters: JSON.stringify(filters) });
+}
+
+function ageFrom(dob) {
+	if (!dob) return "";
+	const birth = new Date(String(dob).slice(0, 10));
+	if (Number.isNaN(birth.getTime())) return "";
+	const now = new Date();
+	let years = now.getFullYear() - birth.getFullYear();
+	const m = now.getMonth() - birth.getMonth();
+	if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) years -= 1;
+	return `${years}y`;
+}
+
+const todayStr = () => new Date().toISOString().slice(0, 10);
+
+const contactDetails = computed(() => {
+	const p = drone.value?.profile || {};
+	const emp = p.name;
+	return [
+		{ label: "Mobile", value: p.cell_number || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Personal Email", value: p.personal_email || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Company Email", value: p.company_email || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Date of Birth", value: p.date_of_birth ? `${formatDate(p.date_of_birth)} (${ageFrom(p.date_of_birth)})` : "—" },
+		{ label: "Gender", value: p.gender || "—" },
+		{ label: "Marital Status", value: p.marital_status || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Blood Group", value: p.blood_group || "—", action: () => openDoc("Employee", emp) },
+	];
+});
+
+const employmentDetails = computed(() => {
+	const p = drone.value?.profile || {};
+	const emp = p.name;
+	return [
+		{ label: "Employment Type", value: p.employment_type || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Default Shift", value: p.default_shift || "—", action: p.default_shift ? () => openDoc("Shift Type", p.default_shift) : null },
+		{ label: "Joined", value: p.date_of_joining ? formatDate(p.date_of_joining) : "—", action: () => openDoc("Employee", emp) },
+		{ label: "Relieving Date", value: p.relieving_date ? formatDate(p.relieving_date) : "—", action: () => openDoc("Employee", emp) },
+		{ label: "Contract Ends", value: p.contract_end_date ? formatDate(p.contract_end_date) : "—", action: () => openDoc("Employee", emp) },
+		{ label: "Reports To", value: p.reports_to || "—", action: p.reports_to ? () => openDoc("Employee", p.reports_to) : null },
+		{ label: "Department", value: p.department || "—", action: () => openList("Employee", { department: p.department }) },
+	];
+});
+
+const familyDetails = computed(() => {
+	const p = drone.value?.profile || {};
+	const emp = p.name;
+	return [
+		{ label: "Father", value: p.father_name || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Father Occupation", value: p.father_occupation || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Mother", value: p.mother_name || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Mother Occupation", value: p.mother_occupation || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Spouse", value: p.spouse_name || "—", action: () => openDoc("Employee", emp) },
+		{ label: "Spouse DOB", value: p.spouse_date_of_birth ? formatDate(p.spouse_date_of_birth) : "—", action: () => openDoc("Employee", emp) },
+		{ label: "Anniversary", value: p.marriage_anniversary_date ? formatDate(p.marriage_anniversary_date) : "—", action: () => openDoc("Employee", emp) },
+		{ label: "Children", value: p.number_of_children ?? "—", action: () => openDoc("Employee", emp) },
+	];
+});
+
+const documentRows = computed(() => {
+	const p = drone.value?.profile || {};
+	const given = new Map((p.documents || []).map((d) => [d.document_type, d]));
+	return (p.required_documents || []).map((name) => {
+		const row = given.get(name);
+		const attached = !!(row && row.has_attachment);
+		return {
+			name,
+			status: attached ? row.status || "Submitted" : "Missing",
+			badge: attached ? row.status || "Submitted" : "Missing",
+			badgeClass: attached ? "dsd-badge-green" : "dsd-badge-gray",
+			color: attached ? "#10b981" : "#ef4444",
+		};
+	});
+});
+
+const documentSummary = computed(() => ({
+	present: documentRows.value.filter((r) => r.badge !== "Missing").length,
+	required: documentRows.value.length,
+}));
 
 const compactSpotlight = computed(() => {
 	const k = drone.value?.kpis || {};
+	const emp = drone.value?.profile?.name;
+	const att = (status) => () => openList("Attendance", { employee: emp, status });
 	return [
-		{ label: "Attendance", value: `${k.attendance_rate ?? 0}%`, hint: "of working days", mark: "✓", color: "#047857", tint: "#d1fae5" },
-		{ label: "Present days", value: k.present ?? 0, hint: `${k.late_entries ?? 0} late entries`, mark: "◉", color: "#0f766e", tint: "#ccfbf1" },
-		{ label: "Hours logged", value: k.total_hours ?? 0, hint: `avg ${k.avg_hours ?? 0}h / day`, mark: "◷", color: "#1d4ed8", tint: "#dbeafe" },
-		{ label: "Leave balance", value: (drone.value?.leaves || []).reduce((sum, l) => sum + (l.balance || 0), 0), hint: "days remaining", mark: "✈", color: "#7c3aed", tint: "#ede9fe" },
-		{ label: "On leave", value: k.on_leave ?? 0, hint: `${k.absent ?? 0} absent`, mark: "◔", color: "#b45309", tint: "#fef3c7" },
-		{ label: "Overtime", value: drone.value?.overtime?.overall_score ?? 0, hint: `${drone.value?.overtime?.total_minutes ?? 0} minutes`, mark: "＋", color: "#be123c", tint: "#ffe4e6" },
+		{ label: "Attendance", value: `${k.attendance_rate ?? 0}%`, hint: "of working days", mark: "✓", color: "#047857", tint: "#d1fae5", action: att("Present") },
+		{ label: "Present days", value: k.present ?? 0, hint: `${k.late_entries ?? 0} late entries`, mark: "◉", color: "#0f766e", tint: "#ccfbf1", action: att("Present") },
+		{ label: "Hours logged", value: k.total_hours ?? 0, hint: `avg ${k.avg_hours ?? 0}h / day`, mark: "◷", color: "#1d4ed8", tint: "#dbeafe", action: att("Present") },
+		{ label: "Leave balance", value: (drone.value?.leaves || []).reduce((sum, l) => sum + (l.balance || 0), 0), hint: "days remaining", mark: "✈", color: "#7c3aed", tint: "#ede9fe", action: () => openList("Leave Application", { employee: emp }) },
+		{ label: "On leave", value: k.on_leave ?? 0, hint: `${k.absent ?? 0} absent`, mark: "◔", color: "#b45309", tint: "#fef3c7", action: () => openList("Leave Application", { employee: emp }) },
+		{ label: "Overtime", value: drone.value?.overtime?.overall_score ?? 0, hint: `${drone.value?.overtime?.total_minutes ?? 0} minutes`, mark: "＋", color: "#be123c", tint: "#ffe4e6", action: () => openList("Overtime Request", { employee: emp }) },
 	];
 });
 
@@ -286,15 +551,17 @@ function openDoc(doctype, name) {
 
 const kpiCards = computed(() => {
 	const k = drone.value?.kpis || {};
+	const emp = drone.value?.profile?.name;
+	const att = (status) => () => openList("Attendance", { employee: emp, status });
 	return [
-		{ label: "Present", value: k.present, color: "#0f9d58" },
-		{ label: "Half day", value: k.half_day, color: "#b7791f" },
-		{ label: "Absent", value: k.absent, color: "#dc2626" },
-		{ label: "On leave", value: k.on_leave, color: "#2563eb" },
-		{ label: "Late", value: k.late_entries, color: "#b45309" },
-		{ label: "Early", value: k.early_exits, color: "#7c3aed" },
-		{ label: "Hours", value: k.total_hours, color: "#0f766e" },
-		{ label: "Attendance %", value: `${k.attendance_rate || 0}%`, color: "#1d4ed8" },
+		{ label: "Present", value: k.present, color: "#0f9d58", action: att("Present") },
+		{ label: "Half day", value: k.half_day, color: "#b7791f", action: att("Half Day") },
+		{ label: "Absent", value: k.absent, color: "#dc2626", action: att("Absent") },
+		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { employee: emp }) },
+		{ label: "Late", value: k.late_entries, color: "#b45309", action: () => openList("Attendance", { employee: emp, late_entry: 1 }) },
+		{ label: "Early", value: k.early_exits, color: "#7c3aed", action: () => openList("Attendance", { employee: emp, early_exit: 1 }) },
+		{ label: "Hours", value: k.total_hours, color: "#0f766e", action: att("Present") },
+		{ label: "Attendance %", value: `${k.attendance_rate || 0}%`, color: "#1d4ed8", action: att("Present") },
 	];
 });
 
@@ -303,9 +570,22 @@ const splitLegend = computed(() => {
 	Object.values(drone.value?.month_events || {}).forEach((ev) => {
 		counts[ev.status] = (counts[ev.status] || 0) + 1;
 	});
+	const emp = drone.value?.profile?.name;
+	const total = Math.max(1, Object.values(counts).reduce((s, v) => s + v, 0));
 	return Object.entries(counts)
 		.sort((a, b) => b[1] - a[1])
-		.map(([label, value]) => ({ label, value, color: statusColors[label] || fallbackColor }));
+		.map(([label, value]) => ({
+			label,
+			value,
+			pct: Math.round((value / total) * 100),
+			color: statusColors[label] || fallbackColor,
+			action:
+				label === "On Leave"
+					? () => openList("Leave Application", { employee: emp })
+					: label === "Holiday" || label === "Weekly Off"
+						? null
+						: () => openList("Attendance", { employee: emp, status: label }),
+		}));
 });
 const splitTotal = computed(() => splitLegend.value.reduce((sum, s) => sum + s.value, 0));
 const donutStyle = computed(() => {
@@ -320,29 +600,64 @@ const donutStyle = computed(() => {
 	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
 });
 
-const trend = computed(() => {
-	const months = Array.from({ length: 12 }, (_, i) => ({
-		label: new Date(2000, i, 1).toLocaleDateString("en", { month: "short" }),
-		present: 0,
-		leave: 0,
-		absent: 0,
-	}));
-	Object.entries(drone.value?.events || {}).forEach(([date, ev]) => {
-		const index = Number(date.slice(5, 7)) - 1;
-		if (!months[index]) return;
-		if (ev.status === "Present" || ev.status === "Work From Home") months[index].present++;
-		else if (ev.status === "On Leave") months[index].leave++;
-		else if (ev.status === "Absent") months[index].absent++;
+const monthlyDetail = computed(() => {
+	const buckets = Array.from({ length: 12 }, (_, i) => {
+		const first = new Date(2000, i, 1);
+		return {
+			month: i + 1,
+			label: first.toLocaleDateString("en", { month: "long" }),
+			short: first.toLocaleDateString("en", { month: "short" }),
+			present: 0,
+			leave: 0,
+			half: 0,
+			absent: 0,
+		};
 	});
-	const max = Math.max(1, ...months.flatMap((m) => [m.present, m.leave, m.absent]));
-	return months.map((m) => ({
-		...m,
-		present: (m.present / max) * 100,
-		leave: (m.leave / max) * 100,
-		absent: (m.absent / max) * 100,
-		title: `Present ${Math.round(m.present)}% · Leave ${Math.round(m.leave)}% · Absent ${Math.round(m.absent)}%`,
-	}));
+	Object.entries(drone.value?.events || {}).forEach(([dateStr, ev]) => {
+		const index = Number(dateStr.slice(5, 7)) - 1;
+		if (!buckets[index]) return;
+		if (ev.status === "Present" || ev.status === "Work From Home") buckets[index].present++;
+		else if (ev.status === "On Leave") buckets[index].leave++;
+		else if (ev.status === "Half Day") buckets[index].half++;
+		else if (ev.status === "Absent") buckets[index].absent++;
+	});
+	return buckets;
 });
+
+const trend = computed(() =>
+	monthlyDetail.value.map((b) => ({
+		...b,
+		title: `${b.present} present · ${b.leave} on leave · ${b.half} half · ${b.absent} absent`,
+	}))
+);
+
+const trendPoints = computed(() => {
+	const maxPresent = Math.max(1, ...monthlyDetail.value.map((b) => b.present));
+	return monthlyDetail.value.map((b, i) => {
+		const x = (i / 11) * 290 + 5;
+		const working = b.present + b.leave + b.half + b.absent;
+		const rate = working ? (b.present / working) * 100 : 0;
+		return { x, presentY: 135 - (b.present / maxPresent) * 120, rateY: 135 - (rate / 100) * 120 };
+	});
+});
+const trendPresentPoints = computed(() => trendPoints.value.map((p) => `${p.x},${p.presentY}`).join(" "));
+const trendRatePoints = computed(() => trendPoints.value.map((p) => `${p.x},${p.rateY}`).join(" "));
+const trendAreaPoints = computed(() => `5,135 ${trendPresentPoints.value} 295,135`);
+
+const monthlyStacks = computed(() =>
+	monthlyDetail.value.map((b) => {
+		const total = Math.max(1, b.present + b.leave + b.half + b.absent);
+		const pct = (v) => Math.round((v / total) * 100);
+		return {
+			...b,
+			presentPct: pct(b.present),
+			leavePct: pct(b.leave),
+			halfPct: pct(b.half),
+			absentPct: pct(b.absent),
+			title: `${b.present} present · ${b.leave} on leave · ${b.half} half day · ${b.absent} absent`,
+		};
+	})
+);
 
 const calendar = computed(() => {
 	const year = Number(selectedYear.value);
@@ -358,6 +673,10 @@ const calendar = computed(() => {
 			key,
 			class: statusClass(ev?.status),
 			title: ev ? `${ev.status}${ev.late ? " · Late" : ""}${ev.early ? " · Early" : ""}` : "—",
+			name: ev?.name,
+			doctype: ev?.doctype,
+			late: Boolean(ev?.late),
+			early: Boolean(ev?.early),
 		});
 	}
 	return cells;
@@ -365,35 +684,38 @@ const calendar = computed(() => {
 
 const allKpis = computed(() => {
 	const k = allEmployees.value?.kpis || {};
+	const date = allEmployees.value?.date;
 	return [
-		{ label: "Total", value: k.total_employees, color: "#1f2937" },
-		{ label: "Present", value: k.present, color: "#0f9d58" },
-		{ label: "On leave", value: k.on_leave, color: "#2563eb" },
-		{ label: "Absent", value: k.absent, color: "#dc2626" },
-		{ label: "Not marked", value: k.not_marked, color: "#9ca3af" },
-		{ label: "Departments", value: k.departments, color: "#7c3aed" },
+		{ label: "Total", value: k.total_employees, color: "#1f2937", action: () => openList("Employee", { status: "Active" }) },
+		{ label: "Present", value: k.present, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }) },
+		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }) },
+		{ label: "Absent", value: k.absent, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }) },
+		{ label: "Not marked", value: k.not_marked, color: "#9ca3af", action: () => openList("Attendance", { attendance_date: date }) },
+		{ label: "Departments", value: k.departments, color: "#7c3aed", action: () => openList("Department", {}) },
 	];
 });
 const allDistribution = computed(() => {
 	const k = allEmployees.value?.kpis || {};
+	const date = allEmployees.value?.date;
 	const total = k.total_employees || 1;
 	return [
-		{ label: "Present", value: k.present || 0, color: "#0f9d58" },
-		{ label: "On leave", value: k.on_leave || 0, color: "#2563eb" },
-		{ label: "Absent", value: k.absent || 0, color: "#dc2626" },
-		{ label: "Not marked", value: k.not_marked || 0, color: "#9ca3af" },
+		{ label: "Present", value: k.present || 0, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }) },
+		{ label: "On leave", value: k.on_leave || 0, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }) },
+		{ label: "Absent", value: k.absent || 0, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }) },
+		{ label: "Not marked", value: k.not_marked || 0, color: "#9ca3af", action: () => openList("Attendance", { attendance_date: date }) },
 	].map((s) => ({ ...s, pct: (s.value / total) * 100 }));
 });
 
 const dailyKpis = computed(() => {
 	const k = daily.value?.kpis || {};
+	const date = daily.value?.date;
 	return [
-		{ label: "Present", value: k.present, color: "#0f9d58" },
-		{ label: "On leave", value: k.on_leave, color: "#2563eb" },
-		{ label: "Absent", value: k.absent, color: "#dc2626" },
-		{ label: "Late", value: k.late_entries, color: "#b45309" },
-		{ label: "Early", value: k.early_exits, color: "#7c3aed" },
-		{ label: "Half day", value: k.half_day, color: "#d97706" },
+		{ label: "Present", value: k.present, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }) },
+		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }) },
+		{ label: "Absent", value: k.absent, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }) },
+		{ label: "Late", value: k.late_entries, color: "#b45309", action: () => openList("Attendance", { attendance_date: date, late_entry: 1 }) },
+		{ label: "Early", value: k.early_exits, color: "#7c3aed", action: () => openList("Attendance", { attendance_date: date, early_exit: 1 }) },
+		{ label: "Half day", value: k.half_day, color: "#d97706", action: () => openList("Attendance", { attendance_date: date, status: "Half Day" }) },
 	];
 });
 
@@ -457,65 +779,14 @@ watch([selectedEmployee, selectedYear, selectedMonth], loadAll);
 	color: var(--ink-gray-8, #1f2937);
 	font-size: 13px;
 }
-@media (max-width: 768px) {
-	.ecv { padding: 0.75rem; }
-	.ecv .dsd-filters .dsd-select { width: 100%; }
-	.ecv .dsd-filters .dsd-employee { width: 100%; }
-	.ecv-panels { grid-template-columns: 1fr; }
-}
 .ecv-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; align-items: flex-end; margin-bottom: 1rem; }
 .ecv-title { font-size: 20px; font-weight: 700; margin: 0; }
 .ecv-subtitle { font-size: 12px; color: var(--text-muted, #6b7280); margin: 4px 0 0; }
-.ecv-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-.ecv-label { font-size: 12px; font-weight: 600; }
-.ecv-employee-select { width: 240px; }
-.ecv-small-select { width: 110px; }
 .ecv-state { padding: 2rem; text-align: center; }
 .ecv-error { color: #dc2626; }
-.ecv-section { margin-bottom: 1.5rem; }
-.ecv-section-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem; }
-.ecv-section-title { font-size: 15px; font-weight: 700; margin: 0; }
-.ecv-section-sub { font-size: 12px; color: var(--text-muted, #6b7280); }
-.ecv-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.5rem; margin-bottom: 0.75rem; }
-.ecv-card { border: 1px solid var(--border-color, #e5e7eb); border-radius: 8px; padding: 0.75rem; background: var(--card-bg, #fff); }
-.ecv-kpi-label { font-size: 11px; color: var(--text-muted, #6b7280); }
-.ecv-kpi-value { font-size: 20px; font-weight: 700; }
-.ecv-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.75rem; }
-.ecv-panel-title { font-size: 13px; font-weight: 700; margin: 0 0 0.5rem; }
-.ecv-donut-row { display: flex; gap: 1rem; align-items: center; }
-.ecv-donut { width: 130px; height: 130px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
-.ecv-donut-hole { width: 78px; height: 78px; border-radius: 50%; background: var(--card-bg, #fff); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; }
-.ecv-legend { list-style: none; margin: 0; padding: 0; font-size: 12px; }
-.ecv-legend li { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-.ecv-legend i, .ecv-trend-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
-.ecv-trend { display: flex; align-items: flex-end; gap: 4px; height: 130px; }
-.ecv-trend-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; font-size: 10px; }
-.ecv-trend-bars { display: flex; align-items: flex-end; gap: 1px; height: 110px; width: 100%; justify-content: center; }
-.ecv-trend-bars i { width: 6px; border-radius: 2px 2px 0 0; display: block; }
-.ecv-trend-present, .ecv-trend-legend .ecv-trend-present { background: #0f9d58; }
-.ecv-trend-leave, .ecv-trend-legend .ecv-trend-leave { background: #2563eb; }
-.ecv-trend-absent, .ecv-trend-legend .ecv-trend-absent { background: #dc2626; }
-.ecv-trend-legend { display: flex; gap: 0.75rem; font-size: 11px; margin-top: 0.5rem; }
-.ecv-trend-legend span { display: flex; align-items: center; gap: 4px; }
-.ecv-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
-.ecv-cal-wd { font-size: 10px; text-align: center; color: var(--text-muted, #6b7280); }
-.ecv-day { aspect-ratio: 1; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; }
-.ecv-s-present { background: #d1fae5; color: #065f46; }
-.ecv-s-work-from-home { background: #a7f3d0; color: #065f46; }
-.ecv-s-half-day { background: #fef3c7; color: #92400e; }
-.ecv-s-on-leave { background: #bfdbfe; color: #1e40af; }
-.ecv-s-absent { background: #fecaca; color: #991b1b; }
-.ecv-s-holiday, .ecv-s-weekly-off { background: #e5e7eb; color: #4b5563; }
-.ecv-leaves { display: flex; flex-direction: column; gap: 0.75rem; }
-.ecv-leave-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
-.ecv-muted { font-size: 12px; color: var(--text-muted, #6b7280); }
-.ecv-dist-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 6px; font-size: 12px; }
-.ecv-dist-label { width: 90px; }
-.ecv-dist-track { flex: 1; height: 8px; border-radius: 4px; background: #e5e7eb; overflow: hidden; }
-.ecv-dist-track i { display: block; height: 100%; }
-.ecv-shifts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.ecv-badge { border: 1px solid var(--border-color, #e5e7eb); border-radius: 12px; padding: 2px 8px; font-size: 11px; }
-.ecv-links { display: flex; flex-wrap: wrap; gap: 1rem; padding-top: 0.5rem; }
-.ecv-links a { color: var(--primary, #2563eb); font-size: 13px; text-decoration: none; }
-.ecv-links a:hover { text-decoration: underline; }
+@media (max-width: 768px) {
+	.ecv { padding: 0.75rem; }
+	.ecv .dsd-filters .dsd-select { width: 100% !important; }
+	.ecv .dsd-filters .dsd-employee { width: 100% !important; }
+}
 </style>

@@ -75,33 +75,54 @@ def get_custom_fields() -> dict:
 				"label": "Father Name",
 			},
 			{
-				"fieldname": "father_occupation",
-				"fieldtype": "Data",
-				"insert_after": "father_name",
-				"label": "Father Occupation",
-			},
-			{
 				"fieldname": "mother_name",
 				"fieldtype": "Data",
-				"insert_after": "father_occupation",
+				"insert_after": "father_name",
 				"label": "Mother Name",
+			},
+			{
+				"fieldname": "ds_family_column_break",
+				"fieldtype": "Column Break",
+				"insert_after": "mother_name",
+			},
+			{
+				"fieldname": "father_occupation",
+				"fieldtype": "Data",
+				"insert_after": "ds_family_column_break",
+				"label": "Father Occupation",
 			},
 			{
 				"fieldname": "mother_occupation",
 				"fieldtype": "Data",
-				"insert_after": "mother_name",
+				"insert_after": "father_occupation",
 				"label": "Mother Occupation",
+			},
+			{
+				"fieldname": "ds_family_column_break_2",
+				"fieldtype": "Column Break",
+				"insert_after": "mother_occupation",
 			},
 			{
 				"fieldname": "spouse_name",
 				"fieldtype": "Data",
-				"insert_after": "mother_occupation",
+				"insert_after": "ds_family_column_break_2",
 				"label": "Spouse Name",
+			},
+			{
+				"fieldname": "number_of_children",
+				"fieldtype": "Int",
+				"insert_after": "spouse_name",
+				"label": "Number of Children",
+			},
+			{
+				"fieldname": "ds_family_column_break_3",
+				"fieldtype": "Column Break",
+				"insert_after": "number_of_children",
 			},
 			{
 				"fieldname": "spouse_date_of_birth",
 				"fieldtype": "Date",
-				"insert_after": "spouse_name",
+				"insert_after": "ds_family_column_break_3",
 				"label": "Spouse Date of Birth",
 			},
 			{
@@ -109,12 +130,6 @@ def get_custom_fields() -> dict:
 				"fieldtype": "Date",
 				"insert_after": "spouse_date_of_birth",
 				"label": "Marriage Anniversary Date",
-			},
-			{
-				"fieldname": "number_of_children",
-				"fieldtype": "Int",
-				"insert_after": "marriage_anniversary_date",
-				"label": "Number of Children",
 			},
 			{
 				"fieldname": "overtime_performance_section",
