@@ -78,7 +78,7 @@
 							title="Open Employee"
 							@click="openDoc('Employee', drone.profile?.name)"
 						>
-							📱 {{ drone.profile.cell_number }}
+							{{ drone.profile.cell_number }}
 						</span>
 						<span v-if="drone.profile?.date_of_joining" class="dsd-chip">
 							Joined {{ formatDate(drone.profile.date_of_joining) }}

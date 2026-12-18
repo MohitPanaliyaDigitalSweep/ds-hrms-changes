@@ -89,7 +89,7 @@
 							title="Open Employee"
 							@click="openDoc('Employee', data.profile.name)"
 						>
-							📱 {{ data.profile.cell_number }}
+							{{ data.profile.cell_number }}
 						</span>
 						<span v-if="data.profile.date_of_joining" class="dsd-chip">
 							Joined {{ formatDate(data.profile.date_of_joining) }}
