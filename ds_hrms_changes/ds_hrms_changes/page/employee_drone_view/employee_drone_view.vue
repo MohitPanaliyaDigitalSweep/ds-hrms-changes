@@ -55,7 +55,14 @@
 				<div class="dsd-hero-info">
 					<div class="dsd-hero-eyebrow">EMPLOYEE SNAPSHOT</div>
 					<div class="dsd-hero-name-row">
-						<h2 class="dsd-hero-name">{{ data.profile.employee_name }}</h2>
+						<h2
+							class="dsd-hero-name"
+							style="cursor: pointer"
+							title="Open Employee"
+							@click="openDoc('Employee', data.profile.name)"
+						>
+							{{ data.profile.employee_name }}
+						</h2>
 						<span
 							class="dsd-badge"
 							:class="data.profile.status === 'Active' ? 'dsd-badge-green' : 'dsd-badge-gray'"
@@ -75,6 +82,15 @@
 						<span v-if="data.profile.branch" class="dsd-chip">
 							{{ data.profile.branch }}
 						</span>
+						<span
+							v-if="data.profile.cell_number"
+							class="dsd-chip"
+							style="cursor: pointer"
+							title="Open Employee"
+							@click="openDoc('Employee', data.profile.name)"
+						>
+							📱 {{ data.profile.cell_number }}
+						</span>
 						<span v-if="data.profile.date_of_joining" class="dsd-chip">
 							Joined {{ formatDate(data.profile.date_of_joining) }}
 						</span>
@@ -83,11 +99,6 @@
 							Reports to {{ data.profile.reports_to }}
 						</span>
 					</div>
-				</div>
-				<div class="dsd-hero-actions">
-					<Button variant="outline" @click="openDoc('Employee', data.profile.name)">
-						Open Employee
-					</Button>
 				</div>
 			</section>
 
