@@ -224,23 +224,44 @@
 												</div>
 											</div>
 										</div>
-					<div class="dsd-panel">
-											<h3 class="dsd-panel-title">Selected month calendar</h3>
-											<div class="dsd-cal">
-												<div v-for="(wd, i) in weekdays" :key="i" class="dsd-cal-wd">{{ wd }}</div>
-												<div
-													v-for="cell in calendar"
-													:key="cell.key"
-													:class="['dsd-day', cell.class, { clickable: cell.name }]"
-													:title="cell.title"
-													@click="cell.name && openDoc(cell.doctype, cell.name)"
-												>
-													<span v-if="cell.day">{{ cell.day }}</span>
-													<span v-if="cell.late" class="dsd-dot dsd-dot-late"></span>
-													<span v-if="cell.early" class="dsd-dot dsd-dot-early"></span>
-												</div>
-											</div>
-										</div>
+					<div class="dsd-panel" style="grid-column: 1 / -1">
+						<h3 class="dsd-panel-title">Attendance calendar · {{ drone.year }} · {{ monthLabel }}</h3>
+						<div class="dsd-legend" style="margin-bottom: 0.75rem">
+							<span v-for="item in legend" :key="item.label" class="dsd-legend-item">
+								<i :class="['dsd-swatch', item.class]"></i>{{ item.label }}
+							</span>
+						</div>
+						<div class="dsd-months">
+							<div
+								v-for="month in months"
+								:key="month.label"
+								class="dsd-panel dsd-month"
+								:class="{ 'dsd-month-active': month.active }"
+							>
+								<h3
+									class="dsd-month-name"
+									:title="'Filter to ' + month.label"
+									@click="selectedMonth = String(month.month)"
+								>
+									{{ month.label }}
+								</h3>
+								<div class="dsd-cal">
+									<div v-for="(day, di) in weekdays" :key="di" class="dsd-cal-wd">{{ day }}</div>
+									<div
+										v-for="(cell, index) in month.cells"
+										:key="index"
+										:class="['dsd-day', cell.class, { clickable: cell.name }]"
+										:title="cell.title"
+										@click="cell.name && openDoc(cell.doctype, cell.name)"
+									>
+										<span v-if="cell.day">{{ cell.day }}</span>
+										<span v-if="cell.late" class="dsd-dot dsd-dot-late"></span>
+										<span v-if="cell.early" class="dsd-dot dsd-dot-early"></span>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
 				</div>
 			</section>
 
@@ -618,27 +639,64 @@ const monthlyStacks = computed(() =>
 	})
 );
 
-const calendar = computed(() => {
+const legend = [
+	{ label: "Present", class: statusClass("Present") },
+	{ label: "Half Day", class: statusClass("Half Day") },
+	{ label: "On Leave", class: statusClass("On Leave") },
+	{ label: "Absent", class: statusClass("Absent") },
+	{ label: "Holiday", class: statusClass("Holiday") },
+	{ label: "Weekly Off", class: statusClass("Weekly Off") },
+];
+
+function dayTitle(key, event) {
+	const date = new Date(`${key}T00:00:00`).toLocaleDateString("en", {
+		day: "numeric",
+		month: "short",
+		year: "numeric",
+	});
+	if (!event) return date;
+	const parts = [date, event.status];
+	if (event.leave_type) parts.push(event.leave_type);
+	if (event.in_time) parts.push(`In ${event.in_time}`);
+	if (event.out_time) parts.push(`Out ${event.out_time}`);
+	if (event.hours) parts.push(`${event.hours}h`);
+	if (event.late) parts.push("Late entry");
+	if (event.early) parts.push("Early exit");
+	return parts.join(" · ");
+}
+
+// Same 12-month calendar as Drone View (6 + 6), selected month highlighted.
+const months = computed(() => {
+	if (!drone.value) return [];
 	const year = Number(selectedYear.value);
-	const month = Number(selectedMonth.value) || new Date().getMonth() + 1;
-	const total = new Date(year, month, 0).getDate();
-	const offset = (new Date(year, month - 1, 1).getDay() + 6) % 7;
-	const cells = Array.from({ length: offset }, (_, i) => ({ key: `pad-${i}`, empty: true }));
-	for (let day = 1; day <= total; day++) {
-		const key = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-		const ev = drone.value?.events?.[key];
-		cells.push({
-			day,
-			key,
-			class: statusClass(ev?.status),
-			title: ev ? `${ev.status}${ev.late ? " · Late" : ""}${ev.early ? " · Early" : ""}` : "—",
-			name: ev?.name,
-			doctype: ev?.doctype,
-			late: Boolean(ev?.late),
-			early: Boolean(ev?.early),
-		});
-	}
-	return cells;
+	const lang = window.frappe?.boot?.lang || "en";
+	return Array.from({ length: 12 }, (_, monthIndex) => {
+		const first = new Date(year, monthIndex, 1);
+		const offset = (first.getDay() + 6) % 7;
+		const total = new Date(year, monthIndex + 1, 0).getDate();
+		const cells = [];
+		for (let i = 0; i < offset; i++) cells.push({ empty: true, class: "dsd-s-none" });
+		for (let day = 1; day <= total; day++) {
+			const key = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+			const event = drone.value.events[key];
+			cells.push({
+				day,
+				key,
+				class: statusClass(event?.status || "none"),
+				title: dayTitle(key, event),
+				late: Boolean(event?.late),
+				early: Boolean(event?.early),
+				name: event?.name,
+				doctype: event?.doctype,
+			});
+		}
+		return {
+			label: first.toLocaleDateString(lang, { month: "short" }),
+			month: monthIndex + 1,
+			active: !Number(selectedMonth.value) || Number(selectedMonth.value) === monthIndex + 1,
+			cells,
+		};
+	});
 });
 
 const allKpis = computed(() => {
