@@ -493,39 +493,44 @@ def ensure_biometric_user():
 
 
 def ensure_biometric_server_scripts():
-	"""Create the original Server Script records in the local site."""
-	import json
+    """Create the original Server Script records in the local site."""
+    import json
 
-	fixture = Path(frappe.get_app_path("ds_hrms_changes")) / "fixtures" / "biometric_server_scripts.json"
-	if not fixture.exists():
-		return
-	for values in json.loads(fixture.read_text()):
-		name = values.get("name")
-		if not name:
-			continue
-		if frappe.db.exists("Server Script", name):
-			doc = frappe.get_doc("Server Script", name)
-		else:
-			doc = frappe.get_doc(values)
-		doc.update(values)
-		doc.save(ignore_permissions=True)
+
+    fixture = Path(frappe.get_app_path("ds_hrms_changes")) / "fixtures" / "biometric_server_scripts.json"
+    if not fixture.exists():
+        return
+    for values in json.loads(fixture.read_text()):
+        name = values.get("name")
+        if not name:
+            continue
+        if frappe.db.exists("Server Script", name):
+            doc = frappe.get_doc("Server Script", name)
+            doc.update(values)
+            doc.save(ignore_permissions=True)
+        else:
+            doc = frappe.get_doc(values)
+            doc.insert(ignore_permissions=True)
+
+
 
 
 def ensure_fingerprint_webpage():
-	"""Ship the Fingerprint Registration web page with the custom app."""
-	import json
+    """Ship the Fingerprint Registration web page with the custom app."""
+    import json
 
-	fixture = Path(frappe.get_app_path("ds_hrms_changes")) / "fixtures" / "fingerprint_registration.json"
-	if not fixture.exists():
-		return
-	values = json.loads(fixture.read_text())
-	if frappe.db.exists("Web Page", values["name"]):
-		page = frappe.get_doc("Web Page", values["name"])
-	else:
-		page = frappe.get_doc(values)
-	page.update(values)
-	page.save(ignore_permissions=True)
 
+    fixture = Path(frappe.get_app_path("ds_hrms_changes")) / "fixtures" / "fingerprint_registration.json"
+    if not fixture.exists():
+        return
+    values = json.loads(fixture.read_text())
+    if frappe.db.exists("Web Page", values["name"]):
+        page = frappe.get_doc("Web Page", values["name"])
+        page.update(values)
+        page.save(ignore_permissions=True)
+    else:
+        page = frappe.get_doc(values)
+        page.insert(ignore_permissions=True)
 
 def add_biometric_navigation():
 	"""A Biometric Devices sidebar plus a dock entry on the HR dock."""
