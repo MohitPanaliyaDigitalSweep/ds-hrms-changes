@@ -13,7 +13,6 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 DASHBOARD_LABELS = {
-	"Employee Compact View",
 	"Employee Drone View",
 	"Daily Attendance Dashboard",
 	"All Employees Dashboard",
@@ -364,7 +363,6 @@ def add_sidebar_links():
 		{"type": "Section Break", "link_type": "DocType", "label": "Dashboards"},
 	)
 	for name, label, icon in (
-		("employee-compact-view", "Employee Compact View", "layout-dashboard"),
 		("employee-drone-view", "Employee Drone View", "layout-dashboard"),
 		("daily-attendance-dashboard", "Daily Attendance Dashboard", "calendar-days"),
 		("all-employees-dashboard", "All Employees Dashboard", "users"),
@@ -384,7 +382,6 @@ def add_sidebar_links():
 def ensure_compact_page_type():
 	"""The page JSON's type is not synced on migrate; set it so /desk/<page> mounts the island."""
 	for name in (
-		"employee-compact-view",
 		"employee-drone-view",
 		"daily-attendance-dashboard",
 		"all-employees-dashboard",
@@ -395,21 +392,32 @@ def ensure_compact_page_type():
 			frappe.db.set_value("Page", name, "type", "Frappe UI")
 
 
-def ensure_compact_dashboard():
-	"""The compact dashboard doc mounts the same island as its Page."""
+def remove_retired_compact_view():
+	"""Compact View was merged into Drone View; drop its leftover records.
+
+	Files are deleted in git, but Page/Dashboard/Sidebar rows created by
+	earlier setups survive on existing sites until cleaned up here.
+	"""
 	if frappe.db.exists("Dashboard", "Employee Compact View"):
-		return
-	frappe.get_doc(
-		{
-			"doctype": "Dashboard",
-			"dashboard_name": "Employee Compact View",
-			"module": "DS HRMS Changes",
-			# Standard Dashboards cannot be created outside developer mode, and
-			# this one only exists to mount the island beside its Page.
-			"is_standard": 0,
-			"custom_charts_copy": [],
-		}
-	).insert(ignore_permissions=True, ignore_mandatory=True)
+		frappe.delete_doc("Dashboard", "Employee Compact View", ignore_permissions=True)
+	if frappe.db.exists("Page", "employee-compact-view"):
+		frappe.delete_doc("Page", "employee-compact-view", ignore_permissions=True)
+	if frappe.db.exists("Sidebar", "Performance"):
+		sidebar = frappe.get_doc("Sidebar", "Performance")
+		rows = [
+			row
+			for row in sidebar.items
+			if not (
+				row.label == "Employee Compact View"
+				and row.link_type in ("Page", "Dashboard")
+				and row.link_to in ("employee-compact-view", "Employee Compact View")
+			)
+		]
+		if len(rows) != len(sidebar.items):
+			sidebar.items = rows
+			for index, row in enumerate(rows):
+				row.idx = index + 1
+			sidebar.save(ignore_permissions=True)
 
 
 def add_report_icons():
@@ -604,7 +612,7 @@ def install_setup():
 		create_ds_custom_fields()
 		ensure_employee_document_types()
 		ensure_compact_page_type()
-		ensure_compact_dashboard()
+		remove_retired_compact_view()
 		add_sidebar_links()
 		add_report_icons()
 		add_biometric_navigation()

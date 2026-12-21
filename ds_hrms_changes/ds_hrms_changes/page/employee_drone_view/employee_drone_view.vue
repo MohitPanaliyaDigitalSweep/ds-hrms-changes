@@ -30,11 +30,11 @@
 					v-model="selectedMonth"
 					class="dsd-select"
 				/>
-				<Button @click="load" :loading="loading">Refresh</Button>
+				<button class="dsd-btn" :disabled="loading" @click="load">{{ loading ? "Refreshing…" : "Refresh" }}</button>
 			</div>
 		</header>
 
-		<div v-if="loading && !data" class="drv-state"><LoadingIndicator /></div>
+		<div v-if="loading && !data" class="drv-state dsd-spinner-wrap"><div class="dsd-spinner"></div><span>Loading…</span></div>
 		<div v-else-if="error" class="drv-state drv-error">{{ error }}</div>
 
 		<template v-else-if="data">
@@ -322,7 +322,7 @@
 				<section class="dsd-section">
 					<div class="dsd-section-head">
 						<h2 class="dsd-section-title">Manual Attendance CheckIn Requests</h2>
-						<Button variant="solid" @click="newManualRequest">New Request</Button>
+						<button class="dsd-btn dsd-btn-solid" @click="newManualRequest">New Request</button>
 					</div>
 					<div class="dsd-panel">
 						<div class="dsd-manual-top">
@@ -477,15 +477,100 @@
 					</div>
 				</div>
 			</section>
+
+			<!-- All employees (merged from Compact View) -->
+			<section class="dsd-section" v-if="allEmployees">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">All employees · {{ allEmployees.date }}</h2>
+					<span class="dsd-section-sub">{{ allEmployees.kpis?.total_employees }} employees</span>
+				</div>
+				<div class="dsd-kpis">
+					<component
+						:is="k.href ? 'a' : 'div'"
+						v-for="k in allKpis"
+						:key="k.label"
+						:href="k.href"
+						class="dsd-kpi"
+						:class="{ 'dsd-kpi-clickable': k.href || k.action }"
+						:title="k.href || k.action ? 'Click to view records' : ''"
+						@click="!k.href && k.action && k.action()"
+					>
+						<div class="dsd-kpi-label">{{ k.label }}</div>
+						<div class="dsd-kpi-value" :style="{ color: k.color }">{{ k.value }}</div>
+					</component>
+				</div>
+				<div class="dsd-panel">
+					<h3 class="dsd-panel-title">Today's status distribution</h3>
+					<div>
+						<component
+							:is="s.href ? 'a' : 'div'"
+							v-for="s in allDistribution"
+							:key="s.label"
+							:href="s.href"
+							class="dsd-dist-row"
+							:class="{ 'dsd-kpi-clickable': s.href || s.action }"
+							:title="s.href || s.action ? 'Click to view records' : ''"
+							style="cursor: pointer; text-decoration: none; color: inherit"
+							@click="!s.href && s.action && s.action()"
+						>
+							<span class="dsd-dist-label">{{ s.label }}</span>
+							<div class="dsd-dist-track"><i :style="{ width: s.pct + '%', background: s.color }"></i></div>
+							<b>{{ s.value }}</b>
+						</component>
+					</div>
+				</div>
+			</section>
+
+			<!-- Daily attendance (merged from Compact View) -->
+			<section class="dsd-section" v-if="daily">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">Daily attendance · {{ daily.date }}</h2>
+					<span class="dsd-section-sub">{{ daily.kpis?.present }} present today</span>
+				</div>
+				<div class="dsd-kpis">
+					<component
+						:is="k.href ? 'a' : 'div'"
+						v-for="k in dailyKpis"
+						:key="k.label"
+						:href="k.href"
+						class="dsd-kpi"
+						:class="{ 'dsd-kpi-clickable': k.href || k.action }"
+						:title="k.href || k.action ? 'Click to view records' : ''"
+						@click="!k.href && k.action && k.action()"
+					>
+						<div class="dsd-kpi-label">{{ k.label }}</div>
+						<div class="dsd-kpi-value" :style="{ color: k.color }">{{ k.value }}</div>
+					</component>
+				</div>
+				<div class="dsd-panel" v-if="daily.shifts?.length">
+					<h3 class="dsd-panel-title">Shifts</h3>
+					<div style="display: flex; flex-wrap: wrap; gap: 0.5rem">
+						<a
+							v-for="s in daily.shifts"
+							:key="s.name"
+							:href="listUrl('Shift Assignment', { shift_type: s.name })"
+							class="dsd-badge dsd-badge-blue"
+							style="cursor: pointer; padding: 3px 10px; text-decoration: none"
+							title="View shift assignments"
+						>
+							{{ s.name }}
+						</a>
+					</div>
+				</div>
+			</section>
 		</template>
 	</div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
-import { Button, LoadingIndicator, Select } from "frappe-ui";
+import { Select } from "frappe-ui";
 
 const API = "ds_hrms_changes.api.employee_drone_view";
+const DASH_API = "ds_hrms_changes.api.employee_dashboards";
+
+const allEmployees = ref(null);
+const daily = ref(null);
 
 const employees = ref([]);
 const years = ref([]);
@@ -623,16 +708,16 @@ const kpis = computed(() => {
 		{
 			label: "Late entries",
 			value: k.late_entries ?? 0,
-			hint: "from attendance flags",
+			hint: "check-in punches",
 			color: "#b45309",
-			action: () => openList("Attendance", { employee: emp, late_entry: 1 }), href: listUrl("Attendance", { employee: emp, late_entry: 1 }),
+			action: () => openList("Employee Checkin", { employee: emp, log_type: "IN" }), href: listUrl("Employee Checkin", { employee: emp, log_type: "IN" }),
 		},
 		{
 			label: "Early exits",
 			value: k.early_exits ?? 0,
-			hint: "from attendance flags",
+			hint: "check-out punches",
 			color: "#7c3aed",
-			action: () => openList("Attendance", { employee: emp, early_exit: 1 }), href: listUrl("Attendance", { employee: emp, early_exit: 1 }),
+			action: () => openList("Employee Checkin", { employee: emp, log_type: "OUT" }), href: listUrl("Employee Checkin", { employee: emp, log_type: "OUT" }),
 		},
 		{
 			label: "Avg in time",
@@ -723,7 +808,7 @@ const spotlight = computed(() => {
 			mark: "◔",
 			color: "#b45309",
 			tint: "#fef3c7",
-			action: () => openList("Attendance", { employee: emp, late_entry: 1 }), href: listUrl("Attendance", { employee: emp, late_entry: 1 }),
+			action: () => openList("Employee Checkin", { employee: emp, log_type: "IN" }), href: listUrl("Employee Checkin", { employee: emp, log_type: "IN" }),
 		},
 		{
 			label: "Overtime",
@@ -1026,16 +1111,60 @@ function newManualRequest() {
 	});
 }
 
+const allKpis = computed(() => {
+	const k = allEmployees.value?.kpis || {};
+	const date = allEmployees.value?.date;
+	return [
+		{ label: "Total", value: k.total_employees, color: "#1f2937", action: () => openList("Employee", { status: "Active" }), href: listUrl("Employee", { status: "Active" }) },
+		{ label: "Present", value: k.present, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }), href: listUrl("Attendance", { attendance_date: date, status: "Present" }) },
+		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }), href: listUrl("Leave Application", { status: "Approved" }) },
+		{ label: "Absent", value: k.absent, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }), href: listUrl("Attendance", { attendance_date: date, status: "Absent" }) },
+		{ label: "Not marked", value: k.not_marked, color: "#9ca3af", action: () => openList("Attendance", { attendance_date: date }), href: listUrl("Attendance", { attendance_date: date }) },
+		{ label: "Departments", value: k.departments, color: "#7c3aed", action: () => openList("Department", {}), href: listUrl("Department", {}) },
+	];
+});
+const allDistribution = computed(() => {
+	const k = allEmployees.value?.kpis || {};
+	const date = allEmployees.value?.date;
+	const total = k.total_employees || 1;
+	return [
+		{ label: "Present", value: k.present || 0, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }), href: listUrl("Attendance", { attendance_date: date, status: "Present" }) },
+		{ label: "On leave", value: k.on_leave || 0, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }), href: listUrl("Leave Application", { status: "Approved" }) },
+		{ label: "Absent", value: k.absent || 0, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }), href: listUrl("Attendance", { attendance_date: date, status: "Absent" }) },
+		{ label: "Not marked", value: k.not_marked || 0, color: "#9ca3af", action: () => openList("Attendance", { attendance_date: date }), href: listUrl("Attendance", { attendance_date: date }) },
+	].map((s) => ({ ...s, pct: (s.value / total) * 100 }));
+});
+
+const dailyKpis = computed(() => {
+	const k = daily.value?.kpis || {};
+	const date = daily.value?.date;
+	return [
+		{ label: "Present", value: k.present, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }), href: listUrl("Attendance", { attendance_date: date, status: "Present" }) },
+		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }), href: listUrl("Leave Application", { status: "Approved" }) },
+		{ label: "Absent", value: k.absent, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }), href: listUrl("Attendance", { attendance_date: date, status: "Absent" }) },
+		{ label: "Late", value: k.late_entries, color: "#b45309", action: () => openList("Employee Checkin", { log_type: "IN" }), href: listUrl("Employee Checkin", { log_type: "IN" }) },
+		{ label: "Early", value: k.early_exits, color: "#7c3aed", action: () => openList("Employee Checkin", { log_type: "OUT" }), href: listUrl("Employee Checkin", { log_type: "OUT" }) },
+		{ label: "Half day", value: k.half_day, color: "#d97706", action: () => openList("Attendance", { attendance_date: date, status: "Half Day" }), href: listUrl("Attendance", { attendance_date: date, status: "Half Day" }) },
+	];
+});
+
 async function load() {
 	if (!selectedEmployee.value || !selectedYear.value) return;
 	loading.value = true;
 	error.value = "";
 	try {
-		data.value = await window.frappe.xcall(`${API}.get_drone_view`, {
-			employee: selectedEmployee.value,
-			year: Number(selectedYear.value),
-			month: Number(selectedMonth.value),
-		});
+		const [droneData, allData, dailyData] = await Promise.all([
+			window.frappe.xcall(`${API}.get_drone_view`, {
+				employee: selectedEmployee.value,
+				year: Number(selectedYear.value),
+				month: Number(selectedMonth.value),
+			}),
+			window.frappe.xcall(`${DASH_API}.get_all_employees_dashboard`).catch(() => null),
+			window.frappe.xcall(`${DASH_API}.get_daily_dashboard`).catch(() => null),
+		]);
+		data.value = droneData;
+		allEmployees.value = allData;
+		daily.value = dailyData;
 	} catch (e) {
 		error.value = e?.message || "Could not load the dashboard";
 		data.value = null;

@@ -17,11 +17,11 @@
 					class="dsd-date"
 					@update:model-value="load"
 				/>
-				<Button @click="load" :loading="loading">Refresh</Button>
+				<button class="dsd-btn" :disabled="loading" @click="load">{{ loading ? "Refreshing…" : "Refresh" }}</button>
 			</div>
 		</header>
 
-		<div v-if="loading && !data" class="dd-state"><LoadingIndicator /></div>
+		<div v-if="loading && !data" class="dsd-spinner-wrap"><div class="dsd-spinner"></div><span>Loading…</span></div>
 		<div v-else-if="error" class="dd-state dd-error">{{ error }}</div>
 
 		<template v-else-if="data">
@@ -49,7 +49,7 @@
 					</div>
 				</div>
 				<div class="dsd-hero-actions">
-					<Button variant="outline" @click="load">Refresh</Button>
+					<button class="dsd-btn" @click="load">Refresh</button>
 				</div>
 			</section>
 
@@ -67,14 +67,14 @@
 			<div class="dd-visual-grid">
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">Today's status mix</h3>
-					<div class="dd-mix">
+					<div class="dsd-donut-row">
 						<div class="dsd-donut" :style="{ background: dailyDonutStyle }">
 							<div class="dsd-donut-hole">
 								<b>{{ dailyMixTotal }}</b><span>employees</span>
 							</div>
 						</div>
-						<div class="dd-mix-legend">
-							<div v-for="part in dailyMix" :key="part.label" class="dd-mix-row">
+						<div class="dsd-mix-legend">
+							<div v-for="part in dailyMix" :key="part.label" class="dsd-mix-row">
 								<i :style="{ background: part.color }"></i>
 								<span>{{ part.label }}</span><b>{{ part.value }}</b>
 							</div>
@@ -83,45 +83,45 @@
 				</section>
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">Upcoming leave</h3>
-					<div class="dd-upcoming">
-						<div class="dd-upcoming-stat">
+					<div class="dsd-upcoming">
+						<div class="dsd-upcoming-stat">
 							<span>Today</span><b>{{ data.kpis?.on_leave ?? 0 }}</b>
 						</div>
-						<div class="dd-upcoming-stat">
+						<div class="dsd-upcoming-stat">
 							<span>Next 7 days</span><b>{{ data.kpis?.on_leave_next_week ?? 0 }}</b>
 						</div>
-						<div class="dd-upcoming-stat">
+						<div class="dsd-upcoming-stat">
 							<span>Pending requests</span><b>{{ data.requests?.length ?? 0 }}</b>
 						</div>
 					</div>
 				</section>
 			</div>
 
-			<section class="dd-section">
-				<h2 class="dd-section-title">All statistics · {{ formatDate(data.date) }}</h2>
-				<div class="dd-kpi-grid">
+			<section class="dsd-section">
+				<h2 class="dsd-section-title">All statistics · {{ formatDate(data.date) }}</h2>
+				<div class="dsd-kpis">
 					<div
 						v-for="kpi in kpis"
 						:key="kpi.label"
-						class="dd-card dd-kpi dd-kpi-clickable"
+						class="dsd-kpi dsd-kpi-clickable"
 						@click="showDetail(kpi)"
 					>
-						<div class="dd-kpi-label">{{ kpi.label }}</div>
-						<div class="dd-kpi-value" :style="{ color: kpi.color }">
+						<div class="dsd-kpi-label">{{ kpi.label }}</div>
+						<div class="dsd-kpi-value" :style="{ color: kpi.color }">
 							{{ kpi.value }}
 						</div>
-						<div class="dd-kpi-hint">{{ kpi.hint }}</div>
+						<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
 					</div>
 				</div>
 			</section>
 
-			<section v-if="activeKpi" class="dd-section dd-detail">
-				<div class="dd-heading">
-					<h2 class="dd-section-title">{{ activeKpi.label }} · details</h2>
-					<Button variant="ghost" @click="activeKpi = null">Close</Button>
+			<section v-if="activeKpi" class="dsd-section">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">{{ activeKpi.label }} · details</h2>
+					<button class="dsd-btn dsd-btn-ghost" @click="activeKpi = null">Close</button>
 				</div>
-				<div class="dd-card dd-table-wrap">
-					<table class="dd-table">
+				<div class="dsd-panel dsd-table-wrap">
+					<table class="dsd-table">
 						<thead>
 							<tr>
 								<th>Employee</th>
@@ -135,12 +135,12 @@
 							<tr
 								v-for="row in detailRows"
 								:key="row.key"
-								class="dd-row"
+								class="dsd-row-clickable"
 								@click="openDetailRow(row)"
 							>
 								<td>
 									{{ row.employee_name }}
-									<span class="dd-muted">{{ row.employee }}</span>
+									<span class="dsd-muted">{{ row.employee }}</span>
 								</td>
 								<td>{{ row.designation || "—" }}</td>
 								<td>{{ row.department || "—" }}</td>
@@ -148,7 +148,7 @@
 								<td>{{ row.detail || "—" }}</td>
 							</tr>
 							<tr v-if="!detailRows.length">
-								<td colspan="5" class="dd-muted">
+								<td colspan="5" class="dsd-muted">
 									Nothing to show for this card.
 								</td>
 							</tr>
@@ -157,15 +157,15 @@
 				</div>
 			</section>
 
-			<section class="dd-section">
-				<div class="dd-heading">
-					<h2 class="dd-section-title">Pending manual attendance requests</h2>
-					<span v-if="data.requests.length" class="dd-count">{{
+			<section class="dsd-section">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">Pending manual attendance requests</h2>
+					<span v-if="data.requests.length" class="dsd-section-sub">{{
 						data.requests.length
 					}}</span>
 				</div>
-				<div v-if="data.requests.length" class="dd-card dd-table-wrap">
-					<table class="dd-table">
+				<div v-if="data.requests.length" class="dsd-panel dsd-table-wrap">
+					<table class="dsd-table">
 						<thead>
 							<tr>
 								<th>Employee</th>
@@ -181,42 +181,34 @@
 							<tr v-for="request in data.requests" :key="request.name">
 								<td>
 									{{ request.employee_name }}
-									<span class="dd-muted">{{ request.employee }}</span>
+									<span class="dsd-muted">{{ request.employee }}</span>
 								</td>
 								<td>{{ formatDate(request.date) }}</td>
 								<td>{{ request.check_in }}</td>
 								<td>{{ request.check_out }}</td>
 								<td>{{ request.reason }}</td>
 								<td>
-									<Badge
-										v-if="request.override_monthly_limit"
-										theme="purple"
-										variant="subtle"
-									>
-										HR override
-									</Badge>
-									<span v-else class="dd-muted">—</span>
+									<span v-if="request.override_monthly_limit" class="dsd-badge dsd-badge-purple">HR override</span>
+									<span v-else class="dsd-muted">—</span>
 								</td>
-								<td class="dd-actions">
-									<Button variant="solid" @click="action(request, 'approve')"
-										>Approve</Button
-									>
-									<Button @click="action(request, 'reject')">Reject</Button>
+								<td class="dsd-actions">
+									<button class="dsd-btn dsd-btn-solid" @click="action(request, 'approve')">Approve</button>
+									<button class="dsd-btn" @click="action(request, 'reject')">Reject</button>
 								</td>
 							</tr>
 						</tbody>
 					</table>
 				</div>
-				<div v-else class="dd-card dd-empty">No requests awaiting approval.</div>
+				<div v-else class="dsd-panel dsd-empty">No requests awaiting approval.</div>
 			</section>
 
-			<section class="dd-section">
-				<div class="dd-heading">
-					<h2 class="dd-section-title">On leave today</h2>
-					<span class="dd-count">{{ data.on_leave_today.length }}</span>
+			<section class="dsd-section">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">On leave today</h2>
+					<span class="dsd-section-sub">{{ data.on_leave_today.length }}</span>
 				</div>
-				<div v-if="data.on_leave_today.length" class="dd-card dd-table-wrap">
-					<table class="dd-table">
+				<div v-if="data.on_leave_today.length" class="dsd-panel dsd-table-wrap">
+					<table class="dsd-table">
 						<thead>
 							<tr>
 								<th>Employee</th>
@@ -229,35 +221,35 @@
 							<tr v-for="leave in data.on_leave_today" :key="leave.employee">
 								<td>
 									{{ leave.employee_name }}
-									<span class="dd-muted">{{ leave.employee }}</span>
+									<span class="dsd-muted">{{ leave.employee }}</span>
 								</td>
 								<td>{{ leave.leave_type || "—" }}</td>
 								<td>{{ leave.source }}</td>
 								<td>
 									<span
 										v-if="leave.leave_application"
-										class="dd-link"
+										class="dsd-mix-row clickable" style="color:#2563eb"
 										@click="
 											openDoc('Leave Application', leave.leave_application)
 										"
 										>View request</span
 									>
-									<span v-else class="dd-muted">—</span>
+									<span v-else class="dsd-muted">—</span>
 								</td>
 							</tr>
 						</tbody>
 					</table>
 				</div>
-				<div v-else class="dd-card dd-empty">No one is on leave today.</div>
+				<div v-else class="dsd-panel dsd-empty">No one is on leave today.</div>
 			</section>
 
-			<section class="dd-section">
-				<div class="dd-heading">
-					<h2 class="dd-section-title">On leave next 7 days</h2>
-					<span class="dd-count">{{ data.on_leave_next_week.length }}</span>
+			<section class="dsd-section">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">On leave next 7 days</h2>
+					<span class="dsd-section-sub">{{ data.on_leave_next_week.length }}</span>
 				</div>
-				<div v-if="data.on_leave_next_week.length" class="dd-card dd-table-wrap">
-					<table class="dd-table">
+				<div v-if="data.on_leave_next_week.length" class="dsd-panel dsd-table-wrap">
+					<table class="dsd-table">
 						<thead>
 							<tr>
 								<th>Employee</th>
@@ -271,12 +263,12 @@
 							<tr
 								v-for="leave in data.on_leave_next_week"
 								:key="leave.name"
-								class="dd-row"
+								class="dsd-row-clickable"
 								@click="openDoc('Leave Application', leave.name)"
 							>
 								<td>
 									{{ leave.employee_name }}
-									<span class="dd-muted">{{ leave.employee }}</span>
+									<span class="dsd-muted">{{ leave.employee }}</span>
 								</td>
 								<td>{{ leave.leave_type }}</td>
 								<td>{{ formatDate(leave.from_date) }}</td>
@@ -286,32 +278,32 @@
 						</tbody>
 					</table>
 				</div>
-				<div v-else class="dd-card dd-empty">No approved leave in the next 7 days.</div>
+				<div v-else class="dsd-panel dsd-empty">No approved leave in the next 7 days.</div>
 			</section>
 
-			<section class="dd-section">
-				<div class="dd-heading">
-					<h2 class="dd-section-title">
+			<section class="dsd-section">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">
 						Shifts &amp; holidays · {{ formatDate(data.date) }}
 					</h2>
 					<div class="dd-chips">
-						<span v-for="shift in data.shifts" :key="shift.shift" class="dd-chip">
+						<span v-for="shift in data.shifts" :key="shift.shift" class="dsd-badge dsd-badge-blue">
 							{{ shift.shift }} · {{ shift.count }}
 						</span>
-						<span class="dd-chip dd-chip-holiday"
+						<span class="dsd-badge dsd-badge-gray"
 							>{{ data.kpis.holidays }} on holiday / weekly off</span
 						>
 					</div>
 				</div>
 			</section>
 
-			<section class="dd-section">
-				<div class="dd-heading">
-					<h2 class="dd-section-title">Employee-wise attendance</h2>
-					<span class="dd-count">{{ filteredEmployees.length }} employees</span>
+			<section class="dsd-section">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">Employee-wise attendance</h2>
+					<span class="dsd-section-sub">{{ filteredEmployees.length }} employees</span>
 				</div>
-				<div class="dd-card dd-table-wrap">
-					<table class="dd-table">
+				<div class="dsd-panel dsd-table-wrap">
+					<table class="dsd-table">
 						<thead>
 							<tr>
 								<th>Employee</th>
@@ -331,27 +323,23 @@
 							<tr
 								v-for="emp in filteredEmployees"
 								:key="emp.name"
-								class="dd-row"
+								class="dsd-row-clickable"
 								@click="openDrone(emp.name)"
 							>
-								<td class="dd-employee">
-									<Avatar
-										:image="emp.image"
-										:label="emp.employee_name"
-										size="sm"
-									/>
+								<td class="dsd-emp-cell">
+									<span class="dsd-avatar-sm"><img v-if="emp.image" :src="emp.image" :alt="emp.employee_name" /><span v-else>{{ initials(emp.employee_name) }}</span></span>
 									<span>
 										{{ emp.employee_name }}
-										<span class="dd-muted">{{ emp.name }}</span>
+										<span class="dsd-muted">{{ emp.name }}</span>
 									</span>
 								</td>
 								<td>{{ emp.designation }}</td>
 								<td>{{ emp.department }}</td>
 								<td>{{ emp.shift || "—" }}</td>
 								<td>
-									<Badge variant="subtle" :theme="statusTheme(emp.status)">{{
+									<span class="dsd-badge" :class="statusBadgeClass(emp.status)">{{
 										emp.status
-									}}</Badge>
+									}}</span>
 								</td>
 								<td>{{ emp.in_time || "—" }}</td>
 								<td>{{ emp.out_time || "—" }}</td>
@@ -359,13 +347,13 @@
 								<td>{{ emp.check_out || "—" }}</td>
 								<td>{{ emp.working_hours || "—" }}</td>
 								<td>
-									<span v-if="emp.late_entry" class="dd-flag dd-flag-late"
+									<span v-if="emp.late_entry" class="dsd-flag dsd-flag-late"
 										>Late</span
 									>
-									<span v-if="emp.early_exit" class="dd-flag dd-flag-early"
+									<span v-if="emp.early_exit" class="dsd-flag dsd-flag-early"
 										>Early</span
 									>
-									<span v-if="emp.holiday" class="dd-flag">{{
+									<span v-if="emp.holiday" class="dsd-flag">{{
 										emp.holiday
 									}}</span>
 								</td>
@@ -380,7 +368,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { Avatar, Badge, Button, DatePicker, LoadingIndicator } from "frappe-ui";
+import { DatePicker } from "frappe-ui";
 
 const API = "ds_hrms_changes.api.employee_dashboards";
 const date = ref(new Date().toISOString().slice(0, 10));
@@ -613,19 +601,29 @@ function formatDate(value) {
 	return `${d} ${new Date(y, m - 1, 1).toLocaleDateString("en", { month: "short" })} ${y}`;
 }
 
-function statusTheme(status) {
+function statusBadgeClass(status) {
 	return (
 		{
-			Present: "green",
-			"Work From Home": "green",
-			"Half Day": "orange",
-			"On Leave": "blue",
-			Absent: "red",
-			Holiday: "gray",
-			"Weekly Off": "gray",
-			"Not Marked": "gray",
-		}[status] || "gray"
+			Present: "dsd-badge-green",
+			"Work From Home": "dsd-badge-green",
+			"Half Day": "dsd-badge-amber",
+			"On Leave": "dsd-badge-blue",
+			Absent: "dsd-badge-red",
+			Holiday: "dsd-badge-gray",
+			"Weekly Off": "dsd-badge-gray",
+			"Not Marked": "dsd-badge-gray",
+		}[status] || "dsd-badge-gray"
 	);
+}
+
+function initials(name) {
+	return String(name || "?")
+		.trim()
+		.split(/\s+/)
+		.slice(0, 2)
+		.map((part) => part[0])
+		.join("")
+		.toUpperCase();
 }
 
 function openDoc(doctype, name) {
@@ -661,270 +659,46 @@ onMounted(load);
 
 <style src="../dashboard-ui.css"></style>
 <style scoped>
-.dd-hero-date-wrap {
-	flex: 0 0 auto;
-}
+.dd-hero-date-wrap { flex: 0 0 auto; }
 .dd-hero-date {
-	width: 112px;
-	height: 112px;
+	width: 112px; height: 112px;
 	border: 4px solid rgb(255 255 255 / 85%);
 	border-radius: 50%;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
+	display: flex; flex-direction: column; align-items: center; justify-content: center;
 	background: rgb(255 255 255 / 16%);
 	box-shadow: 0 10px 24px rgb(2 6 23 / 28%);
 }
-.dd-hero-date b {
-	font-size: 42px;
-	line-height: 0.95;
-}
-.dd-hero-date span {
-	font-size: 12px;
-	letter-spacing: 0.14em;
-	opacity: 0.9;
-}
-.dd-visual-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-	gap: 0.75rem;
-	margin-bottom: 1rem;
-}
-.dd-mix,
-.dd-mix-legend {
-	display: flex;
-	align-items: center;
-	gap: 1rem;
-}
-.dd-mix-legend {
-	flex: 1;
-	flex-direction: column;
-	align-items: stretch;
-	gap: 4px;
-	font-size: 11px;
-}
-.dd-mix-row {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-}
-.dd-mix-row i {
-	width: 9px;
-	height: 9px;
-	border-radius: 2px;
-}
-.dd-mix-row span {
-	flex: 1;
-}
-.dd-upcoming {
-	display: flex;
-	gap: 0.75rem;
-	flex-wrap: wrap;
-}
-.dd-upcoming-stat {
-	flex: 1;
-	min-width: 90px;
-	border-radius: 10px;
-	padding: 0.75rem;
-	background: var(--surface-gray-2, #f8fafc);
-}
-.dd-upcoming-stat span {
-	display: block;
-	font-size: 11px;
-	color: var(--ink-gray-6, #6b7280);
-}
-.dd-upcoming-stat b {
-	font-size: 24px;
-}
+.dd-hero-date b { font-size: 42px; line-height: 0.95; }
+.dd-hero-date span { font-size: 12px; letter-spacing: 0.14em; opacity: 0.9; }
 .dd {
-	box-sizing: border-box;
-	height: 100%;
-	min-height: 0;
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	padding: 1.25rem;
-	color: var(--ink-gray-8, #1f2937);
-	font-size: 13px;
+	box-sizing: border-box; height: 100%; min-height: 0;
+	overflow-y: auto; overscroll-behavior: contain;
+	padding: 1.25rem; color: var(--ink-gray-8, #1f2937); font-size: 13px;
 }
 .dd-header {
-	position: sticky;
-	top: -1.25rem;
-	z-index: 10;
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-end;
-	justify-content: space-between;
-	gap: 1rem;
-	margin: -1.25rem 0 1rem;
-	padding: 1.25rem 0 0.75rem;
+	position: sticky; top: -1.25rem; z-index: 10;
+	display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+	gap: 1rem; margin: -1.25rem 0 1rem; padding: 1.25rem 0 0.75rem;
 	background: var(--surface-modal, #fff);
 	box-shadow: 0 1px 0 var(--outline-gray-3, #e5e7eb);
 }
-.dd-title {
-	font-size: 20px;
-	font-weight: 700;
-	margin: 0;
+.dd-title { font-size: 20px; font-weight: 700; margin: 0; }
+.dd-subtitle { margin: 4px 0 0; color: var(--ink-gray-6, #6b7280); }
+.dd-state { padding: 3rem; text-align: center; }
+.dd-error { color: #b91c1c; }
+.dd-visual-grid {
+	display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 0.75rem; margin-bottom: 1rem;
 }
-.dd-subtitle {
-	margin: 4px 0 0;
-	color: var(--ink-gray-6, #6b7280);
-}
-.dd-filters {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 0.5rem;
-}
-.dd-kpi-clickable {
-	cursor: pointer;
-	transition: border-color 120ms ease, box-shadow 120ms ease;
-}
-.dd-kpi-clickable:hover {
-	border-color: var(--outline-gray-5, #9ca3af);
-	box-shadow: 0 1px 4px rgb(0 0 0 / 8%);
-}
-.dd-detail {
-	margin-top: -0.25rem;
-}
-.dd-state {
-	padding: 3rem;
-	text-align: center;
-}
-.dd-error {
-	color: #b91c1c;
-}
-.dd-section {
-	margin-bottom: 1.25rem;
-}
-.dd-heading {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 0.5rem;
-	margin-bottom: 0.5rem;
-}
-.dd-section-title {
-	font-size: 15px;
-	font-weight: 700;
-	margin: 0;
-}
-.dd-count {
-	font-size: 11px;
-	color: var(--ink-gray-6, #6b7280);
-}
-.dd-card {
-	background: var(--surface-modal, #fff);
-	border: 1px solid var(--outline-gray-3, #e5e7eb);
-	border-radius: 10px;
-	padding: 0.85rem;
-}
-.dd-kpi-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-	gap: 0.75rem;
-}
-.dd-kpi-label {
-	color: var(--ink-gray-6, #6b7280);
-}
-.dd-kpi-value {
-	font-size: 24px;
-	font-weight: 700;
-	margin: 4px 0;
-}
-.dd-kpi-hint {
-	font-size: 11px;
-	color: var(--ink-gray-6, #6b7280);
-}
-.dd-chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.5rem;
-}
-.dd-chip {
-	padding: 3px 8px;
-	border-radius: 999px;
-	background: var(--surface-gray-2, #f3f4f6);
-	font-size: 11px;
-}
-.dd-chip-holiday {
-	background: #e5e7eb;
-}
-.dd-table-wrap {
-	overflow-x: auto;
-	padding: 0;
-}
-.dd-table {
-	width: 100%;
-	border-collapse: collapse;
-	font-size: 12px;
-}
-.dd-table th,
-.dd-table td {
-	padding: 8px 10px;
-	text-align: left;
-	white-space: nowrap;
-	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
-}
-.dd-table th {
-	position: sticky;
-	top: 0;
-	background: var(--surface-gray-2, #f9fafb);
-	font-weight: 600;
-	z-index: 1;
-}
-.dd-row {
-	cursor: pointer;
-}
-.dd-row:hover {
-	background: var(--surface-gray-2, #f9fafb);
-}
-.dd-employee {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-}
-.dd-muted {
-	color: var(--ink-gray-6, #6b7280);
-	font-size: 11px;
-}
-.dd-link {
-	color: #2563eb;
-	cursor: pointer;
-	text-decoration: underline;
-}
-.dd-actions {
-	display: flex;
-	gap: 0.5rem;
-}
-.dd-flag {
-	display: inline-block;
-	margin-right: 4px;
-	padding: 2px 6px;
-	border-radius: 999px;
-	background: #f3f4f6;
-	font-size: 10px;
-}
-.dd-flag-late {
-	background: #fef3c7;
-	color: #92400e;
-}
-.dd-flag-early {
-	background: #ede9fe;
-	color: #6d28d9;
-}
-.dd-empty {
-	color: var(--ink-gray-6, #6b7280);
-}
-
+.dd-detail { margin-top: -0.25rem; }
+.dd-link { color: #2563eb; cursor: pointer; text-decoration: underline; }
 @media (max-width: 768px) {
 	.dd { padding: 0.75rem; }
 	.dd-hero-date { width: 76px !important; height: 76px !important; }
 	.dd-hero-date b { font-size: 26px; }
 	.dd-hero-date span { font-size: 9px; }
-	.dd-kpi-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 	.dd-visual-grid { grid-template-columns: 1fr; }
-	.dsd-filters .dsd-date { width: 100%; }
+	.dsd-filters .dsd-date { width: 100% !important; }
+	.dsd-kpis { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)) !important; }
 }
 </style>

@@ -16,11 +16,11 @@
 					v-model="department"
 					class="dsd-select"
 				/>
-				<Button @click="load" :loading="loading">Refresh</Button>
+				<button class="dsd-btn" :disabled="loading" @click="load">{{ loading ? "Refreshing…" : "Refresh" }}</button>
 			</div>
 		</header>
 
-		<div v-if="loading && !data" class="ae-state"><LoadingIndicator /></div>
+		<div v-if="loading && !data" class="dsd-spinner-wrap"><div class="dsd-spinner"></div><span>Loading…</span></div>
 		<div v-else-if="error" class="ae-state ae-error">{{ error }}</div>
 
 		<template v-else-if="data">
@@ -45,7 +45,7 @@
 					</div>
 				</div>
 				<div class="dsd-hero-actions">
-					<Button variant="outline" @click="load">Refresh</Button>
+					<button class="dsd-btn" @click="load">Refresh</button>
 				</div>
 			</section>
 
@@ -60,17 +60,17 @@
 				</div>
 			</section>
 
-			<div class="ae-visual-grid">
+			<div class="dsd-visual-grid">
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">Today's status mix</h3>
-					<div class="ae-mix">
+					<div class="dsd-donut-row">
 						<div class="dsd-donut" :style="{ background: allDonutStyle }">
 							<div class="dsd-donut-hole">
 								<b>{{ allMixTotal }}</b><span>employees</span>
 							</div>
 						</div>
-						<div class="ae-mix-legend">
-							<div v-for="part in allMix" :key="part.label" class="ae-mix-row">
+						<div class="dsd-mix-legend">
+							<div v-for="part in allMix" :key="part.label" class="dsd-mix-row">
 								<i :style="{ background: part.color }"></i>
 								<span>{{ part.label }}</span><b>{{ part.value }}</b>
 							</div>
@@ -79,34 +79,34 @@
 				</section>
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">Leave overview</h3>
-					<div class="ae-leave-summary">
-						<div class="ae-leave-stat">
+					<div class="dsd-upcoming">
+						<div class="dsd-upcoming-stat">
 							<span>Average balance</span><b>{{ data.kpis?.avg_leave_balance ?? 0 }}</b>
 						</div>
-						<div class="ae-leave-stat">
+						<div class="dsd-upcoming-stat">
 							<span>On leave</span><b>{{ data.kpis?.on_leave ?? 0 }}</b>
 						</div>
-						<div class="ae-leave-stat">
+						<div class="dsd-upcoming-stat">
 							<span>Next 7 days</span><b>{{ data.kpis?.on_leave_next_week ?? 0 }}</b>
 						</div>
 					</div>
 				</section>
 			</div>
 
-			<section class="ae-section">
-				<h2 class="ae-section-title">All statistics · {{ formatDate(data.date) }}</h2>
-				<div class="ae-kpi-grid">
-					<div v-for="kpi in kpis" :key="kpi.label" class="ae-card ae-kpi">
-						<div class="ae-kpi-label">{{ kpi.label }}</div>
-						<div class="ae-kpi-value" :style="{ color: kpi.color }">
+			<section class="dsd-section">
+				<h2 class="dsd-section-title">All statistics · {{ formatDate(data.date) }}</h2>
+				<div class="dsd-kpis">
+					<div v-for="kpi in kpis" :key="kpi.label" class="dsd-kpi">
+						<div class="dsd-kpi-label">{{ kpi.label }}</div>
+						<div class="dsd-kpi-value" :style="{ color: kpi.color }">
 							{{ kpi.value }}
 						</div>
-						<div class="ae-kpi-hint">{{ kpi.hint }}</div>
+						<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
 					</div>
 				</div>
 			</section>
-			<div class="ae-card ae-table-wrap">
-				<table class="ae-table">
+			<div class="dsd-panel dsd-table-wrap">
+				<table class="dsd-table">
 					<thead>
 						<tr>
 							<th>Employee</th>
@@ -127,45 +127,32 @@
 						<tr
 							v-for="emp in filtered"
 							:key="emp.name"
-							class="ae-row"
+							class="dsd-row-clickable"
 							@click="openDrone(emp.name)"
 						>
 							<td>
-								<div class="ae-employee">
-									<Avatar
-										:image="emp.image"
-										:label="emp.employee_name"
-										size="sm"
-									/>
+								<div class="dsd-emp-cell">
+									<span class="dsd-avatar-sm"><img v-if="emp.image" :src="emp.image" :alt="emp.employee_name" /><span v-else>{{ initials(emp.employee_name) }}</span></span>
 									<span>
 										{{ emp.employee_name }}
-										<span class="ae-muted">{{ emp.name }}</span>
+										<span class="dsd-muted">{{ emp.name }}</span>
 									</span>
 								</div>
 							</td>
 							<td>{{ emp.designation }}</td>
 							<td>{{ emp.department }}</td>
 							<td>
-								<Badge
-									variant="subtle"
-									:theme="emp.status === 'Active' ? 'green' : 'gray'"
-									>{{ emp.status }}</Badge
-								>
+								<span class="dsd-badge" :class="emp.status === 'Active' ? 'dsd-badge-green' : 'dsd-badge-gray'">{{ emp.status }}</span>
 							</td>
 							<td>{{ emp.reports_to || "—" }}</td>
 							<td>{{ formatDate(emp.date_of_joining) }}</td>
 							<td>{{ emp.shift || "—" }}</td>
 							<td>
-								<Badge
-									variant="subtle"
-									:theme="statusTheme(emp.attendance_status)"
-								>
-									{{ emp.attendance_status }}
-								</Badge>
-								<span v-if="emp.late_entry" class="ae-flag ae-flag-late"
+								<span class="dsd-badge" :class="statusBadgeClass(emp.attendance_status)">{{ emp.attendance_status }}</span>
+								<span v-if="emp.late_entry" class="dsd-flag dsd-flag-late"
 									>Late</span
 								>
-								<span v-if="emp.early_exit" class="ae-flag ae-flag-early"
+								<span v-if="emp.early_exit" class="dsd-flag dsd-flag-early"
 									>Early</span
 								>
 							</td>
@@ -173,14 +160,12 @@
 							<td>{{ shortTime(emp.check_in) }} / {{ shortTime(emp.check_out) }}</td>
 							<td :title="leaveTitle(emp.leave)">
 								<b>{{ emp.leave?.total ?? 0 }}</b> days left
-								<span v-if="emp.leave_type" class="ae-muted">{{
+								<span v-if="emp.leave_type" class="dsd-muted">{{
 									emp.leave_type
 								}}</span>
 							</td>
 							<td>
-								<Button variant="ghost" @click.stop="openDrone(emp.name)"
-									>Drone view</Button
-								>
+								<button class="dsd-btn dsd-btn-ghost" @click.stop="openDrone(emp.name)">Drone view</button>
 							</td>
 						</tr>
 					</tbody>
@@ -192,7 +177,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { Avatar, Badge, Button, LoadingIndicator, Select } from "frappe-ui";
+import { Select } from "frappe-ui";
 
 const API = "ds_hrms_changes.api.employee_dashboards";
 const department = ref("");
@@ -323,19 +308,29 @@ function leaveTitle(leave) {
 		.join("\n");
 }
 
-function statusTheme(status) {
+function statusBadgeClass(status) {
 	return (
 		{
-			Present: "green",
-			"Work From Home": "green",
-			"Half Day": "orange",
-			"On Leave": "blue",
-			Absent: "red",
-			Holiday: "gray",
-			"Weekly Off": "gray",
-			"Not Marked": "gray",
-		}[status] || "gray"
+			Present: "dsd-badge-green",
+			"Work From Home": "dsd-badge-green",
+			"Half Day": "dsd-badge-amber",
+			"On Leave": "dsd-badge-blue",
+			Absent: "dsd-badge-red",
+			Holiday: "dsd-badge-gray",
+			"Weekly Off": "dsd-badge-gray",
+			"Not Marked": "dsd-badge-gray",
+		}[status] || "dsd-badge-gray"
 	);
+}
+
+function initials(name) {
+	return String(name || "?")
+		.trim()
+		.split(/\s+/)
+		.slice(0, 2)
+		.map((part) => part[0])
+		.join("")
+		.toUpperCase();
 }
 
 function openDrone(employee) {
@@ -361,219 +356,42 @@ onMounted(load);
 
 <style src="../dashboard-ui.css"></style>
 <style scoped>
-.ae-hero-icon-wrap {
-	flex: 0 0 auto;
-}
+.ae-hero-icon-wrap { flex: 0 0 auto; }
 .ae-hero-icon {
-	width: 112px;
-	height: 112px;
+	width: 112px; height: 112px;
 	border: 4px solid rgb(255 255 255 / 85%);
 	border-radius: 50%;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	font-size: 34px;
-	font-weight: 700;
+	display: flex; align-items: center; justify-content: center;
+	font-size: 34px; font-weight: 700;
 	background: rgb(255 255 255 / 16%);
 	box-shadow: 0 10px 24px rgb(2 6 23 / 28%);
 }
-.ae-visual-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-	gap: 0.75rem;
-	margin-bottom: 1rem;
-}
-.ae-mix {
-	display: flex;
-	align-items: center;
-	gap: 1rem;
-}
-.ae-mix-legend {
-	flex: 1;
-	min-width: 0;
-	font-size: 11px;
-}
-.ae-mix-row {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	margin-bottom: 4px;
-}
-.ae-mix-row i {
-	width: 9px;
-	height: 9px;
-	border-radius: 2px;
-}
-.ae-mix-row span {
-	flex: 1;
-}
-.ae-leave-summary {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.75rem;
-}
-.ae-leave-stat {
-	flex: 1;
-	min-width: 90px;
-	border-radius: 10px;
-	padding: 0.75rem;
-	background: var(--surface-gray-2, #f8fafc);
-}
-.ae-leave-stat span {
-	display: block;
-	font-size: 11px;
-	color: var(--ink-gray-6, #6b7280);
-}
-.ae-leave-stat b {
-	font-size: 24px;
-}
 .ae {
-	box-sizing: border-box;
-	height: 100%;
-	min-height: 0;
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	padding: 1.25rem;
-	color: var(--ink-gray-8, #1f2937);
-	font-size: 13px;
+	box-sizing: border-box; height: 100%; min-height: 0;
+	overflow-y: auto; overscroll-behavior: contain;
+	padding: 1.25rem; color: var(--ink-gray-8, #1f2937); font-size: 13px;
 }
 .ae-header {
-	position: sticky;
-	top: -1.25rem;
-	z-index: 10;
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-end;
-	justify-content: space-between;
-	gap: 1rem;
-	margin: -1.25rem 0 1rem;
-	padding: 1.25rem 0 0.75rem;
+	position: sticky; top: -1.25rem; z-index: 10;
+	display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+	gap: 1rem; margin: -1.25rem 0 1rem; padding: 1.25rem 0 0.75rem;
 	background: var(--surface-modal, #fff);
 	box-shadow: 0 1px 0 var(--outline-gray-3, #e5e7eb);
 }
-.ae-title {
-	font-size: 20px;
-	font-weight: 700;
-	margin: 0;
-}
-.ae-subtitle {
-	margin: 4px 0 0;
-	color: var(--ink-gray-6, #6b7280);
-}
-.ae-filters {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.5rem;
-}
-.ae-section {
-	margin-bottom: 1rem;
-}
-.ae-section-title {
-	font-size: 15px;
-	font-weight: 700;
-	margin: 0 0 0.5rem;
-}
-.ae-kpi-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
-	gap: 0.75rem;
-}
-.ae-kpi {
-	padding: 0.75rem;
-}
-.ae-kpi-label {
-	color: var(--ink-gray-6, #6b7280);
-	font-size: 11px;
-}
-.ae-kpi-value {
-	font-size: 22px;
-	font-weight: 700;
-	margin: 3px 0;
-}
-.ae-kpi-hint {
-	color: var(--ink-gray-6, #6b7280);
-	font-size: 10px;
-}
-.ae-state {
-	padding: 3rem;
-	text-align: center;
-}
-.ae-error {
-	color: #b91c1c;
-}
-.ae-card {
-	background: var(--surface-modal, #fff);
-	border: 1px solid var(--outline-gray-3, #e5e7eb);
-	border-radius: 10px;
-}
-.ae-table-wrap {
-	overflow-x: auto;
-}
-.ae-table {
-	width: 100%;
-	border-collapse: collapse;
-	font-size: 12px;
-}
-.ae-table th,
-.ae-table td {
-	padding: 8px 10px;
-	text-align: left;
-	vertical-align: middle;
-	white-space: nowrap;
-	box-sizing: border-box;
-}
-.ae-table th {
-	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
-}
-/* An inset line draws at exactly the same height in every cell, including the
-   Employee cell whose contents are a flex row. */
+.ae-title { font-size: 20px; font-weight: 700; margin: 0; }
+.ae-subtitle { margin: 4px 0 0; color: var(--ink-gray-6, #6b7280); }
+.ae-state { padding: 3rem; text-align: center; }
+.ae-error { color: #b91c1c; }
 .ae-table tbody td {
 	height: 44px;
 	border-bottom: 0 !important;
 	box-shadow: inset 0 -1px 0 var(--outline-gray-3, #e5e7eb);
 }
-.ae-table th {
-	position: sticky;
-	top: 0;
-	background: var(--surface-gray-2, #f9fafb);
-	z-index: 1;
-}
-.ae-row {
-	cursor: pointer;
-}
-.ae-row:hover {
-	background: var(--surface-gray-2, #f9fafb);
-}
-.ae-employee {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-}
-.ae-muted {
-	color: var(--ink-gray-6, #6b7280);
-	font-size: 11px;
-}
-.ae-flag {
-	display: inline-block;
-	margin-left: 4px;
-	padding: 2px 6px;
-	border-radius: 999px;
-	font-size: 10px;
-}
-.ae-flag-late {
-	background: #fef3c7;
-	color: #92400e;
-}
-.ae-flag-early {
-	background: #ede9fe;
-	color: #6d28d9;
-}
-
 @media (max-width: 768px) {
 	.ae { padding: 0.75rem; }
 	.ae-hero-icon { width: 76px !important; height: 76px !important; font-size: 24px; }
-	.ae-kpi-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
-	.ae-visual-grid { grid-template-columns: 1fr; }
 	.dsd-filters .dsd-select { width: 100% !important; }
+	.dsd-kpis { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)) !important; }
+	.dsd-visual-grid { grid-template-columns: 1fr; }
 }
 </style>

@@ -7,13 +7,11 @@ NAMES = {
 		"Employee Performance Record",
 	],
 	"Page": [
-		"employee-compact-view",
 		"employee-drone-view",
 		"daily-attendance-dashboard",
 		"all-employees-dashboard",
 	],
 	"Dashboard": [
-		"Employee Compact View",
 		"Employee Drone View",
 		"Daily Attendance Dashboard",
 		"All Employees Dashboard",
