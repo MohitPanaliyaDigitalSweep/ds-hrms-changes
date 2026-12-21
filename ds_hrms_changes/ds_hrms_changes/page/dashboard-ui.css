@@ -623,9 +623,29 @@ input.dsd-search:focus {
 /* Linked cards render as <a> — keep them visually identical to divs */
 a.dsd-spot,
 a.dsd-kpi,
-a.dsd-mix-row {
+a.dsd-mix-row,
+a.dsd-dist-row,
+a.dsd-manual-item,
+a.dsd-upcoming-stat {
 	text-decoration: none;
 	color: inherit;
+}
+.dsd-link {
+	color: #2563eb;
+	cursor: pointer;
+	text-decoration: underline;
+}
+.dsd-upcoming-stat {
+	transition: box-shadow 120ms ease, background 120ms ease;
+}
+a.dsd-upcoming-stat:hover,
+a.dsd-dist-row:hover,
+a.dsd-manual-item:hover,
+a.dsd-mix-row:hover {
+	background: var(--surface-gray-2, #f8fafc);
+}
+a.dsd-upcoming-stat:hover {
+	box-shadow: 0 4px 14px rgb(15 23 42 / 8%);
 }
 
 /* Custom table cards (Daily / All Employees) */

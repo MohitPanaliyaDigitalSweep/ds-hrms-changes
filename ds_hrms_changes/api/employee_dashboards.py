@@ -268,8 +268,12 @@ def _leave_summary(employee: str, date: str) -> dict:
 	except Exception:
 		allocation = {}
 	total = sum(frappe.utils.flt(data.get("remaining_leaves")) for data in allocation.values())
+	allocated = sum(frappe.utils.flt(data.get("total_leaves")) for data in allocation.values())
+	taken = sum(frappe.utils.flt(data.get("leaves_taken")) for data in allocation.values())
 	return {
 		"total": round(total, 1),
+		"allocated": round(allocated, 1),
+		"taken": round(taken, 1),
 		"by_type": {
 			leave_type: frappe.utils.flt(data.get("remaining_leaves"))
 			for leave_type, data in allocation.items()
@@ -303,6 +307,9 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 	}
 	checkins = _checkins_by_employee(date)
 	leaves_today = {leave.employee: leave.leave_type for leave in _approved_leaves(date, date)}
+	leaves_next_week = _approved_leaves(
+		str(add_days(getdate(date), 1)), str(add_days(getdate(date), 7))
+	)
 
 	rows = []
 	for emp in employees:
@@ -344,6 +351,9 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 		"avg_leave_balance": round(
 			sum(row["leave"]["total"] for row in rows) / len(rows), 1
 		) if rows else 0,
+		"total_leave_allocated": round(sum(row["leave"].get("allocated", 0) for row in rows), 1),
+		"total_leave_taken": round(sum(row["leave"].get("taken", 0) for row in rows), 1),
+		"on_leave_next_week": len(leaves_next_week),
 	}
 
 	return {"date": date, "employees": rows, "kpis": kpis}

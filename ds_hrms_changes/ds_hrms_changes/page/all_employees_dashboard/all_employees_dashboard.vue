@@ -2,10 +2,9 @@
 	<div class="ae">
 		<header class="ae-header">
 			<div>
-				<h1 class="ae-title">All Employees Dashboard</h1>
+				<h1 class="ae-title">All Employees</h1>
 				<p class="ae-subtitle">
-					Every active employee's details, today's attendance and leave balance in one
-					view
+					Workforce at a glance · attendance, leave balance and profile details
 				</p>
 			</div>
 			<div class="dsd-filters">
@@ -13,14 +12,20 @@
 				<select id="ae-department" v-model="department" class="dsd-select">
 					<option v-for="opt in departmentOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
 				</select>
-				<button class="dsd-btn" :disabled="loading" @click="load">{{ loading ? "Refreshing…" : "Refresh" }}</button>
+				<button class="dsd-btn" :disabled="loading" @click="load">
+					{{ loading ? "Refreshing…" : "Refresh" }}
+				</button>
 			</div>
 		</header>
 
-		<div v-if="loading && !data" class="dsd-spinner-wrap"><div class="dsd-spinner"></div><span>Loading…</span></div>
+		<div v-if="loading && !data" class="dsd-spinner-wrap">
+			<div class="dsd-spinner"></div>
+			<span>Loading the workforce…</span>
+		</div>
 		<div v-else-if="error" class="ae-state ae-error">{{ error }}</div>
 
 		<template v-else-if="data">
+			<!-- Hero -->
 			<section class="dsd-hero">
 				<div class="dsd-hero-art" aria-hidden="true"></div>
 				<div class="ae-hero-icon-wrap">
@@ -41,13 +46,17 @@
 						<span class="dsd-chip dsd-chip-accent">{{ filtered.length }} shown</span>
 					</div>
 				</div>
-				<div class="dsd-hero-actions">
-					<button class="dsd-btn" @click="load">Refresh</button>
-				</div>
 			</section>
 
+			<!-- Headline KPIs -->
 			<section class="dsd-spotlight">
-				<div v-for="stat in allSpotlight" :key="stat.label" class="dsd-spot">
+				<div
+					v-for="stat in allSpotlight"
+					:key="stat.label"
+					class="dsd-spot dsd-spot-clickable"
+					:title="stat.title || 'Click to view'"
+					@click="stat.action && stat.action()"
+				>
 					<div class="dsd-spot-top">
 						<span class="dsd-spot-icon" :style="{ background: stat.tint, color: stat.color }">{{ stat.mark }}</span>
 						<span class="dsd-spot-label">{{ stat.label }}</span>
@@ -57,9 +66,12 @@
 				</div>
 			</section>
 
-			<div class="dsd-visual-grid">
+			<!-- Insights -->
+			<div class="ae-visual-grid">
 				<section class="dsd-panel">
-					<h3 class="dsd-panel-title">Today's status mix</h3>
+					<h3 class="dsd-panel-title">
+						Today's status mix <span class="dsd-panel-hint">click a row to drill down</span>
+					</h3>
 					<div class="dsd-donut-row">
 						<div class="dsd-donut" :style="{ background: allDonutStyle }">
 							<div class="dsd-donut-hole">
@@ -67,117 +79,185 @@
 							</div>
 						</div>
 						<div class="dsd-mix-legend">
-							<div v-for="part in allMix" :key="part.label" class="dsd-mix-row">
+							<a
+								v-for="part in allMix"
+								:key="part.label"
+								:href="part.href"
+								class="dsd-mix-row clickable"
+								:title="'View ' + part.label"
+							>
 								<i :style="{ background: part.color }"></i>
-								<span>{{ part.label }}</span><b>{{ part.value }}</b>
-							</div>
+								<span>{{ part.label }}</span>
+								<span class="dsd-muted">{{ part.pct }}%</span>
+								<b>{{ part.value }}</b>
+							</a>
 						</div>
 					</div>
 				</section>
+
+				<section class="dsd-panel">
+					<h3 class="dsd-panel-title">
+						Headcount by department <span class="dsd-panel-hint">click to filter</span>
+					</h3>
+					<div v-if="departmentRows.length">
+						<div
+							v-for="dept in departmentRows"
+							:key="dept.name"
+							class="dsd-dist-row"
+							style="cursor: pointer"
+							:title="'Filter to ' + dept.name"
+							@click="department = dept.name"
+						>
+							<span class="dsd-dist-label">{{ dept.name }}</span>
+							<div class="dsd-dist-track"><i :style="{ width: dept.pct + '%', background: '#6366f1' }"></i></div>
+							<b>{{ dept.count }}</b>
+						</div>
+					</div>
+					<div v-else class="dsd-empty">No departments recorded.</div>
+				</section>
+
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">Leave overview</h3>
 					<div class="dsd-upcoming">
-						<div class="dsd-upcoming-stat">
+						<div class="dsd-upcoming-stat" title="Average remaining leave">
 							<span>Average balance</span><b>{{ data.kpis?.avg_leave_balance ?? 0 }}</b>
 						</div>
-						<div class="dsd-upcoming-stat">
+						<div class="dsd-upcoming-stat" title="Employees on leave today">
 							<span>On leave</span><b>{{ data.kpis?.on_leave ?? 0 }}</b>
 						</div>
-						<div class="dsd-upcoming-stat">
+						<div class="dsd-upcoming-stat" title="Approved leave in the next 7 days">
 							<span>Next 7 days</span><b>{{ data.kpis?.on_leave_next_week ?? 0 }}</b>
 						</div>
 					</div>
+					<div class="dsd-mix-row" style="margin-top: 0.75rem">
+						<span class="dsd-muted" style="flex: 1">Allocated</span>
+						<b>{{ data.kpis?.total_leave_allocated ?? 0 }} d</b>
+					</div>
+					<div class="dsd-mix-row">
+						<span class="dsd-muted" style="flex: 1">Taken</span>
+						<b>{{ data.kpis?.total_leave_taken ?? 0 }} d</b>
+					</div>
+					<div class="dsd-track">
+						<i :style="{ width: leaveUtilisation + '%' }"></i>
+					</div>
+					<div class="dsd-muted" style="margin-top: 4px">{{ leaveUtilisation }}% of allocated leave used</div>
 				</section>
 			</div>
 
+			<!-- Statistics -->
 			<section class="dsd-section">
-				<h2 class="dsd-section-title">All statistics · {{ formatDate(data.date) }}</h2>
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">All statistics · {{ formatDate(data.date) }}</h2>
+					<span class="dsd-section-sub">click a card to filter or open records</span>
+				</div>
 				<div class="dsd-kpis">
-					<div v-for="kpi in kpis" :key="kpi.label" class="dsd-kpi">
+					<div
+						v-for="kpi in kpis"
+						:key="kpi.label"
+						class="dsd-kpi"
+						:class="{ 'dsd-kpi-clickable': kpi.action }"
+						:title="kpi.action ? 'Click to view' : ''"
+						@click="kpi.action && kpi.action()"
+					>
 						<div class="dsd-kpi-label">{{ kpi.label }}</div>
-						<div class="dsd-kpi-value" :style="{ color: kpi.color }">
-							{{ kpi.value }}
-						</div>
+						<div class="dsd-kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
 						<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
 					</div>
 				</div>
 			</section>
-			<div class="dsd-panel dsd-table-wrap">
-				<table class="dsd-table">
-					<thead>
-						<tr>
-							<th>Employee</th>
-							<th>Designation</th>
-							<th>Department</th>
-							<th>Status</th>
-							<th>Reports to</th>
-							<th>Joined</th>
-							<th>Shift</th>
-							<th>Today's state</th>
-							<th>Att. in / out</th>
-							<th>Check-in log</th>
-							<th>Leave balance</th>
-							<th></th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr
-							v-for="emp in filtered"
-							:key="emp.name"
-							class="dsd-row-clickable"
-							@click="openDrone(emp.name)"
-						>
-							<td>
-								<div class="dsd-emp-cell">
-									<span class="dsd-avatar-sm"><img v-if="emp.image" :src="emp.image" :alt="emp.employee_name" /><span v-else>{{ initials(emp.employee_name) }}</span></span>
-									<span>
-										{{ emp.employee_name }}
-										<span class="dsd-muted">{{ emp.name }}</span>
-									</span>
-								</div>
-							</td>
-							<td>{{ emp.designation }}</td>
-							<td>{{ emp.department }}</td>
-							<td>
-								<span class="dsd-badge" :class="emp.status === 'Active' ? 'dsd-badge-green' : 'dsd-badge-gray'">{{ emp.status }}</span>
-							</td>
-							<td>{{ emp.reports_to || "—" }}</td>
-							<td>{{ formatDate(emp.date_of_joining) }}</td>
-							<td>{{ emp.shift || "—" }}</td>
-							<td>
-								<span class="dsd-badge" :class="statusBadgeClass(emp.attendance_status)">{{ emp.attendance_status }}</span>
-								<span v-if="emp.late_entry" class="dsd-flag dsd-flag-late"
-									>Late</span
-								>
-								<span v-if="emp.early_exit" class="dsd-flag dsd-flag-early"
-									>Early</span
-								>
-							</td>
-							<td>{{ shortTime(emp.in_time) }} / {{ shortTime(emp.out_time) }}</td>
-							<td>{{ shortTime(emp.check_in) }} / {{ shortTime(emp.check_out) }}</td>
-							<td :title="leaveTitle(emp.leave)">
-								<b>{{ emp.leave?.total ?? 0 }}</b> days left
-								<span v-if="emp.leave_type" class="dsd-muted">{{
-									emp.leave_type
-								}}</span>
-							</td>
-							<td>
-								<button class="dsd-btn dsd-btn-ghost" @click.stop="openDrone(emp.name)">Drone view</button>
-							</td>
-						</tr>
-					</tbody>
-				</table>
-			</div>
+
+			<!-- Employee table -->
+			<section class="dsd-section">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">Employees</h2>
+					<span class="dsd-section-sub">
+						{{ filtered.length }} shown
+						<span v-if="focusStatus" class="dsd-badge dsd-badge-blue" style="cursor: pointer" title="Clear filter" @click="focusStatus = ''">
+							{{ focusStatus }} ×
+						</span>
+					</span>
+				</div>
+				<div class="dsd-panel dsd-table-wrap">
+					<table class="dsd-table">
+						<thead>
+							<tr>
+								<th>Employee</th>
+								<th>Designation</th>
+								<th>Department</th>
+								<th>Status</th>
+								<th>Reports to</th>
+								<th>Joined</th>
+								<th>Shift</th>
+								<th>Today's state</th>
+								<th>Att. in / out</th>
+								<th>Check-in log</th>
+								<th>Leave balance</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr
+								v-for="emp in filteredRows"
+								:key="emp.name"
+								class="dsd-row-clickable"
+								title="Open drone view"
+								@click="openDrone(emp.name)"
+							>
+								<td>
+									<div class="dsd-emp-cell">
+										<span class="dsd-avatar-sm">
+											<img v-if="emp.image" :src="emp.image" :alt="emp.employee_name" />
+											<span v-else>{{ initials(emp.employee_name) }}</span>
+										</span>
+										<span>
+											{{ emp.employee_name }}
+											<span class="dsd-muted">{{ emp.name }}</span>
+										</span>
+									</div>
+								</td>
+								<td>{{ emp.designation || "—" }}</td>
+								<td>
+									<a class="dsd-link" :href="listUrl('Employee', { department: emp.department })" @click.stop>
+										{{ emp.department || "—" }}
+									</a>
+								</td>
+								<td>
+									<span class="dsd-badge" :class="emp.status === 'Active' ? 'dsd-badge-green' : 'dsd-badge-gray'">{{ emp.status }}</span>
+								</td>
+								<td>{{ emp.reports_to || "—" }}</td>
+								<td>{{ formatDate(emp.date_of_joining) }}</td>
+								<td>
+									<a class="dsd-link" :href="listUrl('Shift Assignment', { shift_type: emp.shift })" @click.stop>
+										{{ emp.shift || "—" }}
+									</a>
+								</td>
+								<td>
+									<span class="dsd-badge" :class="statusBadgeClass(emp.attendance_status)">{{ emp.attendance_status }}</span>
+									<span v-if="emp.late_entry" class="dsd-flag dsd-flag-late">Late</span>
+									<span v-if="emp.early_exit" class="dsd-flag dsd-flag-early">Early</span>
+								</td>
+								<td>{{ shortTime(emp.in_time) }} / {{ shortTime(emp.out_time) }}</td>
+								<td>{{ shortTime(emp.check_in) }} / {{ shortTime(emp.check_out) }}</td>
+								<td :title="leaveTitle(emp.leave)">
+									<a class="dsd-link" :href="listUrl('Leave Application', { employee: emp.name })" @click.stop>
+										<b>{{ emp.leave?.total ?? 0 }}</b> days left
+									</a>
+									<span v-if="emp.leave_type" class="dsd-muted">{{ emp.leave_type }}</span>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
 		</template>
 	</div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
-// Custom-only report: no frappe-ui components.
 
 const API = "ds_hrms_changes.api.employee_dashboards";
 const department = ref("");
+const focusStatus = ref("");
 const data = ref(null);
 const loading = ref(false);
 const error = ref("");
@@ -194,30 +274,54 @@ const filtered = computed(() => {
 	const dept = department.value;
 	return (data.value?.employees || []).filter((emp) => !dept || emp.department === dept);
 });
+const filteredRows = computed(() =>
+	focusStatus.value
+		? filtered.value.filter((emp) => emp.attendance_status === focusStatus.value)
+		: filtered.value
+);
+
+function listUrl(doctype, filters) {
+	const slug = String(doctype).toLowerCase().replace(/\s+/g, "-");
+	const qs = Object.entries(filters || {})
+		.filter(([, v]) => v !== null && v !== undefined && v !== "")
+		.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(typeof v === "object" ? JSON.stringify(v) : v)}`)
+		.join("&");
+	return `/desk/${slug}${qs ? "?" + qs : ""}`;
+}
+
+function focusOn(status) {
+	focusStatus.value = focusStatus.value === status ? "" : status;
+	window.setTimeout(() => {
+		document.querySelector(".ae .dsd-table-wrap")?.scrollIntoView({ behavior: "smooth", block: "center" });
+	}, 50);
+}
 
 const allSpotlight = computed(() => {
 	const k = data.value?.kpis || {};
 	const total = k.total_employees || 1;
 	const rate = Math.round(((k.present || 0) / total) * 100);
 	return [
-		{ label: "Attendance", value: `${rate}%`, hint: "of active employees", mark: "✓", color: "#047857", tint: "#d1fae5" },
-		{ label: "Present", value: k.present ?? 0, hint: `${k.half_day ?? 0} half day`, mark: "◉", color: "#0f766e", tint: "#ccfbf1" },
-		{ label: "On leave", value: k.on_leave ?? 0, hint: `${k.on_leave_next_week ?? 0} next week`, mark: "✈", color: "#7c3aed", tint: "#ede9fe" },
-		{ label: "Not marked", value: k.not_marked ?? 0, hint: "no attendance yet", mark: "◌", color: "#b45309", tint: "#fef3c7" },
-		{ label: "Departments", value: k.departments ?? 0, hint: "across the site", mark: "◫", color: "#1d4ed8", tint: "#dbeafe" },
+		{ label: "Attendance", value: `${rate}%`, hint: "of active employees", mark: "✓", color: "#047857", tint: "#d1fae5", action: () => focusOn("Present") },
+		{ label: "Present", value: k.present ?? 0, hint: `${k.half_day ?? 0} half day`, mark: "◉", color: "#0f766e", tint: "#ccfbf1", action: () => focusOn("Present") },
+		{ label: "On leave", value: k.on_leave ?? 0, hint: `${k.on_leave_next_week ?? 0} next week`, mark: "✈", color: "#7c3aed", tint: "#ede9fe", action: () => focusOn("On Leave") },
+		{ label: "Not marked", value: k.not_marked ?? 0, hint: "no attendance yet", mark: "◌", color: "#b45309", tint: "#fef3c7", action: () => focusOn("Not Marked") },
+		{ label: "Departments", value: k.departments ?? 0, hint: "across the site", mark: "◫", color: "#1d4ed8", tint: "#dbeafe", action: () => (department.value = "") },
 		{ label: "Avg leave", value: k.avg_leave_balance ?? 0, hint: "days per employee", mark: "＋", color: "#be123c", tint: "#ffe4e6" },
 	];
 });
 
 const allMix = computed(() => {
 	const k = data.value?.kpis || {};
-	return [
-		{ label: "Present", value: k.present || 0, color: "#10b981" },
-		{ label: "On leave", value: k.on_leave || 0, color: "#3b82f6" },
-		{ label: "Half day", value: k.half_day || 0, color: "#f59e0b" },
-		{ label: "Absent", value: k.absent || 0, color: "#ef4444" },
-		{ label: "Not marked", value: k.not_marked || 0, color: "#94a3b8" },
+	const on = data.value?.date;
+	const parts = [
+		{ label: "Present", value: k.present || 0, color: "#10b981", href: listUrl("Attendance", { attendance_date: on, status: "Present" }) },
+		{ label: "On leave", value: k.on_leave || 0, color: "#3b82f6", href: listUrl("Leave Application", { status: "Approved" }) },
+		{ label: "Half day", value: k.half_day || 0, color: "#f59e0b", href: listUrl("Attendance", { attendance_date: on, status: "Half Day" }) },
+		{ label: "Absent", value: k.absent || 0, color: "#ef4444", href: listUrl("Attendance", { attendance_date: on, status: "Absent" }) },
+		{ label: "Not marked", value: k.not_marked || 0, color: "#94a3b8", href: listUrl("Employee", { status: "Active" }) },
 	].filter((part) => part.value > 0);
+	const total = Math.max(1, parts.reduce((sum, part) => sum + part.value, 0));
+	return parts.map((part) => ({ ...part, pct: Math.round((part.value / total) * 100) }));
 });
 const allMixTotal = computed(() => allMix.value.reduce((sum, part) => sum + part.value, 0));
 const allDonutStyle = computed(() => {
@@ -232,59 +336,38 @@ const allDonutStyle = computed(() => {
 	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
 });
 
+const departmentRows = computed(() => {
+	const counts = {};
+	(data.value?.employees || []).forEach((emp) => {
+		if (emp.department) counts[emp.department] = (counts[emp.department] || 0) + 1;
+	});
+	const max = Math.max(1, ...Object.values(counts));
+	return Object.entries(counts)
+		.map(([name, count]) => ({ name, count, pct: Math.round((count / max) * 100) }))
+		.sort((a, b) => b.count - a.count);
+});
+
+const leaveUtilisation = computed(() => {
+	const k = data.value?.kpis || {};
+	const allocated = k.total_leave_allocated || 0;
+	if (!allocated) return 0;
+	return Math.min(100, Math.round(((k.total_leave_taken || 0) / allocated) * 100));
+});
+
 const kpis = computed(() => {
 	const k = data.value?.kpis || {};
+	const on = data.value?.date;
 	return [
-		{ label: "Employees", value: k.total_employees ?? 0, hint: "active", color: "#374151" },
-		{
-			label: "Present today",
-			value: k.present ?? 0,
-			hint: "including WFH",
-			color: "#0f9d58",
-		},
-		{
-			label: "On leave",
-			value: k.on_leave ?? 0,
-			hint: "today",
-			color: "#2563eb",
-		},
-		{ label: "Absent", value: k.absent ?? 0, hint: "marked", color: "#dc2626" },
-		{
-			label: "Not marked",
-			value: k.not_marked ?? 0,
-			hint: "no attendance yet",
-			color: "#6b7280",
-		},
-		{
-			label: "Half day",
-			value: k.half_day ?? 0,
-			hint: "marked",
-			color: "#b7791f",
-		},
-		{
-			label: "Late entries",
-			value: k.late_entries ?? 0,
-			hint: "attendance flags",
-			color: "#b45309",
-		},
-		{
-			label: "Early exits",
-			value: k.early_exits ?? 0,
-			hint: "attendance flags",
-			color: "#7c3aed",
-		},
-		{
-			label: "Departments",
-			value: k.departments ?? 0,
-			hint: "with active employees",
-			color: "#1d4ed8",
-		},
-		{
-			label: "Avg leave balance",
-			value: k.avg_leave_balance ?? 0,
-			hint: "days per employee",
-			color: "#0f766e",
-		},
+		{ label: "Employees", value: k.total_employees ?? 0, hint: "active", color: "#374151", action: () => (department.value = "", focusStatus.value = "") },
+		{ label: "Present today", value: k.present ?? 0, hint: "including WFH", color: "#0f9d58", action: () => focusOn("Present") },
+		{ label: "On leave", value: k.on_leave ?? 0, hint: "today", color: "#2563eb", action: () => focusOn("On Leave") },
+		{ label: "Absent", value: k.absent ?? 0, hint: "marked", color: "#dc2626", action: () => focusOn("Absent") },
+		{ label: "Not marked", value: k.not_marked ?? 0, hint: "no attendance yet", color: "#6b7280", action: () => focusOn("Not Marked") },
+		{ label: "Half day", value: k.half_day ?? 0, hint: "marked", color: "#b7791f", action: () => focusOn("Half Day") },
+		{ label: "Late entries", value: k.late_entries ?? 0, hint: "attendance flags", color: "#b45309", action: () => window.frappe?.set_route("List", "Employee Checkin", { log_type: "IN" }) },
+		{ label: "Early exits", value: k.early_exits ?? 0, hint: "attendance flags", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Employee Checkin", { log_type: "OUT" }) },
+		{ label: "Departments", value: k.departments ?? 0, hint: "with active employees", color: "#1d4ed8", action: () => window.frappe?.set_route("List", "Department") },
+		{ label: "Avg leave balance", value: k.avg_leave_balance ?? 0, hint: "days per employee", color: "#0f766e", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Approved" }) },
 	];
 });
 
@@ -332,7 +415,7 @@ function initials(name) {
 
 function openDrone(employee) {
 	window.localStorage.setItem("drone_employee", employee);
-	window.frappe?.set_route("dashboard-view", "Employee Drone View");
+	window.frappe?.set_route("employee-drone-view");
 }
 
 async function load() {
@@ -353,42 +436,82 @@ onMounted(load);
 
 <style src="../dashboard-ui.css"></style>
 <style scoped>
-.ae-hero-icon-wrap { flex: 0 0 auto; }
-.ae-hero-icon {
-	width: 112px; height: 112px;
-	border: 4px solid rgb(255 255 255 / 85%);
-	border-radius: 50%;
-	display: flex; align-items: center; justify-content: center;
-	font-size: 34px; font-weight: 700;
-	background: rgb(255 255 255 / 16%);
-	box-shadow: 0 10px 24px rgb(2 6 23 / 28%);
-}
 .ae {
-	box-sizing: border-box; height: 100%; min-height: 0;
-	overflow-y: auto; overscroll-behavior: contain;
-	padding: 1.25rem; color: var(--ink-gray-8, #1f2937); font-size: 13px;
+	box-sizing: border-box;
+	height: 100%;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 1.25rem;
+	color: var(--ink-gray-8, #1f2937);
+	font-size: 13px;
 }
 .ae-header {
-	position: sticky; top: -1.25rem; z-index: 10;
-	display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
-	gap: 1rem; margin: -1.25rem 0 1rem; padding: 1.25rem 0 0.75rem;
+	position: sticky;
+	top: -1.25rem;
+	z-index: 10;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 1rem;
+	margin: -1.25rem 0 1rem;
+	padding: 1.25rem 0 0.75rem;
 	background: var(--surface-modal, #fff);
 	box-shadow: 0 1px 0 var(--outline-gray-3, #e5e7eb);
 }
-.ae-title { font-size: 20px; font-weight: 700; margin: 0; }
-.ae-subtitle { margin: 4px 0 0; color: var(--ink-gray-6, #6b7280); }
-.ae-state { padding: 3rem; text-align: center; }
-.ae-error { color: #b91c1c; }
-.ae-table tbody td {
-	height: 44px;
-	border-bottom: 0 !important;
-	box-shadow: inset 0 -1px 0 var(--outline-gray-3, #e5e7eb);
+.ae-title {
+	font-size: 20px;
+	font-weight: 700;
+	margin: 0;
+}
+.ae-subtitle {
+	margin: 4px 0 0;
+	color: var(--ink-gray-6, #6b7280);
+}
+.ae-state {
+	padding: 3rem;
+	text-align: center;
+}
+.ae-error {
+	color: #b91c1c;
+}
+.ae-hero-icon-wrap {
+	flex: 0 0 auto;
+}
+.ae-hero-icon {
+	width: 112px;
+	height: 112px;
+	border: 4px solid rgb(255 255 255 / 85%);
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 34px;
+	font-weight: 700;
+	background: rgb(255 255 255 / 16%);
+	box-shadow: 0 10px 24px rgb(2 6 23 / 28%);
+}
+.ae-visual-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+	gap: 0.75rem;
+	margin-bottom: 1rem;
 }
 @media (max-width: 768px) {
-	.ae { padding: 0.75rem; }
-	.ae-hero-icon { width: 76px !important; height: 76px !important; font-size: 24px; }
-	.dsd-filters .dsd-select { width: 100% !important; }
-	.dsd-kpis { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)) !important; }
-	.dsd-visual-grid { grid-template-columns: 1fr; }
+	.ae {
+		padding: 0.75rem;
+	}
+	.ae-hero-icon {
+		width: 76px !important;
+		height: 76px !important;
+		font-size: 24px;
+	}
+	.ae-visual-grid {
+		grid-template-columns: 1fr;
+	}
+	.dsd-filters .dsd-select {
+		width: 100% !important;
+	}
 }
 </style>
