@@ -9,27 +9,18 @@
 			</div>
 			<div class="dsd-filters">
 				<label class="dsd-label" for="drv-employee">Employee</label>
-				<Select
-					id="drv-employee"
-					:options="employeeOptions"
-					v-model="selectedEmployee"
-					placeholder="Select an employee"
-					class="dsd-select dsd-employee"
-				/>
+				<select id="drv-employee" v-model="selectedEmployee" class="dsd-select dsd-employee">
+					<option v-if="!employeeOptions.length" value="" disabled>Select an employee</option>
+					<option v-for="opt in employeeOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+				</select>
 				<label class="dsd-label" for="drv-year">Year</label>
-				<Select
-					id="drv-year"
-					:options="yearOptions"
-					v-model="selectedYear"
-					class="dsd-select"
-				/>
+				<select id="drv-year" v-model="selectedYear" class="dsd-select">
+					<option v-for="opt in yearOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+				</select>
 				<label class="dsd-label" for="drv-month">Month</label>
-				<Select
-					id="drv-month"
-					:options="monthOptions"
-					v-model="selectedMonth"
-					class="dsd-select"
-				/>
+				<select id="drv-month" v-model="selectedMonth" class="dsd-select">
+					<option v-for="opt in monthOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+				</select>
 				<button class="dsd-btn" :disabled="loading" @click="load">{{ loading ? "Refreshing…" : "Refresh" }}</button>
 			</div>
 		</header>
@@ -564,7 +555,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
-import { Select } from "frappe-ui";
+// Custom-only report: no frappe-ui components.
 
 const API = "ds_hrms_changes.api.employee_drone_view";
 const DASH_API = "ds_hrms_changes.api.employee_dashboards";

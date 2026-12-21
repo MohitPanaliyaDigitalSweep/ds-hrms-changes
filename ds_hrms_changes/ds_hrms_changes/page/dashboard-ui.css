@@ -23,6 +23,35 @@
 .dsd-date {
 	width: 180px;
 }
+/* Native custom controls matching the frappe-ui look (no frappe-ui components) */
+select.dsd-select,
+input.dsd-date,
+input.dsd-search {
+	height: 30px;
+	padding: 0 8px;
+	border: 1px solid var(--outline-gray-4, #d1d5db);
+	border-radius: 6px;
+	background: var(--surface-modal, #fff)
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236b7280' stroke-width='1.5'/%3E%3C/svg%3E")
+		no-repeat right 8px center;
+	background-color: var(--surface-modal, #fff);
+	color: inherit;
+	font-size: 12px;
+	appearance: none;
+	-webkit-appearance: none;
+	box-sizing: border-box;
+}
+input.dsd-date,
+input.dsd-search {
+	background-image: none;
+}
+select.dsd-select:focus,
+input.dsd-date:focus,
+input.dsd-search:focus {
+	outline: 2px solid rgb(59 130 246 / 35%);
+	outline-offset: 0;
+	border-color: var(--outline-gray-5, #9ca3af);
+}
 
 /* Hero profile banner */
 .dsd-hero {

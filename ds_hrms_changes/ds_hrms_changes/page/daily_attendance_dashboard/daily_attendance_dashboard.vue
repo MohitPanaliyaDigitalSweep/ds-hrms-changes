@@ -9,14 +9,7 @@
 			</div>
 			<div class="dsd-filters">
 				<label class="dsd-label" for="dd-date">Date</label>
-				<DatePicker
-					id="dd-date"
-					v-model="date"
-					format="DD MMM YYYY"
-					placeholder="Select date"
-					class="dsd-date"
-					@update:model-value="load"
-				/>
+				<input id="dd-date" v-model="date" type="date" class="dsd-date" @change="load" />
 				<button class="dsd-btn" :disabled="loading" @click="load">{{ loading ? "Refreshing…" : "Refresh" }}</button>
 			</div>
 		</header>
@@ -368,7 +361,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { DatePicker } from "frappe-ui";
+// Custom-only report: no frappe-ui components.
 
 const API = "ds_hrms_changes.api.employee_dashboards";
 const date = ref(new Date().toISOString().slice(0, 10));

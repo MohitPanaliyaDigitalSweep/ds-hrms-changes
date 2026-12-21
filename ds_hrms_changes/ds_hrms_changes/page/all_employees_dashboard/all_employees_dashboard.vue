@@ -10,12 +10,9 @@
 			</div>
 			<div class="dsd-filters">
 				<label class="dsd-label" for="ae-department">Department</label>
-				<Select
-					id="ae-department"
-					:options="departmentOptions"
-					v-model="department"
-					class="dsd-select"
-				/>
+				<select id="ae-department" v-model="department" class="dsd-select">
+					<option v-for="opt in departmentOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+				</select>
 				<button class="dsd-btn" :disabled="loading" @click="load">{{ loading ? "Refreshing…" : "Refresh" }}</button>
 			</div>
 		</header>
@@ -177,7 +174,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { Select } from "frappe-ui";
+// Custom-only report: no frappe-ui components.
 
 const API = "ds_hrms_changes.api.employee_dashboards";
 const department = ref("");
