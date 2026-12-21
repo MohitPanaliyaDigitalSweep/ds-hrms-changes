@@ -176,6 +176,7 @@ def get_custom_fields() -> dict:
 
 
 EMPLOYEE_DOCUMENT_TYPES = [
+	("Offer Letter", 0, 0, "Signed offer letter issued to the employee at hiring."),
 	("Aadhaar Card", 1, 0, "Government identity card - attach a clear copy (front/back)."),
 	("PAN Card", 1, 0, "Permanent Account Number card issued by the Income Tax Department."),
 	("Passport", 1, 1, "Passport copy; expiry date is tracked for renewal alerts."),
@@ -392,11 +393,10 @@ def clear_dashboard_native_widgets():
 	):
 		if not frappe.db.exists("Dashboard", name):
 			continue
-		doc = frappe.get_doc("Dashboard", name)
-		if doc.cards or doc.charts:
-			doc.cards = []
-			doc.charts = []
-			doc.save(ignore_permissions=True)
+		# Standard Dashboards reject doc.save(); delete the child rows
+		# directly (same rows the JSON sync writes on migrate).
+		frappe.db.delete("Dashboard Chart Link", {"parent": name, "parenttype": "Dashboard"})
+		frappe.db.delete("Number Card Link", {"parent": name, "parenttype": "Dashboard"})
 
 
 def ensure_compact_page_type():
