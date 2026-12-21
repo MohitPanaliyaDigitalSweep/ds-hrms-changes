@@ -193,7 +193,7 @@
 			<!-- Visual analytics -->
 			<div class="dsd-visual-grid">
 				<section class="dsd-panel">
-					<h3 class="dsd-panel-title">Attendance mix · {{ monthLabel }}</h3>
+					<h3 class="dsd-panel-title">Attendance mix · {{ monthLabel }} <span class="dsd-panel-hint">click a segment or row to drill down</span></h3>
 					<div class="dsd-donut-row">
 						<div class="dsd-donut" :style="{ background: donutStyle }">
 							<div class="dsd-donut-hole">
@@ -221,7 +221,7 @@
 				</section>
 
 				<section class="dsd-panel">
-					<h3 class="dsd-panel-title">Monthly activity · {{ data.year }}</h3>
+					<h3 class="dsd-panel-title">Monthly activity · {{ data.year }} <span class="dsd-panel-hint">hover for values · click a month to filter</span></h3>
 					<svg class="dsd-line-chart" viewBox="0 0 300 150" preserveAspectRatio="none" aria-hidden="true">
 						<line class="dsd-line-grid" x1="0" y1="37" x2="300" y2="37" />
 						<line class="dsd-line-grid" x1="0" y1="75" x2="300" y2="75" />
@@ -283,12 +283,13 @@
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">Leave balance</h3>
 					<div v-if="data.leaves.length" class="dsd-leaves">
-						<div
+						<a
 							v-for="leave in data.leaves"
 							:key="leave.leave_type"
+							:href="listUrl('Leave Application', { employee: data.profile.name, leave_type: leave.leave_type })"
 							class="dsd-mix-row clickable"
+							style="text-decoration: none; color: inherit"
 							:title="'View Leave Applications'"
-							@click="openList('Leave Application', { employee: data.profile.name, leave_type: leave.leave_type })"
 						>
 							<div style="flex: 1">
 								<div class="dsd-leave-top">
@@ -302,7 +303,7 @@
 									<i :style="{ width: leavePercent(leave) + '%' }"></i>
 								</div>
 							</div>
-						</div>
+						</a>
 					</div>
 					<div v-else class="dsd-empty">No leave allocation found.</div>
 				</section>
@@ -334,11 +335,12 @@
 							</div>
 						</div>
 						<div v-if="data.manual_requests?.recent?.length" class="dsd-manual-list">
-							<div
+							<a
 								v-for="request in data.manual_requests.recent"
 								:key="request.name"
+								:href="`/desk/manual-attendance-checkin-request/${request.name}`"
 								class="dsd-manual-item"
-								@click="openDoc('Manual Attendance CheckIn Request', request.name)"
+								style="text-decoration: none; color: inherit"
 							>
 								<span>{{ formatDate(request.date) }}</span>
 								<span>{{ request.check_in }} – {{ request.check_out }}</span>
@@ -349,7 +351,7 @@
 								>
 									HR override
 								</span>
-							</div>
+							</a>
 						</div>
 						<div v-else class="dsd-empty">No manual requests this month.</div>
 					</div>
@@ -371,29 +373,32 @@
 								</div>
 							</div>
 							<div class="dsd-overtime-breakdown">
-								<span
+								<a
+									:href="listUrl('Overtime Request', { employee: data.profile.name, hr_decision: 'Justified' })"
 									class="clickable"
+									style="text-decoration: none; color: inherit"
 									title="View justified overtime"
-									@click="openList('Overtime Request', { employee: data.profile.name, hr_decision: 'Justified' })"
 								>
 									Justified: <b>{{ data.overtime?.justified_minutes ?? 0 }}m</b>
-								</span>
-								<span
+								</a>
+								<a
+									:href="listUrl('Overtime Request', { employee: data.profile.name, hr_decision: 'Partially Justified' })"
 									class="clickable"
+									style="text-decoration: none; color: inherit"
 									title="View partially justified overtime"
-									@click="openList('Overtime Request', { employee: data.profile.name, hr_decision: 'Partially Justified' })"
 								>
 									Partially:
 									<b>{{ data.overtime?.partially_justified_minutes ?? 0 }}m</b>
-								</span>
-								<span
+								</a>
+								<a
+									:href="listUrl('Overtime Request', { employee: data.profile.name, hr_decision: 'Not Justified' })"
 									class="clickable"
+									style="text-decoration: none; color: inherit"
 									title="View not justified overtime"
-									@click="openList('Overtime Request', { employee: data.profile.name, hr_decision: 'Not Justified' })"
 								>
 									Not justified:
 									<b>{{ data.overtime?.not_justified_minutes ?? 0 }}m</b>
-								</span>
+								</a>
 							</div>
 						</div>
 					</div>
@@ -469,86 +474,6 @@
 				</div>
 			</section>
 
-			<!-- All employees (merged from Compact View) -->
-			<section class="dsd-section" v-if="allEmployees">
-				<div class="dsd-section-head">
-					<h2 class="dsd-section-title">All employees · {{ allEmployees.date }}</h2>
-					<span class="dsd-section-sub">{{ allEmployees.kpis?.total_employees }} employees</span>
-				</div>
-				<div class="dsd-kpis">
-					<component
-						:is="k.href ? 'a' : 'div'"
-						v-for="k in allKpis"
-						:key="k.label"
-						:href="k.href"
-						class="dsd-kpi"
-						:class="{ 'dsd-kpi-clickable': k.href || k.action }"
-						:title="k.href || k.action ? 'Click to view records' : ''"
-						@click="!k.href && k.action && k.action()"
-					>
-						<div class="dsd-kpi-label">{{ k.label }}</div>
-						<div class="dsd-kpi-value" :style="{ color: k.color }">{{ k.value }}</div>
-					</component>
-				</div>
-				<div class="dsd-panel">
-					<h3 class="dsd-panel-title">Today's status distribution</h3>
-					<div>
-						<component
-							:is="s.href ? 'a' : 'div'"
-							v-for="s in allDistribution"
-							:key="s.label"
-							:href="s.href"
-							class="dsd-dist-row"
-							:class="{ 'dsd-kpi-clickable': s.href || s.action }"
-							:title="s.href || s.action ? 'Click to view records' : ''"
-							style="cursor: pointer; text-decoration: none; color: inherit"
-							@click="!s.href && s.action && s.action()"
-						>
-							<span class="dsd-dist-label">{{ s.label }}</span>
-							<div class="dsd-dist-track"><i :style="{ width: s.pct + '%', background: s.color }"></i></div>
-							<b>{{ s.value }}</b>
-						</component>
-					</div>
-				</div>
-			</section>
-
-			<!-- Daily attendance (merged from Compact View) -->
-			<section class="dsd-section" v-if="daily">
-				<div class="dsd-section-head">
-					<h2 class="dsd-section-title">Daily attendance · {{ daily.date }}</h2>
-					<span class="dsd-section-sub">{{ daily.kpis?.present }} present today</span>
-				</div>
-				<div class="dsd-kpis">
-					<component
-						:is="k.href ? 'a' : 'div'"
-						v-for="k in dailyKpis"
-						:key="k.label"
-						:href="k.href"
-						class="dsd-kpi"
-						:class="{ 'dsd-kpi-clickable': k.href || k.action }"
-						:title="k.href || k.action ? 'Click to view records' : ''"
-						@click="!k.href && k.action && k.action()"
-					>
-						<div class="dsd-kpi-label">{{ k.label }}</div>
-						<div class="dsd-kpi-value" :style="{ color: k.color }">{{ k.value }}</div>
-					</component>
-				</div>
-				<div class="dsd-panel" v-if="daily.shifts?.length">
-					<h3 class="dsd-panel-title">Shifts</h3>
-					<div style="display: flex; flex-wrap: wrap; gap: 0.5rem">
-						<a
-							v-for="s in daily.shifts"
-							:key="s.name"
-							:href="listUrl('Shift Assignment', { shift_type: s.name })"
-							class="dsd-badge dsd-badge-blue"
-							style="cursor: pointer; padding: 3px 10px; text-decoration: none"
-							title="View shift assignments"
-						>
-							{{ s.name }}
-						</a>
-					</div>
-				</div>
-			</section>
 		</template>
 	</div>
 </template>
@@ -558,10 +483,6 @@ import { computed, onMounted, ref, watch } from "vue";
 // Custom-only report: no frappe-ui components.
 
 const API = "ds_hrms_changes.api.employee_drone_view";
-const DASH_API = "ds_hrms_changes.api.employee_dashboards";
-
-const allEmployees = ref(null);
-const daily = ref(null);
 
 const employees = ref([]);
 const years = ref([]);
@@ -1102,60 +1023,16 @@ function newManualRequest() {
 	});
 }
 
-const allKpis = computed(() => {
-	const k = allEmployees.value?.kpis || {};
-	const date = allEmployees.value?.date;
-	return [
-		{ label: "Total", value: k.total_employees, color: "#1f2937", action: () => openList("Employee", { status: "Active" }), href: listUrl("Employee", { status: "Active" }) },
-		{ label: "Present", value: k.present, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }), href: listUrl("Attendance", { attendance_date: date, status: "Present" }) },
-		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }), href: listUrl("Leave Application", { status: "Approved" }) },
-		{ label: "Absent", value: k.absent, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }), href: listUrl("Attendance", { attendance_date: date, status: "Absent" }) },
-		{ label: "Not marked", value: k.not_marked, color: "#9ca3af", action: () => openList("Attendance", { attendance_date: date }), href: listUrl("Attendance", { attendance_date: date }) },
-		{ label: "Departments", value: k.departments, color: "#7c3aed", action: () => openList("Department", {}), href: listUrl("Department", {}) },
-	];
-});
-const allDistribution = computed(() => {
-	const k = allEmployees.value?.kpis || {};
-	const date = allEmployees.value?.date;
-	const total = k.total_employees || 1;
-	return [
-		{ label: "Present", value: k.present || 0, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }), href: listUrl("Attendance", { attendance_date: date, status: "Present" }) },
-		{ label: "On leave", value: k.on_leave || 0, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }), href: listUrl("Leave Application", { status: "Approved" }) },
-		{ label: "Absent", value: k.absent || 0, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }), href: listUrl("Attendance", { attendance_date: date, status: "Absent" }) },
-		{ label: "Not marked", value: k.not_marked || 0, color: "#9ca3af", action: () => openList("Attendance", { attendance_date: date }), href: listUrl("Attendance", { attendance_date: date }) },
-	].map((s) => ({ ...s, pct: (s.value / total) * 100 }));
-});
-
-const dailyKpis = computed(() => {
-	const k = daily.value?.kpis || {};
-	const date = daily.value?.date;
-	return [
-		{ label: "Present", value: k.present, color: "#0f9d58", action: () => openList("Attendance", { attendance_date: date, status: "Present" }), href: listUrl("Attendance", { attendance_date: date, status: "Present" }) },
-		{ label: "On leave", value: k.on_leave, color: "#2563eb", action: () => openList("Leave Application", { status: "Approved" }), href: listUrl("Leave Application", { status: "Approved" }) },
-		{ label: "Absent", value: k.absent, color: "#dc2626", action: () => openList("Attendance", { attendance_date: date, status: "Absent" }), href: listUrl("Attendance", { attendance_date: date, status: "Absent" }) },
-		{ label: "Late", value: k.late_entries, color: "#b45309", action: () => openList("Employee Checkin", { log_type: "IN" }), href: listUrl("Employee Checkin", { log_type: "IN" }) },
-		{ label: "Early", value: k.early_exits, color: "#7c3aed", action: () => openList("Employee Checkin", { log_type: "OUT" }), href: listUrl("Employee Checkin", { log_type: "OUT" }) },
-		{ label: "Half day", value: k.half_day, color: "#d97706", action: () => openList("Attendance", { attendance_date: date, status: "Half Day" }), href: listUrl("Attendance", { attendance_date: date, status: "Half Day" }) },
-	];
-});
-
 async function load() {
 	if (!selectedEmployee.value || !selectedYear.value) return;
 	loading.value = true;
 	error.value = "";
 	try {
-		const [droneData, allData, dailyData] = await Promise.all([
-			window.frappe.xcall(`${API}.get_drone_view`, {
-				employee: selectedEmployee.value,
-				year: Number(selectedYear.value),
-				month: Number(selectedMonth.value),
-			}),
-			window.frappe.xcall(`${DASH_API}.get_all_employees_dashboard`).catch(() => null),
-			window.frappe.xcall(`${DASH_API}.get_daily_dashboard`).catch(() => null),
-		]);
-		data.value = droneData;
-		allEmployees.value = allData;
-		daily.value = dailyData;
+		data.value = await window.frappe.xcall(`${API}.get_drone_view`, {
+			employee: selectedEmployee.value,
+			year: Number(selectedYear.value),
+			month: Number(selectedMonth.value),
+		});
 	} catch (e) {
 		error.value = e?.message || "Could not load the dashboard";
 		data.value = null;

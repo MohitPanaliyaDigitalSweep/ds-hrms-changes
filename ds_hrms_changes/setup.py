@@ -379,6 +379,26 @@ def add_sidebar_links():
 		performance.save(ignore_permissions=True)
 
 
+def clear_dashboard_native_widgets():
+	"""Our dashboards are islands; native Number Cards/Charts must never render.
+
+	Strip cards/charts from the synced Dashboard rows so the legacy widget
+	renderer has nothing to draw even if an island fails to claim the page.
+	"""
+	for name in (
+		"Employee Drone View",
+		"Daily Attendance Dashboard",
+		"All Employees Dashboard",
+	):
+		if not frappe.db.exists("Dashboard", name):
+			continue
+		doc = frappe.get_doc("Dashboard", name)
+		if doc.cards or doc.charts:
+			doc.cards = []
+			doc.charts = []
+			doc.save(ignore_permissions=True)
+
+
 def ensure_compact_page_type():
 	"""The page JSON's type is not synced on migrate; set it so /desk/<page> mounts the island."""
 	for name in (
@@ -613,6 +633,7 @@ def install_setup():
 		ensure_employee_document_types()
 		ensure_compact_page_type()
 		remove_retired_compact_view()
+		clear_dashboard_native_widgets()
 		add_sidebar_links()
 		add_report_icons()
 		add_biometric_navigation()

@@ -728,6 +728,22 @@ a.dsd-mix-row {
 	}
 }
 
+.dsd-panel-hint {
+	font-size: 10px;
+	font-weight: 400;
+	color: var(--ink-gray-6, #6b7280);
+	margin-left: 0.4rem;
+}
+.dsd-trend-col:hover .dsd-trend-bars i {
+	filter: brightness(1.15);
+}
+.dsd-line-dot {
+	transition: r 120ms ease;
+}
+.dsd-stack-col:hover .dsd-stack-bars {
+	box-shadow: 0 0 0 2px rgb(59 130 246 / 25%);
+}
+
 /* Custom avatar + badge (no frappe-ui card components anywhere) */
 .dsd-avatar-sm {
 	width: 28px;
