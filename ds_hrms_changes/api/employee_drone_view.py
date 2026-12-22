@@ -56,12 +56,13 @@ def _check_employee_access(employee: str) -> None:
 	if not frappe.has_permission("Employee", "read", employee):
 		frappe.throw(_("Not permitted to view this employee"), frappe.PermissionError)
 
-	# An Employee may only open their own drone view. HR users can open any.
-	roles = set(frappe.get_roles())
-	if "Employee" in roles and not ({"HR Manager", "HR User"} & roles):
-		own = frappe.db.get_value("Employee", {"user_id": frappe.session.user})
-		if own and own != employee:
-			frappe.throw(_("Not permitted to view this employee"), frappe.PermissionError)
+	# Employees may open their own drone view, managers also every descendant
+	# in their reports_to tree; HR and admins can open any.
+	from ds_hrms_changes.permissions import allowed_employees
+
+	allowed = allowed_employees()
+	if allowed is not None and employee not in allowed:
+		frappe.throw(_("Not permitted to view this employee"), frappe.PermissionError)
 
 
 def _as_seconds(value) -> int | None:

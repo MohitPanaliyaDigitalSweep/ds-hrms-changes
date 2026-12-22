@@ -295,13 +295,26 @@ override_doctype_class = {
 # Employees may only see their own requests, even when HR created the record
 # for them (overtime is system-created). Controller functions enforce this in
 # list queries and on documents, keyed on the request's employee, not owner.
+# Four access tiers (admin / HR / manager / employee) enforced by
+# ds_hrms_changes.permissions: employees see their own records, managers also
+# see every descendant in the reports_to tree, HR and admins see everyone.
 permission_query_conditions = {
-	"Overtime Request": "ds_hrms_changes.ds_hrms_changes.doctype.overtime_request.overtime_request.get_permission_query_conditions",
-	"Manual Attendance CheckIn Request": "ds_hrms_changes.ds_hrms_changes.doctype.manual_attendance_checkin_request.manual_attendance_checkin_request.get_permission_query_conditions",
+	"Employee": "ds_hrms_changes.permissions.employee_query",
+	"Employee Checkin": "ds_hrms_changes.permissions.checkin_query",
+	"Attendance": "ds_hrms_changes.permissions.attendance_query",
+	"Leave Application": "ds_hrms_changes.permissions.leave_query",
+	"Salary Slip": "ds_hrms_changes.permissions.salary_slip_query",
+	"Overtime Request": "ds_hrms_changes.permissions.overtime_query",
+	"Manual Attendance CheckIn Request": "ds_hrms_changes.permissions.manual_attendance_query",
 }
 has_permission = {
-	"Overtime Request": "ds_hrms_changes.ds_hrms_changes.doctype.overtime_request.overtime_request.has_permission",
-	"Manual Attendance CheckIn Request": "ds_hrms_changes.ds_hrms_changes.doctype.manual_attendance_checkin_request.manual_attendance_checkin_request.has_permission",
+	"Employee": "ds_hrms_changes.permissions.employee_has_permission",
+	"Employee Checkin": "ds_hrms_changes.permissions._employee_doc_has_permission",
+	"Attendance": "ds_hrms_changes.permissions._employee_doc_has_permission",
+	"Leave Application": "ds_hrms_changes.permissions._employee_doc_has_permission",
+	"Salary Slip": "ds_hrms_changes.permissions._employee_doc_has_permission",
+	"Overtime Request": "ds_hrms_changes.permissions._employee_doc_has_permission",
+	"Manual Attendance CheckIn Request": "ds_hrms_changes.permissions._employee_doc_has_permission",
 }
 
 # Short method names used by the ESP32 firmware (v4.1).
@@ -322,6 +335,7 @@ doc_events = {
 	},
 	"Employee": {
 		"validate": "ds_hrms_changes.overrides.employee_hooks.validate_employee_documents",
+		"on_update": "ds_hrms_changes.setup.sync_manager_role_for_employee",
 	},
 }
 
@@ -329,6 +343,7 @@ doc_events = {
 after_migrate = [
 	"ds_hrms_changes.setup.create_ds_custom_fields",
 	"ds_hrms_changes.setup.ensure_employee_document_types",
+	"ds_hrms_changes.setup.ensure_access_control",
 	"ds_hrms_changes.setup.ensure_compact_page_type",
 	"ds_hrms_changes.setup.remove_retired_compact_view",
 	"ds_hrms_changes.setup.clear_dashboard_native_widgets",

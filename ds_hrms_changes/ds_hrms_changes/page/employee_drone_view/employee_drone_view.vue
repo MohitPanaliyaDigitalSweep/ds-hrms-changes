@@ -167,6 +167,23 @@
 				</div>
 			</section>
 
+			<!-- One place for every employee record -->
+			<section class="dsd-panel" style="margin-bottom: 1rem">
+				<h3 class="dsd-panel-title">Employee records <span class="dsd-panel-hint">open your records directly</span></h3>
+				<div style="display: flex; flex-wrap: wrap; gap: 0.5rem">
+					<a
+						v-for="record in recordLinks"
+						:key="record.label"
+						:href="record.href"
+						class="dsd-badge dsd-badge-blue"
+						style="padding: 4px 12px; text-decoration: none; font-size: 11px"
+						:title="record.title"
+					>
+						{{ record.label }}
+					</a>
+				</div>
+			</section>
+
 			<!-- Headline statistics -->
 			<section class="dsd-spotlight">
 				<component
@@ -553,6 +570,20 @@ function listUrl(doctype, filters) {
 		.join("&");
 	return `/desk/${slug}${qs ? "?" + qs : ""}`;
 }
+
+const recordLinks = computed(() => {
+	const emp = data.value?.profile?.name;
+	if (!emp) return [];
+	return [
+		{ label: "Employee Checkins", href: listUrl("Employee Checkin", { employee: emp }), title: "Your check-in / check-out logs" },
+		{ label: "Leave Applications", href: listUrl("Leave Application", { employee: emp }), title: "Apply or review leave" },
+		{ label: "Salary Slips", href: listUrl("Salary Slip", { employee: emp }), title: "Your salary slips" },
+		{ label: "Manual Attendance Requests", href: listUrl("Manual Attendance CheckIn Request", { employee: emp }), title: "Create or track manual attendance requests" },
+		{ label: "Overtime Requests", href: listUrl("Overtime Request", { employee: emp }), title: "Add a reason or track overtime" },
+		{ label: "Attendance", href: listUrl("Attendance", { employee: emp }), title: "Your attendance records" },
+		{ label: "KRA", href: listUrl("KRA", {}), title: "Key Result Areas" },
+	];
+});
 
 function openAttendanceList(status) {
 	openList("Attendance", { employee: data.value?.profile?.name, status: status });

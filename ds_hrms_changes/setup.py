@@ -210,6 +210,167 @@ def ensure_employee_document_types():
 		).insert(ignore_permissions=True)
 
 
+# --- Four access tiers (see ds_hrms_changes/permissions.py) ---
+
+ACCESS_DOC_PERMS = {
+	"Employee": {"read": 1},
+	"Employee Checkin": {"read": 1},
+	"Leave Application": {"read": 1, "write": 1, "create": 1},
+	"Salary Slip": {"read": 1},
+	"Manual Attendance CheckIn Request": {"read": 1, "write": 1, "create": 1},
+	"Overtime Request": {"read": 1, "write": 1},
+	"KRA": {"read": 1, "write": 1, "create": 1},
+}
+MANAGER_EXTRA_PERMS = {"Employee Performance Record": {"read": 1}}
+EMPLOYEE_ROLES = ("Employee", "Employee Self Service")
+DRONE_HOME = "/desk/performance/employee-drone-view"
+
+
+PERM_FLAGS = (
+	"read",
+	"write",
+	"create",
+	"submit",
+	"cancel",
+	"delete",
+	"amend",
+	"export",
+	"print",
+	"email",
+	"report",
+	"share",
+	"import",
+)
+
+
+def _ensure_custom_docperm(doctype, role, flags):
+	"""One canonical Custom DocPerm row per (doctype, role).
+
+	Custom DocPerm rows override the stock permissions for that role, so the
+	row must carry the exact intended flags - earlier rows for these roles are
+	replaced, otherwise a leftover create/write would survive.
+	"""
+	desired = {flag: 0 for flag in PERM_FLAGS}
+	desired.update(flags)
+	desired["if_owner"] = 0
+
+	rows = frappe.get_all(
+		"Custom DocPerm",
+		filters={"parent": doctype, "role": role, "permlevel": 0},
+		pluck="name",
+	)
+	if len(rows) == 1:
+		doc = frappe.get_doc("Custom DocPerm", rows[0])
+		changed = False
+		for key, value in desired.items():
+			if doc.get(key) != value:
+				doc.set(key, value)
+				changed = True
+		if changed:
+			doc.save(ignore_permissions=True)
+		return
+	for name in rows:
+		frappe.delete_doc("Custom DocPerm", name, ignore_permissions=True)
+	frappe.get_doc(
+		{
+			"doctype": "Custom DocPerm",
+			"parent": doctype,
+			"parenttype": "DocType",
+			"parentfield": "permissions",
+			"role": role,
+			"permlevel": 0,
+			**desired,
+		}
+	).insert(ignore_permissions=True)
+
+
+def _add_role(user, role):
+	if not frappe.db.exists("User", user) or user == "Administrator":
+		return
+	if frappe.db.exists("Has Role", {"parent": user, "parenttype": "User", "role": role}):
+		return
+	doc = frappe.get_doc("User", user)
+	doc.append("roles", {"role": role})
+	doc.save(ignore_permissions=True)
+
+
+def _remove_role(user, role):
+	if not frappe.db.exists("User", user) or not frappe.db.exists("Has Role", {"parent": user, "parenttype": "User", "role": role}):
+		return
+	doc = frappe.get_doc("User", user)
+	doc.roles = [row for row in doc.roles if row.role != role]
+	doc.save(ignore_permissions=True)
+
+
+def sync_manager_role_for_employee(doc, method=None):
+	"""Give the Employee Manager role only to employees who have reports."""
+	from ds_hrms_changes.permissions import MANAGER_ROLE
+
+	if not doc.get("user_id"):
+		return
+	has_reports = frappe.db.exists("Employee", {"reports_to": doc.name})
+	if has_reports:
+		_add_role(doc.user_id, MANAGER_ROLE)
+	else:
+		_remove_role(doc.user_id, MANAGER_ROLE)
+
+
+def ensure_access_control():
+	"""Create the manager role, minimal DocPerms, landing page and role sync."""
+	from ds_hrms_changes.permissions import MANAGER_ROLE
+
+	if not frappe.db.exists("Role", MANAGER_ROLE):
+		frappe.get_doc(
+			{"doctype": "Role", "role_name": MANAGER_ROLE, "desk_access": 1}
+		).insert(ignore_permissions=True)
+
+	for role in (*EMPLOYEE_ROLES, MANAGER_ROLE):
+		if not frappe.db.exists("Role", role):
+			continue
+		perms = dict(ACCESS_DOC_PERMS)
+		if role == MANAGER_ROLE:
+			perms.update(MANAGER_EXTRA_PERMS)
+		for doctype, flags in perms.items():
+			if frappe.db.exists("DocType", doctype):
+				_ensure_custom_docperm(doctype, role, flags)
+
+	# One landing place for every employee: the Drone View page.
+	for role in (*EMPLOYEE_ROLES, MANAGER_ROLE):
+		if frappe.db.exists("Role", role):
+			frappe.db.set_value("Role", role, "home_page", DRONE_HOME)
+	if frappe.db.exists("Page", "employee-drone-view"):
+		page = frappe.get_doc("Page", "employee-drone-view")
+		existing = {row.role for row in (page.get("roles") or [])}
+		changed = False
+		for role in (*EMPLOYEE_ROLES, MANAGER_ROLE):
+			if role not in existing and frappe.db.exists("Role", role):
+				page.append("roles", {"role": role})
+				changed = True
+		if changed:
+			page.save(ignore_permissions=True)
+
+	# Keep the manager role in sync with the reports_to tree.
+	managers = set(
+		frappe.db.sql(
+			"SELECT DISTINCT reports_to FROM `tabEmployee` WHERE reports_to IS NOT NULL AND reports_to != ''",
+			pluck=True,
+		)
+	)
+	users_with_role = set(
+		frappe.get_all(
+			"Has Role",
+			filters={"role": MANAGER_ROLE, "parenttype": "User"},
+			pluck="parent",
+		)
+	)
+	for employee in managers:
+		user = frappe.db.get_value("Employee", employee, "user_id")
+		if user:
+			_add_role(user, MANAGER_ROLE)
+	for user in users_with_role - {frappe.db.get_value("Employee", e, "user_id") for e in managers}:
+		_remove_role(user, MANAGER_ROLE)
+
+
 def create_ds_custom_fields():
 	create_custom_fields(get_custom_fields(), ignore_validate=True)
 	remove_old_overtime_hour_fields()
@@ -691,6 +852,7 @@ def install_setup():
 	try:
 		create_ds_custom_fields()
 		ensure_employee_document_types()
+		ensure_access_control()
 		ensure_compact_page_type()
 		remove_retired_compact_view()
 		clear_dashboard_native_widgets()
