@@ -87,24 +87,6 @@ def biometric_get_device_status():
         frappe.throw("Authentication required")
 
     # =============================================
-    # AUTHORIZATION
-    # =============================================
-
-    if current_user != "Administrator":
-
-        authorized = frappe.db.exists(
-            "Has Role",
-            {
-                "parent": current_user,
-                "parenttype": "User",
-                "role": "System Manager"
-            }
-        )
-
-        if not authorized:
-            frappe.throw("Unauthorized biometric access")
-
-    # =============================================
     # REQUEST PARAMETERS
     # =============================================
 
@@ -127,6 +109,24 @@ def biometric_get_device_status():
         "Biometric Device",
         device_id
     )
+
+    # =============================================
+    # AUTHORIZATION
+    # =============================================
+
+    if current_user != "Administrator" and device.api_user != current_user:
+
+        authorized = frappe.db.exists(
+            "Has Role",
+            {
+                "parent": current_user,
+                "parenttype": "User",
+                "role": "System Manager"
+            }
+        )
+
+        if not authorized:
+            frappe.throw("Unauthorized biometric access")
 
     # =============================================
     # DEVICE CONNECTIVITY
