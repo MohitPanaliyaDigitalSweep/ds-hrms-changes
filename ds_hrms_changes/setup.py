@@ -472,24 +472,87 @@ def ensure_biometric_user():
 		frappe.get_doc(
 			{"doctype": "Role", "role_name": "Biometric Device API", "desk_access": 0}
 		).insert(ignore_permissions=True)
+
 	email = "biometric@digital-sweep.com"
-	# Remove the earlier test user so the firmware API key stays unique.
-	old = frappe.db.get_value("User", {"api_key": "1c81fe4e6ccd43c"})
-	if old and old != email and frappe.db.exists("User", old):
-		frappe.delete_doc("User", old, force=True, ignore_permissions=True)
-	if not frappe.db.exists("User", email):
-		frappe.get_doc(
-			{
-				"doctype": "User",
-				"email": email,
-				"first_name": "Biometric Device",
-				"user_type": "System User",
-				"send_welcome_email": 0,
-				"api_key": "1c81fe4e6ccd43c",
-				"api_secret": "a8909ffb82f65f0",
-				"roles": [{"role": "Biometric Device API"}],
-			}
-		).insert(ignore_permissions=True)
+	api_key = "1c81fe4e6ccd43c"
+	api_secret = "a1545f034b9a603"
+
+	if frappe.db.exists("User", email):
+		user = frappe.get_doc("User", email)
+		user.api_key = api_key
+		user.api_secret = api_secret
+		user.save(ignore_permissions=True)
+		return
+
+	frappe.get_doc(
+		{
+			"doctype": "User",
+			"email": email,
+			"first_name": "Biometric Device",
+			"user_type": "System User",
+			"send_welcome_email": 0,
+			"api_key": api_key,
+			"api_secret": api_secret,
+			"roles": [{"role": "Biometric Device API"}],
+		}
+	).insert(ignore_permissions=True)
+
+
+def ensure_biometric_device():
+	"""Ensure the firmware's device row exists on every site."""
+
+	device_id = "FP_DEVICE_001"
+	capacity = 1000
+	used = frappe.db.count(
+		"Fingerprint Mapping",
+		{"device": device_id}
+	)
+
+	values = {
+		"device_id": device_id,
+		"device_name": device_id,
+		"enabled": 1,
+		"sensor": "R307",
+		"api_user": "biometric@digital-sweep.com",
+		"capacity": capacity,
+		"used_slots": used,
+		"free_slots": max(0, capacity - used),
+		"busy": 0,
+	}
+
+	if not frappe.db.exists("Biometric Device", device_id):
+		doc = frappe.get_doc({"doctype": "Biometric Device", **values})
+		doc.insert(ignore_permissions=True)
+		return
+
+	device = frappe.get_doc("Biometric Device", device_id)
+	device.update(values)
+	device.save(ignore_permissions=True)
+
+
+def ensure_fingerprint_mappings():
+	"""Seed the fingerprint slot mappings shipped with the app."""
+
+	import json
+
+	fixture = (
+		Path(frappe.get_app_path("ds_hrms_changes"))
+		/ "fixtures"
+		/ "biometric_mappings.json"
+	)
+
+	if not fixture.exists():
+		return
+
+	for values in json.loads(fixture.read_text()):
+
+		if frappe.db.exists(
+			"Fingerprint Mapping",
+			{"mapping_key": values.get("mapping_key")}
+		):
+			continue
+
+		frappe.get_doc(values).insert(ignore_permissions=True)
 
 
 def ensure_biometric_server_scripts():
@@ -643,6 +706,8 @@ def install_setup():
 		add_report_icons()
 		add_biometric_navigation()
 		ensure_biometric_user()
+		ensure_fingerprint_mappings()
+		ensure_biometric_device()
 		ensure_fingerprint_webpage()
 		ensure_biometric_server_scripts()
 		apply_hrms_frontend_overrides()
