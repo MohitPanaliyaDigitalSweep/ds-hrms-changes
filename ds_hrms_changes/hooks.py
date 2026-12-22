@@ -311,9 +311,6 @@ override_whitelisted_methods = {
 	"biometric_get_device_status": "ds_hrms_changes.api.biometric.biometric_get_device_status",
 	"biometric_get_fingerprints": "ds_hrms_changes.api.biometric.biometric_get_fingerprints",
 	"biometric_update_command": "ds_hrms_changes.api.biometric.biometric_update_command",
-	"biometric_create_command": "ds_hrms_changes.api.biometric.biometric_create_command",
-	"biometric_method_test": "ds_hrms_changes.api.biometric.biometric_method_test",
-	"biometric_delete_test": "ds_hrms_changes.api.biometric.biometric_delete_test",
 }
 
 # Auto-create Overtime Requests from check-out punches; mandatory employee

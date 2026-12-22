@@ -479,9 +479,18 @@ def ensure_biometric_user():
 
 	if frappe.db.exists("User", email):
 		user = frappe.get_doc("User", email)
-		user.api_key = api_key
-		user.api_secret = api_secret
-		user.save(ignore_permissions=True)
+		changed = False
+		if not user.enabled:
+			user.enabled = 1
+			changed = True
+		if user.user_type != "System User":
+			user.user_type = "System User"
+			changed = True
+		if not any(row.role == "Biometric Device API" for row in user.roles):
+			user.append("roles", {"role": "Biometric Device API"})
+			changed = True
+		if changed:
+			user.save(ignore_permissions=True)
 		return
 
 	frappe.get_doc(
@@ -526,8 +535,15 @@ def ensure_biometric_device():
 		return
 
 	device = frappe.get_doc("Biometric Device", device_id)
-	device.update(values)
-	device.save(ignore_permissions=True)
+	changed = False
+
+	if device.busy or device.active_command:
+		device.busy = 0
+		device.active_command = None
+		changed = True
+
+	if changed:
+		device.save(ignore_permissions=True)
 
 
 def ensure_biometric_server_scripts():
@@ -543,12 +559,10 @@ def ensure_biometric_server_scripts():
         if not name:
             continue
         if frappe.db.exists("Server Script", name):
-            doc = frappe.get_doc("Server Script", name)
-            doc.update(values)
-            doc.save(ignore_permissions=True)
-        else:
-            doc = frappe.get_doc(values)
-            doc.insert(ignore_permissions=True)
+            continue
+
+        doc = frappe.get_doc(values)
+        doc.insert(ignore_permissions=True)
 
 
 
@@ -563,12 +577,10 @@ def ensure_fingerprint_webpage():
         return
     values = json.loads(fixture.read_text())
     if frappe.db.exists("Web Page", values["name"]):
-        page = frappe.get_doc("Web Page", values["name"])
-        page.update(values)
-        page.save(ignore_permissions=True)
-    else:
-        page = frappe.get_doc(values)
-        page.insert(ignore_permissions=True)
+        return
+
+    page = frappe.get_doc(values)
+    page.insert(ignore_permissions=True)
 
 def add_biometric_navigation():
 	"""A Biometric Devices sidebar plus a dock entry on the HR dock."""
@@ -700,7 +712,9 @@ def apply_hrms_frontend_overrides(built_apps=None):
 		if not file.is_file():
 			continue
 		destination = target / file.relative_to(source)
-		destination.parent.mkdir(parents=True, exist_ok=True)
+		if not destination.exists():
+			print(f"ds_hrms_changes: skip missing override target {destination.name}")
+			continue
 		if destination.read_bytes() != file.read_bytes():
 			shutil.copy2(file, destination)
 			print(f"ds_hrms_changes: applied override {destination.name}")
