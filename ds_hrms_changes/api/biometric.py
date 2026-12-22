@@ -23,6 +23,69 @@ def has_biometric_access(user):
     return False
 
 
+ACTIVE_COMMAND_STATUSES = [
+    "PROCESSING",
+    "SCANNING_FIRST",
+    "REMOVE_FINGER",
+    "SCANNING_SECOND",
+    "STORING",
+    "DELETING",
+    "SYNC_REQUIRED",
+]
+
+
+def reap_stale_commands(device_id):
+    """Fail commands idle >30s and release the device."""
+
+    now = frappe.utils.now_datetime()
+    stale_before = frappe.utils.add_to_date(now, seconds=-30)
+
+    stale = frappe.get_all(
+        "Biometric Device Command",
+        filters={
+            "device": device_id,
+            "status": ["in", ACTIVE_COMMAND_STATUSES],
+            "last_updated_on": ["<", stale_before],
+        },
+        fields=["name"],
+        limit_page_length=0,
+    )
+
+    for row in stale:
+        frappe.db.set_value(
+            "Biometric Device Command",
+            row.name,
+            {
+                "status": "FAILED",
+                "error_message": "Command timed out after 30 seconds",
+                "completed_on": now,
+                "last_updated_on": now,
+            },
+        )
+
+    remaining = frappe.db.exists(
+        "Biometric Device Command",
+        {
+            "device": device_id,
+            "status": ["in", ACTIVE_COMMAND_STATUSES],
+        },
+    )
+
+    device = frappe.db.get_value(
+        "Biometric Device",
+        device_id,
+        ["busy", "active_command"],
+        as_dict=True,
+    )
+
+    if device and not remaining and (device.busy or device.active_command):
+        frappe.db.set_value(
+            "Biometric Device",
+            device_id,
+            {"active_command": None, "busy": 0},
+        )
+
+
 @frappe.whitelist()
 def biometric_delete_test():
     current_user = frappe.session.user
@@ -122,6 +185,8 @@ def biometric_get_device_status():
         device_id
     ):
         frappe.throw("Biometric device not found")
+
+    reap_stale_commands(device_id)
 
     device = frappe.get_doc(
         "Biometric Device",
@@ -529,6 +594,8 @@ def biometric_update_command():
 
     if not frappe.db.exists("Biometric Device", device_id):
         frappe.throw("Unknown biometric device")
+
+    reap_stale_commands(device_id)
 
     device = frappe.get_doc(
         "Biometric Device",
@@ -1156,6 +1223,8 @@ def biometric_get_command():
     ):
         frappe.throw("Unknown biometric device")
 
+    reap_stale_commands(device_id)
+
     device = frappe.get_doc(
         "Biometric Device",
         device_id
@@ -1281,6 +1350,8 @@ def biometric_heartbeat():
         device_id
     ):
         frappe.throw("Unknown biometric device")
+
+    reap_stale_commands(device_id)
 
     # ==================================================
     # LOCK DEVICE RECORD
