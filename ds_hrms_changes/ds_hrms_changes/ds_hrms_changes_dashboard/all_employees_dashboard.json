@@ -1,6 +1,22 @@
 {
- "cards": [],
- "charts": [],
+ "cards": [
+  {
+   "card": "Total Employees"
+  },
+  {
+   "card": "New Hires (This Year)"
+  }
+ ],
+ "charts": [
+  {
+   "chart": "Department Wise Employee Count",
+   "width": "Half"
+  },
+  {
+   "chart": "Employees by Age",
+   "width": "Half"
+  }
+ ],
  "creation": "2026-12-03 11:00:00.000000",
  "dashboard_name": "All Employees Dashboard",
  "docstatus": 0,

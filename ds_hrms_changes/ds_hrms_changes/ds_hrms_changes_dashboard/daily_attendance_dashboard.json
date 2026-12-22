@@ -1,6 +1,24 @@
 {
- "cards": [],
- "charts": [],
+ "cards": [
+  {
+   "card": "Total Present (This Month)"
+  },
+  {
+   "card": "Total Absent (This Month)"
+  },
+  {
+   "card": "Late Entry (This Month)"
+  },
+  {
+   "card": "Early Exit (This Month)"
+  }
+ ],
+ "charts": [
+  {
+   "chart": "Attendance Count",
+   "width": "Full"
+  }
+ ],
  "creation": "2026-12-03 11:00:00.000000",
  "dashboard_name": "Daily Attendance Dashboard",
  "docstatus": 0,

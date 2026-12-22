@@ -5,20 +5,6 @@ from frappe import _
 from frappe.desk.doctype.dashboard.dashboard import Dashboard
 
 
-class EmployeeDroneViewDashboard(Dashboard):
-	"""Mount the custom island that owns each HR dashboard's UI."""
-
-	ISLANDS = {
-		"Employee Drone View": "ds_hrms_changes.page.employee-drone-view",
-		"Daily Attendance Dashboard": "ds_hrms_changes.page.daily-attendance-dashboard",
-		"All Employees Dashboard": "ds_hrms_changes.page.all-employees-dashboard",
-	}
-
-	def onload(self):
-		if island := self.ISLANDS.get(self.name):
-			self.set_onload("island", {"name": island, "props": {}})
-
-
 def get_dashboard_for_employee(data):
 	data["transactions"].extend(
 		[

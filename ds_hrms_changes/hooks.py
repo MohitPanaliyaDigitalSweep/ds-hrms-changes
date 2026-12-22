@@ -288,10 +288,6 @@ doctype_js = {"Leave Application": "public/js/leave_application.js"}
 required_apps = ["hrms"]
 
 # Desk dashboards mount their islands through this override.
-override_doctype_class = {
-	"Dashboard": "ds_hrms_changes.overrides.dashboard_overrides.EmployeeDroneViewDashboard",
-}
-
 # Employees may only see their own requests, even when HR created the record
 # for them (overtime is system-created). Controller functions enforce this in
 # list queries and on documents, keyed on the request's employee, not owner.
@@ -343,10 +339,10 @@ doc_events = {
 after_migrate = [
 	"ds_hrms_changes.setup.create_ds_custom_fields",
 	"ds_hrms_changes.setup.ensure_employee_document_types",
+	"ds_hrms_changes.setup.ensure_dashboard_native_widgets",
 	"ds_hrms_changes.setup.ensure_access_control",
 	"ds_hrms_changes.setup.ensure_compact_page_type",
 	"ds_hrms_changes.setup.remove_retired_compact_view",
-	"ds_hrms_changes.setup.clear_dashboard_native_widgets",
 	"ds_hrms_changes.setup.add_sidebar_links",
 	"ds_hrms_changes.setup.add_report_icons",
 	"ds_hrms_changes.setup.add_biometric_navigation",

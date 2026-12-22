@@ -541,23 +541,54 @@ def add_sidebar_links():
 		performance.save(ignore_permissions=True)
 
 
-def clear_dashboard_native_widgets():
-	"""Our dashboards are islands; native Number Cards/Charts must never render.
+DASHBOARD_WIDGETS = {
+	"Employee Drone View": {
+		"cards": ["Total Present (This Month)", "Total Absent (This Month)", "Late Entry (This Month)", "Early Exit (This Month)"],
+		"charts": [("Attendance Count", "Full"), ("Check In", "Full")],
+	},
+	"Daily Attendance Dashboard": {
+		"cards": ["Total Present (This Month)", "Total Absent (This Month)", "Late Entry (This Month)", "Early Exit (This Month)"],
+		"charts": [("Attendance Count", "Full")],
+	},
+	"All Employees Dashboard": {
+		"cards": ["Total Employees", "New Hires (This Year)"],
+		"charts": [("Department Wise Employee Count", "Half"), ("Employees by Age", "Half")],
+	},
+}
 
-	Strip cards/charts from the synced Dashboard rows so the legacy widget
-	renderer has nothing to draw even if an island fails to claim the page.
+
+def ensure_dashboard_native_widgets():
+	"""Attach Frappe's own Number Cards and Dashboard Charts to the HR dashboards.
+
+	The dashboards are standard documents, but their child-table links are not
+	reliably synced from JSON on migrate, so they are ensured here. Missing
+	Number Card / Dashboard Chart records are skipped rather than failing.
 	"""
-	for name in (
-		"Employee Drone View",
-		"Daily Attendance Dashboard",
-		"All Employees Dashboard",
-	):
+	for name, spec in DASHBOARD_WIDGETS.items():
 		if not frappe.db.exists("Dashboard", name):
-			continue
-		# Standard Dashboards reject doc.save(); delete the child rows
-		# directly (same rows the JSON sync writes on migrate).
-		frappe.db.delete("Dashboard Chart Link", {"parent": name, "parenttype": "Dashboard"})
-		frappe.db.delete("Number Card Link", {"parent": name, "parenttype": "Dashboard"})
+			frappe.get_doc(
+				{"doctype": "Dashboard", "dashboard_name": name, "module": "DS HRMS Changes"}
+			).insert(ignore_permissions=True, ignore_mandatory=True)
+		existing_cards = set(
+			frappe.get_all("Number Card Link", filters={"parent": name, "parenttype": "Dashboard"}, pluck="card")
+		)
+		for idx, card in enumerate(spec["cards"], 1):
+			if card in existing_cards or not frappe.db.exists("Number Card", card):
+				continue
+			frappe.get_doc(
+				{"doctype": "Number Card Link", "parent": name, "parenttype": "Dashboard",
+				 "parentfield": "cards", "card": card, "idx": idx}
+			).insert(ignore_permissions=True)
+		existing_charts = set(
+			frappe.get_all("Dashboard Chart Link", filters={"parent": name, "parenttype": "Dashboard"}, pluck="chart")
+		)
+		for idx, (chart, width) in enumerate(spec["charts"], 1):
+			if chart in existing_charts or not frappe.db.exists("Dashboard Chart", chart):
+				continue
+			frappe.get_doc(
+				{"doctype": "Dashboard Chart Link", "parent": name, "parenttype": "Dashboard",
+				 "parentfield": "charts", "chart": chart, "width": width, "idx": idx}
+			).insert(ignore_permissions=True)
 
 
 def ensure_compact_page_type():
@@ -852,10 +883,10 @@ def install_setup():
 	try:
 		create_ds_custom_fields()
 		ensure_employee_document_types()
+		ensure_dashboard_native_widgets()
 		ensure_access_control()
 		ensure_compact_page_type()
 		remove_retired_compact_view()
-		clear_dashboard_native_widgets()
 		add_sidebar_links()
 		add_report_icons()
 		add_biometric_navigation()
