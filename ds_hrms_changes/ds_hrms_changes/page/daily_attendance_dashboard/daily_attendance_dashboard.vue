@@ -54,6 +54,126 @@
 				</div>
 			</section>
 
+			<!-- Insights -->
+			<div class="dd-visual-grid">
+				<section class="dsd-panel">
+					<h3 class="dsd-panel-title">
+						Today's status mix <span class="dsd-panel-hint">click a row to drill down</span>
+					</h3>
+					<div class="dsd-donut-row">
+						<div class="dsd-donut" :style="{ background: dailyDonutStyle }">
+							<div class="dsd-donut-hole">
+								<b>{{ dailyMixTotal }}</b><span>employees</span>
+							</div>
+						</div>
+						<div class="dsd-mix-legend">
+							<a
+								v-for="part in dailyMix"
+								:key="part.label"
+								:href="part.href"
+								class="dsd-mix-row clickable"
+								:title="'View ' + part.label"
+							>
+								<i :style="{ background: part.color }"></i>
+								<span>{{ part.label }}</span>
+								<span class="dsd-muted">{{ part.pct }}%</span>
+								<b>{{ part.value }}</b>
+							</a>
+						</div>
+					</div>
+				</section>
+				<section class="dsd-panel">
+					<h3 class="dsd-panel-title">Shifts in use</h3>
+					<div v-if="shiftRows.length">
+						<a
+							v-for="s in shiftRows"
+							:key="s.name"
+							class="dsd-dist-row"
+							:href="listUrl('Shift Assignment', { shift_type: s.name })"
+							:title="'View ' + s.name + ' assignments'"
+						>
+							<span class="dsd-dist-label">{{ s.name }}</span>
+							<div class="dsd-dist-track"><i :style="{ width: s.pct + '%', background: '#6366f1' }"></i></div>
+							<b>{{ s.count }}</b>
+						</a>
+					</div>
+					<div v-else class="dsd-empty">No shifts assigned today.</div>
+					<div class="dsd-upcoming" style="margin-top: 0.75rem">
+						<a class="dsd-upcoming-stat" :href="listUrl('Attendance', { attendance_date: data.date })" title="Attendance marked for the day">
+							<span>Marked</span><b>{{ markedCount }}</b>
+						</a>
+						<a class="dsd-upcoming-stat" :href="listUrl('Employee Checkin', {})" title="Employee check-in logs">
+							<span>Checked in</span><b>{{ checkedIn }}</b>
+						</a>
+						<a class="dsd-upcoming-stat" :href="listUrl('Attendance', { attendance_date: data.date })" title="Average worked hours from attendance">
+							<span>Avg hours</span><b>{{ avgHours }}</b>
+						</a>
+					</div>
+				</section>
+			</div>
+
+			<!-- Breakdown statistics with drill-down -->
+			<section class="dsd-section">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">Attendance breakdown · {{ formatDate(data.date) }}</h2>
+					<span class="dsd-section-sub">click a card to see the people behind it</span>
+				</div>
+				<div class="dsd-kpis">
+					<div
+						v-for="kpi in kpis"
+						:key="kpi.key"
+						class="dsd-kpi dsd-kpi-clickable"
+						:title="'Show ' + kpi.label"
+						@click="showDetail(kpi)"
+					>
+						<div class="dsd-kpi-label">{{ kpi.label }}</div>
+						<div class="dsd-kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
+						<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
+					</div>
+				</div>
+			</section>
+
+			<section v-if="activeKpi" class="dsd-section">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">{{ activeKpi.label }} · details</h2>
+					<button class="dsd-btn dsd-btn-ghost" @click="activeKpi = null">Close</button>
+				</div>
+				<div class="dsd-panel dsd-table-wrap">
+					<table class="dsd-table">
+						<thead>
+							<tr>
+								<th>Employee</th>
+								<th>Designation</th>
+								<th>Department</th>
+								<th>Status</th>
+								<th>Details</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr
+								v-for="row in detailRows"
+								:key="row.key"
+								class="dsd-row-clickable"
+								:title="row.drone ? 'Open drone view' : 'Open record'"
+								@click="openDetailRow(row)"
+							>
+								<td>
+									{{ row.employee_name }}
+									<span class="dsd-muted">{{ row.employee }}</span>
+								</td>
+								<td>{{ row.designation || "—" }}</td>
+								<td>{{ row.department || "—" }}</td>
+								<td>{{ row.status }}</td>
+								<td>{{ row.detail || "—" }}</td>
+							</tr>
+							<tr v-if="!detailRows.length">
+								<td colspan="5" class="dsd-muted">Nothing to show for this card.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
 			<!-- Pending manual attendance requests -->
 			<section class="dsd-section">
 				<div class="dsd-section-head">

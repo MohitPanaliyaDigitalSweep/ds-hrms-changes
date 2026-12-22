@@ -53,6 +53,106 @@
 				</div>
 			</section>
 
+			<!-- Insights -->
+			<div class="ae-visual-grid">
+				<section class="dsd-panel">
+					<h3 class="dsd-panel-title">
+						Today's status mix <span class="dsd-panel-hint">click a row to drill down</span>
+					</h3>
+					<div class="dsd-donut-row">
+						<div class="dsd-donut" :style="{ background: allDonutStyle }">
+							<div class="dsd-donut-hole">
+								<b>{{ allMixTotal }}</b><span>employees</span>
+							</div>
+						</div>
+						<div class="dsd-mix-legend">
+							<a
+								v-for="part in allMix"
+								:key="part.label"
+								:href="part.href"
+								class="dsd-mix-row clickable"
+								:title="'View ' + part.label"
+							>
+								<i :style="{ background: part.color }"></i>
+								<span>{{ part.label }}</span>
+								<span class="dsd-muted">{{ part.pct }}%</span>
+								<b>{{ part.value }}</b>
+							</a>
+						</div>
+					</div>
+				</section>
+
+				<section class="dsd-panel">
+					<h3 class="dsd-panel-title">
+						Headcount by department <span class="dsd-panel-hint">click to filter</span>
+					</h3>
+					<div v-if="departmentRows.length">
+						<div
+							v-for="dept in departmentRows"
+							:key="dept.name"
+							class="dsd-dist-row"
+							style="cursor: pointer"
+							:title="'Filter to ' + dept.name"
+							@click="department = dept.name"
+						>
+							<span class="dsd-dist-label">{{ dept.name }}</span>
+							<div class="dsd-dist-track"><i :style="{ width: dept.pct + '%', background: '#6366f1' }"></i></div>
+							<b>{{ dept.count }}</b>
+						</div>
+					</div>
+					<div v-else class="dsd-empty">No departments recorded.</div>
+				</section>
+
+				<section class="dsd-panel">
+					<h3 class="dsd-panel-title">Leave overview</h3>
+					<div class="dsd-upcoming">
+						<div class="dsd-upcoming-stat" title="Average remaining leave">
+							<span>Average balance</span><b>{{ data.kpis?.avg_leave_balance ?? 0 }}</b>
+						</div>
+						<div class="dsd-upcoming-stat" title="Employees on leave today">
+							<span>On leave</span><b>{{ data.kpis?.on_leave ?? 0 }}</b>
+						</div>
+						<div class="dsd-upcoming-stat" title="Approved leave in the next 7 days">
+							<span>Next 7 days</span><b>{{ data.kpis?.on_leave_next_week ?? 0 }}</b>
+						</div>
+					</div>
+					<div class="dsd-mix-row" style="margin-top: 0.75rem">
+						<span class="dsd-muted" style="flex: 1">Allocated</span>
+						<b>{{ data.kpis?.total_leave_allocated ?? 0 }} d</b>
+					</div>
+					<div class="dsd-mix-row">
+						<span class="dsd-muted" style="flex: 1">Taken</span>
+						<b>{{ data.kpis?.total_leave_taken ?? 0 }} d</b>
+					</div>
+					<div class="dsd-track">
+						<i :style="{ width: leaveUtilisation + '%' }"></i>
+					</div>
+					<div class="dsd-muted" style="margin-top: 4px">{{ leaveUtilisation }}% of allocated leave used</div>
+				</section>
+			</div>
+
+			<!-- Statistics -->
+			<section class="dsd-section">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">All statistics · {{ formatDate(data.date) }}</h2>
+					<span class="dsd-section-sub">click a card to filter or open records</span>
+				</div>
+				<div class="dsd-kpis">
+					<div
+						v-for="kpi in kpis"
+						:key="kpi.label"
+						class="dsd-kpi"
+						:class="{ 'dsd-kpi-clickable': kpi.action }"
+						:title="kpi.action ? 'Click to view' : ''"
+						@click="kpi.action && kpi.action()"
+					>
+						<div class="dsd-kpi-label">{{ kpi.label }}</div>
+						<div class="dsd-kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
+						<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
+					</div>
+				</div>
+			</section>
+
 			<!-- Employee table -->
 			<section class="dsd-section">
 				<div class="dsd-section-head">
