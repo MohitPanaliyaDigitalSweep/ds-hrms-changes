@@ -28,32 +28,6 @@
 		<div v-else-if="error" class="dd-state dd-error">{{ error }}</div>
 
 		<template v-else-if="data">
-			<!-- Hero -->
-			<section class="dsd-hero">
-				<div class="dsd-hero-art" aria-hidden="true"></div>
-				<div class="dd-hero-date-wrap">
-					<div class="dd-hero-date">
-						<b>{{ dayParts.day }}</b>
-						<span>{{ dayParts.month }}</span>
-					</div>
-				</div>
-				<div class="dsd-hero-info">
-					<div class="dsd-hero-eyebrow">DAILY ATTENDANCE</div>
-					<div class="dsd-hero-name-row">
-						<h2 class="dsd-hero-name">{{ dayParts.weekday }}, {{ formatDate(data.date) }}</h2>
-					</div>
-					<div class="dsd-hero-role">
-						Attendance snapshot across {{ data.kpis?.total_employees ?? 0 }} active employees
-					</div>
-					<div class="dsd-hero-chips">
-						<span class="dsd-chip">{{ data.kpis?.present ?? 0 }} present</span>
-						<span class="dsd-chip">{{ data.kpis?.on_leave ?? 0 }} on leave</span>
-						<span class="dsd-chip">{{ data.kpis?.not_marked ?? 0 }} not marked</span>
-						<span class="dsd-chip dsd-chip-accent">{{ data.shifts?.length ?? 0 }} shifts</span>
-					</div>
-				</div>
-			</section>
-
 			<!-- Insights -->
 			<div class="dd-visual-grid">
 				<section class="dsd-panel">
