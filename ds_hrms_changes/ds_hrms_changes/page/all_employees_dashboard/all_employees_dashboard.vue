@@ -30,6 +30,29 @@
 		<div v-else-if="error" class="ae-state ae-error">{{ error }}</div>
 
 		<template v-else-if="data">
+			<!-- Hero -->
+			<section class="dsd-hero">
+				<div class="dsd-hero-art" aria-hidden="true"></div>
+				<div class="ae-hero-icon-wrap">
+					<div class="ae-hero-icon">{{ data.kpis?.total_employees ?? 0 }}</div>
+				</div>
+				<div class="dsd-hero-info">
+					<div class="dsd-hero-eyebrow">WORKFORCE SNAPSHOT</div>
+					<div class="dsd-hero-name-row">
+						<h2 class="dsd-hero-name">All Employees</h2>
+					</div>
+					<div class="dsd-hero-role">
+						Attendance, leave and profile details · {{ formatDate(data.date) }}
+					</div>
+					<div class="dsd-hero-chips">
+						<span class="dsd-chip">{{ data.kpis?.present ?? 0 }} present</span>
+						<span class="dsd-chip">{{ data.kpis?.on_leave ?? 0 }} on leave</span>
+						<span class="dsd-chip">{{ data.kpis?.departments ?? 0 }} departments</span>
+						<span class="dsd-chip dsd-chip-accent">{{ filtered.length }} shown</span>
+					</div>
+				</div>
+			</section>
+
 			<!-- Insights -->
 			<div class="ae-visual-grid">
 				<section class="dsd-panel">
