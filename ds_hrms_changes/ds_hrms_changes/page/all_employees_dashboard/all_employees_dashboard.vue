@@ -6,6 +6,11 @@
 				<p class="ae-subtitle">
 					Workforce at a glance · attendance, leave balance and profile details
 				</p>
+				<div class="dsd-report-nav">
+					<a href="/desk/performance/employee-drone-view">Employee Drone View</a>
+					<a href="/desk/performance/daily-attendance-dashboard">Daily Attendance</a>
+					<a href="/desk/performance/all-employees-dashboard" class="active">All Employees</a>
+				</div>
 			</div>
 			<div class="dsd-filters">
 				<label class="dsd-label" for="ae-department">Department</label>
@@ -45,24 +50,6 @@
 						<span class="dsd-chip">{{ data.kpis?.departments ?? 0 }} departments</span>
 						<span class="dsd-chip dsd-chip-accent">{{ filtered.length }} shown</span>
 					</div>
-				</div>
-			</section>
-
-			<!-- Headline KPIs -->
-			<section class="dsd-spotlight">
-				<div
-					v-for="stat in allSpotlight"
-					:key="stat.label"
-					class="dsd-spot dsd-spot-clickable"
-					:title="stat.title || 'Click to view'"
-					@click="stat.action && stat.action()"
-				>
-					<div class="dsd-spot-top">
-						<span class="dsd-spot-icon" :style="{ background: stat.tint, color: stat.color }">{{ stat.mark }}</span>
-						<span class="dsd-spot-label">{{ stat.label }}</span>
-					</div>
-					<div class="dsd-spot-value" :style="{ color: stat.color }">{{ stat.value }}</div>
-					<div class="dsd-spot-hint">{{ stat.hint }}</div>
 				</div>
 			</section>
 
@@ -295,20 +282,6 @@ function focusOn(status) {
 		document.querySelector(".ae .dsd-table-wrap")?.scrollIntoView({ behavior: "smooth", block: "center" });
 	}, 50);
 }
-
-const allSpotlight = computed(() => {
-	const k = data.value?.kpis || {};
-	const total = k.total_employees || 1;
-	const rate = Math.round(((k.present || 0) / total) * 100);
-	return [
-		{ label: "Attendance", value: `${rate}%`, hint: "of active employees", mark: "✓", color: "#047857", tint: "#d1fae5", action: () => focusOn("Present") },
-		{ label: "Present", value: k.present ?? 0, hint: `${k.half_day ?? 0} half day`, mark: "◉", color: "#0f766e", tint: "#ccfbf1", action: () => focusOn("Present") },
-		{ label: "On leave", value: k.on_leave ?? 0, hint: `${k.on_leave_next_week ?? 0} next week`, mark: "✈", color: "#7c3aed", tint: "#ede9fe", action: () => focusOn("On Leave") },
-		{ label: "Not marked", value: k.not_marked ?? 0, hint: "no attendance yet", mark: "◌", color: "#b45309", tint: "#fef3c7", action: () => focusOn("Not Marked") },
-		{ label: "Departments", value: k.departments ?? 0, hint: "across the site", mark: "◫", color: "#1d4ed8", tint: "#dbeafe", action: () => (department.value = "") },
-		{ label: "Avg leave", value: k.avg_leave_balance ?? 0, hint: "days per employee", mark: "＋", color: "#be123c", tint: "#ffe4e6" },
-	];
-});
 
 const allMix = computed(() => {
 	const k = data.value?.kpis || {};

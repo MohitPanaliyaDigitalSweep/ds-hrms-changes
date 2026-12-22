@@ -6,6 +6,11 @@
 				<p class="drv-subtitle">
 					A complete picture of attendance, leave and work patterns
 				</p>
+				<div class="dsd-report-nav">
+					<a href="/desk/performance/employee-drone-view" class="active">Employee Drone View</a>
+					<a href="/desk/performance/daily-attendance-dashboard">Daily Attendance</a>
+					<a href="/desk/performance/all-employees-dashboard">All Employees</a>
+				</div>
 			</div>
 			<div class="dsd-filters">
 				<label class="dsd-label" for="drv-employee">Employee</label>
@@ -184,27 +189,29 @@
 				</div>
 			</section>
 
-			<!-- Headline statistics -->
-			<section class="dsd-spotlight">
-				<component
-					:is="stat.href ? 'a' : 'div'"
-					v-for="stat in spotlight"
-					:key="stat.label"
-					:href="stat.href"
-					class="dsd-spot"
-					:class="{ 'dsd-spot-clickable': stat.href || stat.action }"
-					:title="stat.href || stat.action ? 'Click to view records' : ''"
-					@click="!stat.href && stat.action && stat.action()"
-				>
-					<div class="dsd-spot-top">
-						<span class="dsd-spot-icon" :style="{ background: stat.tint, color: stat.color }">
-							{{ stat.mark }}
-						</span>
-						<span class="dsd-spot-label">{{ stat.label }}</span>
-					</div>
-					<div class="dsd-spot-value" :style="{ color: stat.color }">{{ stat.value }}</div>
-					<div class="dsd-spot-hint">{{ stat.hint }}</div>
-				</component>
+			<!-- All statistics -->
+			<section class="dsd-section">
+				<h2 class="dsd-section-title">
+					All statistics · {{ data.year }} · {{ monthLabel }}
+				</h2>
+				<div class="dsd-kpis">
+					<component
+						:is="kpi.href ? 'a' : 'div'"
+						v-for="kpi in kpis"
+						:key="kpi.label"
+						:href="kpi.href"
+						class="dsd-kpi"
+						:class="{ 'dsd-kpi-clickable': kpi.href || kpi.action }"
+						:title="kpi.href || kpi.action ? 'Click to view records' : ''"
+						@click="!kpi.href && kpi.action && kpi.action()"
+					>
+						<div class="dsd-kpi-label">{{ kpi.label }}</div>
+						<div class="dsd-kpi-value" :style="{ color: kpi.color }">
+							{{ kpi.value }}
+						</div>
+						<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
+					</component>
+				</div>
 			</section>
 
 			<!-- Visual analytics -->
@@ -239,39 +246,6 @@
 
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">Monthly activity · {{ data.year }} <span class="dsd-panel-hint">hover for values · click a month to filter</span></h3>
-					<svg class="dsd-line-chart" viewBox="0 0 300 150" preserveAspectRatio="none" aria-hidden="true">
-						<line class="dsd-line-grid" x1="0" y1="37" x2="300" y2="37" />
-						<line class="dsd-line-grid" x1="0" y1="75" x2="300" y2="75" />
-						<line class="dsd-line-grid" x1="0" y1="112" x2="300" y2="112" />
-						<polygon class="dsd-line-area" :points="trendAreaPoints" />
-						<polyline class="dsd-line-present" :points="trendPresentPoints" />
-						<polyline class="dsd-line-attendance" :points="trendRatePoints" />
-						<circle
-							v-for="(p, i) in trendPoints"
-							:key="'p' + i"
-							class="dsd-line-dot"
-							stroke="#10b981"
-							:cx="p.x"
-							:cy="p.presentY"
-							r="2.5"
-						/>
-						<circle
-							v-for="(p, i) in trendPoints"
-							:key="'r' + i"
-							class="dsd-line-dot"
-							stroke="#3b82f6"
-							:cx="p.x"
-							:cy="p.rateY"
-							r="2.5"
-						/>
-					</svg>
-					<div class="dsd-trend-labels">
-						<span v-for="m in trend" :key="m.label" :title="m.title + ' — click for month'" style="cursor: pointer" @click="selectedMonth = String(m.month)">{{ m.short }}</span>
-					</div>
-					<div class="dsd-trend-legend">
-						<span><i class="dsd-bar-present"></i>Present days</span>
-						<span><i class="dsd-bar-leave"></i>Attendance %</span>
-					</div>
 					<div class="dsd-stack" style="margin-top: 0.75rem; height: 110px">
 						<div
 							v-for="m in monthlyStacks"
@@ -311,16 +285,24 @@
 							<div style="flex: 1">
 								<div class="dsd-leave-top">
 									<span>{{ leave.leave_type }}</span>
-									<span class="dsd-leave-balance">{{ leave.balance }}</span>
+									<span class="dsd-leave-balance">{{ leave.balance }} left</span>
 								</div>
 								<div class="dsd-leave-caption">
-									days left · {{ leave.taken }}/{{ leave.allocated }} used
+									{{ leave.taken }} of {{ leave.allocated }} days used
 								</div>
-								<div class="dsd-track">
-									<i :style="{ width: leavePercent(leave) + '%' }"></i>
+								<div
+									class="dsd-hstack"
+									:title="`${leave.taken} taken · ${leave.balance} remaining`"
+								>
+									<i class="dsd-hstack-used" :style="{ width: leavePercent(leave) + '%' }"></i>
+									<i class="dsd-hstack-left" :style="{ width: 100 - leavePercent(leave) + '%' }"></i>
 								</div>
 							</div>
 						</a>
+					</div>
+					<div class="dsd-hstack-legend" v-if="data.leaves.length">
+						<span><i class="dsd-hstack-used"></i>Taken</span>
+						<span><i class="dsd-hstack-left"></i>Remaining</span>
 					</div>
 					<div v-else class="dsd-empty">No leave allocation found.</div>
 				</section>
@@ -421,31 +403,6 @@
 					</div>
 				</section>
 			</div>
-
-			<!-- All statistics -->
-			<section class="dsd-section">
-				<h2 class="dsd-section-title">
-					All statistics · {{ data.year }} · {{ monthLabel }}
-				</h2>
-				<div class="dsd-kpis">
-					<component
-						:is="kpi.href ? 'a' : 'div'"
-						v-for="kpi in kpis"
-						:key="kpi.label"
-						:href="kpi.href"
-						class="dsd-kpi"
-						:class="{ 'dsd-kpi-clickable': kpi.href || kpi.action }"
-						:title="kpi.href || kpi.action ? 'Click to view records' : ''"
-						@click="!kpi.href && kpi.action && kpi.action()"
-					>
-						<div class="dsd-kpi-label">{{ kpi.label }}</div>
-						<div class="dsd-kpi-value" :style="{ color: kpi.color }">
-							{{ kpi.value }}
-						</div>
-						<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
-					</component>
-				</div>
-			</section>
 
 			<!-- Calendar -->
 			<section class="dsd-section">
@@ -693,75 +650,6 @@ const kpis = computed(() => {
 			color: "#b45309",
 			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
 		},
-		{
-			label: "Overtime score",
-			value: data.value?.overtime?.overall_score ?? 0,
-			hint: `${data.value?.overtime?.total_minutes ?? 0} minutes this month`,
-			color: "#0f766e",
-			action: () => openList("Overtime Request", { employee: emp }), href: listUrl("Overtime Request", { employee: emp }),
-		},
-	];
-});
-
-const spotlight = computed(() => {
-	const k = data.value?.kpis || {};
-	const leaves = data.value?.leaves || [];
-	const emp = data.value?.profile?.name;
-	return [
-		{
-			label: "Attendance",
-			value: `${k.attendance_rate ?? 0}%`,
-			hint: "of working days",
-			mark: "✓",
-			color: "#047857",
-			tint: "#d1fae5",
-			action: () => openAttendanceList("Present"), href: listUrl("Attendance", { employee: emp, status: "Present" }),
-		},
-		{
-			label: "Present days",
-			value: k.present ?? 0,
-			hint: `${k.half_day ?? 0} half · ${k.absent ?? 0} absent`,
-			mark: "◉",
-			color: "#0f766e",
-			tint: "#ccfbf1",
-			action: () => openAttendanceList("Present"), href: listUrl("Attendance", { employee: emp, status: "Present" }),
-		},
-		{
-			label: "Hours logged",
-			value: k.total_hours ?? 0,
-			hint: `avg ${k.avg_hours ?? 0}h / worked day`,
-			mark: "◷",
-			color: "#1d4ed8",
-			tint: "#dbeafe",
-			action: () => openAttendanceList("Present"), href: listUrl("Attendance", { employee: emp, status: "Present" }),
-		},
-		{
-			label: "Leave balance",
-			value: leaves.reduce((sum, l) => sum + (l.balance || 0), 0),
-			hint: `${leaves.length} leave types`,
-			mark: "✈",
-			color: "#7c3aed",
-			tint: "#ede9fe",
-			action: openLeaveList,
-		},
-		{
-			label: "Punctuality",
-			value: k.late_entries ?? 0,
-			hint: `${k.early_exits ?? 0} early exits`,
-			mark: "◔",
-			color: "#b45309",
-			tint: "#fef3c7",
-			action: () => openList("Employee Checkin", { employee: emp, log_type: "IN" }), href: listUrl("Employee Checkin", { employee: emp, log_type: "IN" }),
-		},
-		{
-			label: "Overtime",
-			value: data.value?.overtime?.overall_score ?? 0,
-			hint: `${data.value?.overtime?.total_minutes ?? 0} minutes`,
-			mark: "＋",
-			color: "#be123c",
-			tint: "#ffe4e6",
-			action: () => openList("Overtime Request", { employee: emp }), href: listUrl("Overtime Request", { employee: emp }),
-		},
 	];
 });
 
@@ -933,26 +821,6 @@ const monthlyDetail = computed(() => {
 	});
 	return buckets;
 });
-
-const trendPoints = computed(() => {
-	const maxPresent = Math.max(1, ...monthlyDetail.value.map((b) => b.present));
-	return monthlyDetail.value.map((b, i) => {
-		const x = (i / 11) * 290 + 5;
-		const working = b.present + b.leave + b.half + b.absent;
-		const rate = working ? (b.present / working) * 100 : 0;
-		return {
-			x,
-			presentY: 135 - (b.present / maxPresent) * 120,
-			rateY: 135 - (rate / 100) * 120,
-			rate,
-		};
-	});
-});
-const trendPresentPoints = computed(() => trendPoints.value.map((p) => `${p.x},${p.presentY}`).join(" "));
-const trendRatePoints = computed(() => trendPoints.value.map((p) => `${p.x},${p.rateY}`).join(" "));
-const trendAreaPoints = computed(
-	() => `5,135 ${trendPresentPoints.value} 295,135`
-);
 
 const monthlyStacks = computed(() =>
 	monthlyDetail.value.map((b) => {

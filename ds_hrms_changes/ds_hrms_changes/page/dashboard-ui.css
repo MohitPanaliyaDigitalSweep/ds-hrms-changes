@@ -764,6 +764,45 @@ a.dsd-upcoming-stat:hover {
 	box-shadow: 0 0 0 2px rgb(59 130 246 / 25%);
 }
 
+/* Horizontal stacked bar (leave balance) */
+.dsd-hstack {
+	display: flex;
+	height: 10px;
+	margin-top: 6px;
+	border-radius: 5px;
+	overflow: hidden;
+	background: #e5e7eb;
+}
+.dsd-hstack i {
+	display: block;
+	height: 100%;
+	transition: width 150ms ease;
+}
+.dsd-hstack-used {
+	background: linear-gradient(90deg, #3b82f6, #6366f1);
+}
+.dsd-hstack-left {
+	background: #a7f3d0;
+}
+.dsd-hstack-legend {
+	display: flex;
+	gap: 0.75rem;
+	margin-top: 0.6rem;
+	font-size: 10px;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-hstack-legend span {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.dsd-hstack-legend i {
+	width: 8px;
+	height: 8px;
+	border-radius: 2px;
+	display: inline-block;
+}
+
 /* Custom avatar + badge (no frappe-ui card components anywhere) */
 .dsd-avatar-sm {
 	width: 28px;

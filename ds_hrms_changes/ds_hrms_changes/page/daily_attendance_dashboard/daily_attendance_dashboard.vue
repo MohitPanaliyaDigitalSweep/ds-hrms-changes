@@ -6,6 +6,11 @@
 				<p class="dd-subtitle">
 					One day across the workforce &middot; attendance, check-ins, leave and requests
 				</p>
+				<div class="dsd-report-nav">
+					<a href="/desk/performance/employee-drone-view">Employee Drone View</a>
+					<a href="/desk/performance/daily-attendance-dashboard" class="active">Daily Attendance</a>
+					<a href="/desk/performance/all-employees-dashboard">All Employees</a>
+				</div>
 			</div>
 			<div class="dsd-filters">
 				<label class="dsd-label" for="dd-date">Date</label>
@@ -49,26 +54,6 @@
 				</div>
 			</section>
 
-			<!-- Headline KPIs -->
-			<section class="dsd-spotlight">
-				<component
-					:is="stat.href ? 'a' : 'div'"
-					v-for="stat in dailySpotlight"
-					:key="stat.label"
-					:href="stat.href"
-					class="dsd-spot dsd-spot-clickable"
-					:title="stat.title || 'Click to view records'"
-					@click="!stat.href && stat.action && stat.action()"
-				>
-					<div class="dsd-spot-top">
-						<span class="dsd-spot-icon" :style="{ background: stat.tint, color: stat.color }">{{ stat.mark }}</span>
-						<span class="dsd-spot-label">{{ stat.label }}</span>
-					</div>
-					<div class="dsd-spot-value" :style="{ color: stat.color }">{{ stat.value }}</div>
-					<div class="dsd-spot-hint">{{ stat.hint }}</div>
-				</component>
-			</section>
-
 			<!-- Insights -->
 			<div class="dd-visual-grid">
 				<section class="dsd-panel">
@@ -95,20 +80,6 @@
 								<b>{{ part.value }}</b>
 							</a>
 						</div>
-					</div>
-				</section>
-				<section class="dsd-panel">
-					<h3 class="dsd-panel-title">Leave outlook</h3>
-					<div class="dsd-upcoming">
-						<a class="dsd-upcoming-stat" :href="listUrl('Leave Application', { status: 'Approved' })" title="Approved leave applications">
-							<span>On leave today</span><b>{{ data.kpis?.on_leave ?? 0 }}</b>
-						</a>
-						<a class="dsd-upcoming-stat" :href="listUrl('Leave Application', { status: 'Approved' })" title="Approved leave in the next 7 days">
-							<span>Next 7 days</span><b>{{ data.kpis?.on_leave_next_week ?? 0 }}</b>
-						</a>
-						<a class="dsd-upcoming-stat" :href="listUrl('Manual Attendance CheckIn Request', { docstatus: 0 })" title="Pending manual requests">
-							<span>Pending requests</span><b>{{ data.kpis?.pending_requests ?? 0 }}</b>
-						</a>
 					</div>
 				</section>
 				<section class="dsd-panel">
@@ -419,21 +390,6 @@ function listUrl(doctype, filters) {
 		.join("&");
 	return `/desk/${slug}${qs ? "?" + qs : ""}`;
 }
-
-const dailySpotlight = computed(() => {
-	const k = data.value?.kpis || {};
-	const total = k.total_employees || 1;
-	const rate = Math.round(((k.present || 0) / total) * 100);
-	const on = data.value?.date;
-	return [
-		{ label: "Attendance", value: `${rate}%`, hint: "of active employees", mark: "✓", color: "#047857", tint: "#d1fae5", href: listUrl("Attendance", { attendance_date: on }) },
-		{ label: "Present", value: k.present ?? 0, hint: `${k.half_day ?? 0} half day`, mark: "◉", color: "#0f766e", tint: "#ccfbf1", href: listUrl("Attendance", { attendance_date: on, status: "Present" }) },
-		{ label: "On leave", value: k.on_leave ?? 0, hint: `${k.on_leave_next_week ?? 0} next week`, mark: "✈", color: "#7c3aed", tint: "#ede9fe", href: listUrl("Leave Application", { status: "Approved" }) },
-		{ label: "Not marked", value: k.not_marked ?? 0, hint: "no attendance yet", mark: "◌", color: "#b45309", tint: "#fef3c7", action: () => showDetailByKey("not_marked") },
-		{ label: "Late / early", value: k.late_entries ?? 0, hint: `${k.early_exits ?? 0} early exits`, mark: "◔", color: "#be123c", tint: "#ffe4e6", href: listUrl("Employee Checkin", { log_type: "IN" }) },
-		{ label: "Requests", value: k.pending_requests ?? 0, hint: "awaiting approval", mark: "＋", color: "#1d4ed8", tint: "#dbeafe", href: listUrl("Manual Attendance CheckIn Request", { docstatus: 0 }) },
-	];
-});
 
 const dailyMix = computed(() => {
 	const k = data.value?.kpis || {};
