@@ -559,6 +559,11 @@ def ensure_biometric_server_scripts():
         if not name:
             continue
         if frappe.db.exists("Server Script", name):
+            if values.get("script_type") == "DocType Event":
+                doc = frappe.get_doc("Server Script", name)
+                if doc.script != values.get("script"):
+                    doc.update(values)
+                    doc.save(ignore_permissions=True)
             continue
 
         doc = frappe.get_doc(values)

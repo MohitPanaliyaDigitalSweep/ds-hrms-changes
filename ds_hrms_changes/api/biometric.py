@@ -5,6 +5,24 @@
 import frappe
 
 
+def has_biometric_access(user):
+    if user == "Administrator":
+        return True
+
+    for role in ("System Manager", "HR Manager", "HR User"):
+        if frappe.db.exists(
+            "Has Role",
+            {
+                "parent": user,
+                "parenttype": "User",
+                "role": role,
+            },
+        ):
+            return True
+
+    return False
+
+
 @frappe.whitelist()
 def biometric_delete_test():
     current_user = frappe.session.user
@@ -114,19 +132,8 @@ def biometric_get_device_status():
     # AUTHORIZATION
     # =============================================
 
-    if current_user != "Administrator" and device.api_user != current_user:
-
-        authorized = frappe.db.exists(
-            "Has Role",
-            {
-                "parent": current_user,
-                "parenttype": "User",
-                "role": "System Manager"
-            }
-        )
-
-        if not authorized:
-            frappe.throw("Unauthorized biometric access")
+    if not has_biometric_access(current_user) and device.api_user != current_user:
+        frappe.throw("Unauthorized biometric access")
 
     # =============================================
     # DEVICE CONNECTIVITY
@@ -369,19 +376,8 @@ def biometric_get_fingerprints():
     # AUTHORIZATION
     # =============================================
 
-    if current_user != "Administrator":
-
-        authorized = frappe.db.exists(
-            "Has Role",
-            {
-                "parent": current_user,
-                "parenttype": "User",
-                "role": "System Manager"
-            }
-        )
-
-        if not authorized:
-            frappe.throw("Unauthorized biometric access")
+    if not has_biometric_access(current_user):
+        frappe.throw("Unauthorized biometric access")
 
     # =============================================
     # REQUEST PARAMETERS
