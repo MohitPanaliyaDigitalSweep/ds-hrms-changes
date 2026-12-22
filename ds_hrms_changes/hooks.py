@@ -339,7 +339,6 @@ after_migrate = [
 	"ds_hrms_changes.setup.add_report_icons",
 	"ds_hrms_changes.setup.add_biometric_navigation",
 	"ds_hrms_changes.setup.ensure_biometric_user",
-	"ds_hrms_changes.setup.ensure_fingerprint_mappings",
 	"ds_hrms_changes.setup.ensure_biometric_device",
 	"ds_hrms_changes.setup.ensure_fingerprint_webpage",
 	"ds_hrms_changes.setup.ensure_biometric_server_scripts",

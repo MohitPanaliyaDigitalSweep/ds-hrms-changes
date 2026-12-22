@@ -530,31 +530,6 @@ def ensure_biometric_device():
 	device.save(ignore_permissions=True)
 
 
-def ensure_fingerprint_mappings():
-	"""Seed the fingerprint slot mappings shipped with the app."""
-
-	import json
-
-	fixture = (
-		Path(frappe.get_app_path("ds_hrms_changes"))
-		/ "fixtures"
-		/ "biometric_mappings.json"
-	)
-
-	if not fixture.exists():
-		return
-
-	for values in json.loads(fixture.read_text()):
-
-		if frappe.db.exists(
-			"Fingerprint Mapping",
-			{"mapping_key": values.get("mapping_key")}
-		):
-			continue
-
-		frappe.get_doc(values).insert(ignore_permissions=True)
-
-
 def ensure_biometric_server_scripts():
     """Create the original Server Script records in the local site."""
     import json
@@ -706,7 +681,6 @@ def install_setup():
 		add_report_icons()
 		add_biometric_navigation()
 		ensure_biometric_user()
-		ensure_fingerprint_mappings()
 		ensure_biometric_device()
 		ensure_fingerprint_webpage()
 		ensure_biometric_server_scripts()
