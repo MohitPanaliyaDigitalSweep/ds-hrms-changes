@@ -252,7 +252,7 @@
 
 			<!-- Visual analytics -->
 			<div class="dsd-visual-grid">
-				<section class="dsd-panel">
+				<section class="dsd-panel dsd-overview-panel">
 					<h3 class="dsd-panel-title">Attendance Overview</h3>
 					<div class="dsd-donut-row">
 						<div class="dsd-donut">
@@ -279,18 +279,19 @@
 								<b>{{ mixTotal }}</b><span>days</span>
 							</div>
 						</div>
-						<div class="dsd-mix-legend">
+						<div class="dsd-ov-legend">
 							<div
 								v-for="part in attendanceMix"
 								:key="part.label"
-								class="dsd-mix-row clickable"
+								class="dsd-ov-row"
 								:title="`View ${part.label} records`"
 								@click="drillStatus(part.label)"
 							>
-								<i :style="{ background: part.color }"></i>
-								<span>{{ part.label }}</span>
-								<span style="color: var(--ink-gray-6, #6b7280)">{{ part.pct }}%</span>
-								<b>{{ part.value }}</b>
+								<i class="dsd-ov-dot" :style="{ background: part.color }"></i>
+								<span class="dsd-ov-name">{{ part.label }}</span>
+								<span class="dsd-ov-pct">{{ part.pct }}%</span>
+								<b class="dsd-ov-count">{{ part.value }}</b>
+								<div class="dsd-ov-track"><i :style="{ width: part.pct + '%', background: part.color }"></i></div>
 							</div>
 						</div>
 					</div>
