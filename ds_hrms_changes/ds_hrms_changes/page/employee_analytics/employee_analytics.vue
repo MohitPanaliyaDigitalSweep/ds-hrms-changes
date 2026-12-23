@@ -132,9 +132,17 @@
 				</div>
 			</section>
 
-			<!-- Employee details -->
-			<h2 class="dsd-section-title dsd-with-rule">Employee details</h2>
-			<section class="dsd-detail-grid">
+			<!-- Employee details (collapsed by default) -->
+			<button
+				class="dsd-section-title dsd-with-rule dsd-collapse-toggle"
+				:aria-expanded="detailsOpen"
+				aria-controls="employee-details"
+				@click="detailsOpen = !detailsOpen"
+			>
+				Employee details
+				<span class="dsd-collapse-chevron" :class="{ open: detailsOpen }">▾</span>
+			</button>
+			<section v-show="detailsOpen" id="employee-details" class="dsd-detail-grid">
 				<div class="dsd-detail-group">
 					<h4 class="dsd-detail-title">Contact & Personal</h4>
 					<div
@@ -529,6 +537,7 @@ const calPos = ref({ top: 0, left: 0 });
 const loading = ref(false);
 const error = ref("");
 const drill = ref(null);
+const detailsOpen = ref(false);
 
 const employeeOptions = computed(() =>
 	employees.value.map((e) => ({

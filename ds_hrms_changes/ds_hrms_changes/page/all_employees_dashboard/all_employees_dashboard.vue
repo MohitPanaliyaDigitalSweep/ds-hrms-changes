@@ -384,7 +384,7 @@ function initials(name) {
 
 function openDrone(employee) {
 	window.localStorage.setItem("drone_employee", employee);
-	window.frappe?.set_route("employee-drone-view");
+	window.frappe?.set_route("employee-analytics");
 }
 
 async function load() {

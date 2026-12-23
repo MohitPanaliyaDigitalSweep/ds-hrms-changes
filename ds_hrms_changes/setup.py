@@ -224,7 +224,7 @@ ACCESS_DOC_PERMS = {
 }
 MANAGER_EXTRA_PERMS = {"Employee Performance Record": {"read": 1}}
 EMPLOYEE_ROLES = ("Employee", "Employee Self Service")
-DRONE_HOME = "/desk/performance/employee-drone-view"
+DRONE_HOME = "/desk/performance/employee-analytics"
 
 
 PERM_FLAGS = (
@@ -339,8 +339,8 @@ def ensure_access_control():
 	for role in (*EMPLOYEE_ROLES, MANAGER_ROLE):
 		if frappe.db.exists("Role", role):
 			frappe.db.set_value("Role", role, "home_page", DRONE_HOME)
-	if frappe.db.exists("Page", "employee-drone-view"):
-		page = frappe.get_doc("Page", "employee-drone-view")
+	if frappe.db.exists("Page", "employee-analytics"):
+		page = frappe.get_doc("Page", "employee-analytics")
 		existing = {row.role for row in (page.get("roles") or [])}
 		changed = False
 		for role in (*EMPLOYEE_ROLES, MANAGER_ROLE):
@@ -503,12 +503,19 @@ def add_sidebar_links():
 	# The analytics page was renamed: keep one row, relabel it and drop the
 	# duplicates. Written straight to the DB because an app-owned sidebar
 	# cannot be saved outside developer mode.
-	rows = [r for r in performance.items if r.type == "Link" and r.link_to == "employee-drone-view"]
+	rows = [
+		r
+		for r in performance.items
+		if r.type == "Link" and r.link_to in ("employee-analytics", "employee-drone-view")
+	]
 	for index, row in enumerate(rows):
 		if index == 0:
 			if row.label != "Employee Analytics":
 				frappe.db.set_value("Sidebar Item", row.name, "label", "Employee Analytics", update_modified=False)
 			row.label = "Employee Analytics"
+			if row.link_to != "employee-analytics":
+				frappe.db.set_value("Sidebar Item", row.name, "link_to", "employee-analytics", update_modified=False)
+				row.link_to = "employee-analytics"
 		else:
 			frappe.db.delete("Sidebar Item", {"name": row.name})
 			performance.items.remove(row)
@@ -539,7 +546,7 @@ def add_sidebar_links():
 		{"type": "Section Break", "link_type": "DocType", "label": "Dashboards"},
 	)
 	for name, label, icon in (
-		("employee-drone-view", "Employee Analytics", "layout-dashboard"),
+		("employee-analytics", "Employee Analytics", "layout-dashboard"),
 		("daily-attendance-dashboard", "Daily Attendance Dashboard", "calendar-days"),
 		("all-employees-dashboard", "All Employees Dashboard", "users"),
 	):
@@ -607,19 +614,19 @@ def ensure_dashboard_native_widgets():
 
 def ensure_compact_page_type():
 	"""The page JSON's type is not synced on migrate; set it so /desk/<page> mounts the island."""
-	if frappe.db.exists("Page", "employee-drone-view"):
-		frappe.db.set_value("Page", "employee-drone-view", "title", "Employee Analytics")
+	if frappe.db.exists("Page", "employee-analytics"):
+		frappe.db.set_value("Page", "employee-analytics", "title", "Employee Analytics")
 	if frappe.db.exists("Sidebar", "Performance"):
 		sidebar = frappe.get_doc("Sidebar", "Performance")
 		renamed = False
 		for row in sidebar.items:
-			if row.link_to == "employee-drone-view" and row.label != "Employee Analytics":
+			if row.link_to == "employee-analytics" and row.label != "Employee Analytics":
 				row.label = "Employee Analytics"
 				renamed = True
 		if renamed:
 			sidebar.save(ignore_permissions=True)
 	for name in (
-		"employee-drone-view",
+		"employee-analytics",
 		"daily-attendance-dashboard",
 		"all-employees-dashboard",
 	):
@@ -627,6 +634,12 @@ def ensure_compact_page_type():
 			continue
 		if frappe.db.get_value("Page", name, "type") != "Frappe UI":
 			frappe.db.set_value("Page", name, "type", "Frappe UI")
+
+
+def remove_retired_page_names():
+	"""The analytics page moved from employee-drone-view to employee-analytics."""
+	if frappe.db.exists("Page", "employee-drone-view"):
+		frappe.delete_doc("Page", "employee-drone-view", ignore_permissions=True, force=True)
 
 
 def remove_retired_compact_view():
@@ -913,6 +926,7 @@ def install_setup():
 		ensure_compact_page_type()
 		remove_retired_compact_view()
 		add_sidebar_links()
+		remove_retired_page_names()
 		add_report_icons()
 		add_biometric_navigation()
 		ensure_biometric_user()

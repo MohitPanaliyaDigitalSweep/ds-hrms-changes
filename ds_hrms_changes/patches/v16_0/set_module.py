@@ -7,7 +7,7 @@ NAMES = {
 		"Employee Performance Record",
 	],
 	"Page": [
-		"employee-drone-view",
+		"employee-analytics",
 		"daily-attendance-dashboard",
 		"all-employees-dashboard",
 	],

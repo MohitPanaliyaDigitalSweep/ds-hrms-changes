@@ -344,6 +344,7 @@ after_migrate = [
 	"ds_hrms_changes.setup.ensure_compact_page_type",
 	"ds_hrms_changes.setup.remove_retired_compact_view",
 	"ds_hrms_changes.setup.add_sidebar_links",
+	"ds_hrms_changes.setup.remove_retired_page_names",
 	"ds_hrms_changes.setup.add_report_icons",
 	"ds_hrms_changes.setup.add_biometric_navigation",
 	"ds_hrms_changes.setup.ensure_biometric_user",
