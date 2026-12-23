@@ -4,7 +4,7 @@
 			<div>
 				<h1 class="drv-title">Employee Analytics</h1>
 				<p class="drv-subtitle">
-					Attendance, leave, overtime and performance insights for the selected employee
+					Attendance, leave, overtime and performance insights for the employee
 				</p>
 				
 			</div>
@@ -827,8 +827,6 @@ const MONTH_COUNT_TYPES = [
 	{ status: "On Leave", short: "Leave", color: "#3b82f6" },
 	{ status: "Half Day", short: "Half", color: "#f59e0b" },
 	{ status: "Absent", short: "Absent", color: "#ef4444" },
-	{ status: "Holiday", short: "Holiday", color: "#94a3b8" },
-	{ status: "Weekly Off", short: "Off", color: "#cbd5e1" },
 ];
 
 function drillEntries(entries, title, subtitle) {
