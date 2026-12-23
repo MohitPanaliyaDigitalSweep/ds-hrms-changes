@@ -704,6 +704,14 @@ const kpis = computed(() => {
 	];
 });
 
+const kpiGroups = computed(() => {
+	const titles = ["Attendance", "Timing", "Hours & Requests"];
+	return titles.map((title, index) => ({
+		title,
+		items: kpis.value.slice(index * 4, index * 4 + 4),
+	}));
+});
+
 const attendanceMix = computed(() => {
 	const counts = {};
 	Object.values(data.value?.month_events || {}).forEach((event) => {
