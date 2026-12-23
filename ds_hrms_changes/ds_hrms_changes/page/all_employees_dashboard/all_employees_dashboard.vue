@@ -49,34 +49,41 @@
 				</div>
 			</section>
 
-			<!-- Insights -->
+			<!-- Page tabs -->
+			<div class="dsd-tabs-head dsd-page-tabs">
+				<div class="dsd-tabs" role="tablist">
+					<button
+						class="dsd-tab"
+						:class="{ active: activeTab === 'overall' }"
+						role="tab"
+						:aria-selected="activeTab === 'overall'"
+						@click="activeTab = 'overall'"
+					>
+						Overall Analytics
+					</button>
+					<button
+						class="dsd-tab"
+						:class="{ active: activeTab === 'daily' }"
+						role="tab"
+						:aria-selected="activeTab === 'daily'"
+						@click="activeTab = 'daily'"
+					>
+						Daily Analytics
+					</button>
+					<button
+						class="dsd-tab"
+						:class="{ active: activeTab === 'employee' }"
+						role="tab"
+						:aria-selected="activeTab === 'employee'"
+						@click="activeTab = 'employee'"
+					>
+						Employee Level Analytics
+					</button>
+				</div>
+			</div>
+
+			<template v-if="activeTab === 'overall'">
 			<div class="ae-visual-grid">
-				<section class="dsd-panel">
-					<h3 class="dsd-panel-title">
-						Today's status mix <span class="dsd-panel-hint">click a row to drill down</span>
-					</h3>
-					<div class="dsd-donut-row">
-						<div class="dsd-donut" :style="{ background: allDonutStyle }">
-							<div class="dsd-donut-hole">
-								<b>{{ allMixTotal }}</b><span>employees</span>
-							</div>
-						</div>
-						<div class="dsd-mix-legend">
-							<a
-								v-for="part in allMix"
-								:key="part.label"
-								:href="part.href"
-								class="dsd-mix-row clickable"
-								:title="'View ' + part.label"
-							>
-								<i :style="{ background: part.color }"></i>
-								<span>{{ part.label }}</span>
-								<span class="dsd-muted">{{ part.pct }}%</span>
-								<b>{{ part.value }}</b>
-							</a>
-						</div>
-					</div>
-				</section>
 
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">
@@ -127,28 +134,81 @@
 				</section>
 			</div>
 
-			<!-- Statistics -->
-			<section class="dsd-section">
-				<div class="dsd-section-head">
-					<h2 class="dsd-section-title">All statistics · {{ formatDate(data.date) }}</h2>
-					<span class="dsd-section-sub">click a card to filter or open records</span>
-				</div>
-				<div class="dsd-kpis">
-					<div
-						v-for="kpi in kpis"
-						:key="kpi.label"
-						class="dsd-kpi"
-						:class="{ 'dsd-kpi-clickable': kpi.action }"
-						:title="kpi.action ? 'Click to view' : ''"
-						@click="kpi.action && kpi.action()"
-					>
-						<div class="dsd-kpi-label">{{ kpi.label }}</div>
-						<div class="dsd-kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
-						<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
+				<section class="dsd-section">
+					<div class="dsd-section-head">
+						<h2 class="dsd-section-title">Overall statistics</h2>
+						<span class="dsd-section-sub">click a card to open records</span>
 					</div>
-				</div>
-			</section>
+					<div class="dsd-kpis">
+						<div
+							v-for="kpi in overallKpis"
+							:key="kpi.label"
+							class="dsd-kpi"
+							:class="{ 'dsd-kpi-clickable': kpi.action }"
+							:title="kpi.action ? 'Click to view' : ''"
+							@click="kpi.action && kpi.action()"
+						>
+							<div class="dsd-kpi-label">{{ kpi.label }}</div>
+							<div class="dsd-kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
+							<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
+						</div>
+					</div>
+				</section>
+			</template>
 
+			<template v-else-if="activeTab === 'daily'">
+			<div class="ae-visual-grid">
+				<section class="dsd-panel">
+					<h3 class="dsd-panel-title">
+						Today's status mix <span class="dsd-panel-hint">click a row to drill down</span>
+					</h3>
+					<div class="dsd-donut-row">
+						<div class="dsd-donut" :style="{ background: allDonutStyle }">
+							<div class="dsd-donut-hole">
+								<b>{{ allMixTotal }}</b><span>employees</span>
+							</div>
+						</div>
+						<div class="dsd-mix-legend">
+							<a
+								v-for="part in allMix"
+								:key="part.label"
+								:href="part.href"
+								class="dsd-mix-row clickable"
+								:title="'View ' + part.label"
+							>
+								<i :style="{ background: part.color }"></i>
+								<span>{{ part.label }}</span>
+								<span class="dsd-muted">{{ part.pct }}%</span>
+								<b>{{ part.value }}</b>
+							</a>
+						</div>
+					</div>
+				</section>
+			</div>
+
+				<section class="dsd-section">
+					<div class="dsd-section-head">
+						<h2 class="dsd-section-title">Daily statistics · {{ formatDate(data.date) }}</h2>
+						<span class="dsd-section-sub">today's workforce state</span>
+					</div>
+					<div class="dsd-kpis">
+						<div
+							v-for="kpi in dailyKpis"
+							:key="kpi.label"
+							class="dsd-kpi"
+							:class="{ 'dsd-kpi-clickable': kpi.action }"
+							:title="kpi.action ? 'Click to view' : ''"
+							@click="kpi.action && kpi.action()"
+						>
+							<div class="dsd-kpi-label">{{ kpi.label }}</div>
+							<div class="dsd-kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
+							<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
+						</div>
+					</div>
+				</section>
+			</template>
+
+			<template v-else>
 			<!-- Employee table -->
 			<section class="dsd-section">
 				<div class="dsd-section-head">
@@ -231,7 +291,9 @@
 					</table>
 				</div>
 			</section>
+			</template>
 		</template>
+
 	</div>
 </template>
 
@@ -239,6 +301,7 @@
 import { computed, onMounted, ref } from "vue";
 
 const API = "ds_hrms_changes.api.employee_dashboards";
+const activeTab = ref("overall");
 const department = ref("");
 const focusStatus = ref("");
 const data = ref(null);
@@ -274,6 +337,7 @@ function listUrl(doctype, filters) {
 
 function focusOn(status) {
 	focusStatus.value = focusStatus.value === status ? "" : status;
+	activeTab.value = "employee";
 	window.setTimeout(() => {
 		document.querySelector(".ae .dsd-table-wrap")?.scrollIntoView({ behavior: "smooth", block: "center" });
 	}, 50);
@@ -323,11 +387,20 @@ const leaveUtilisation = computed(() => {
 	return Math.min(100, Math.round(((k.total_leave_taken || 0) / allocated) * 100));
 });
 
-const kpis = computed(() => {
+const overallKpis = computed(() => {
 	const k = data.value?.kpis || {};
-	const on = data.value?.date;
 	return [
 		{ label: "Employees", value: k.total_employees ?? 0, hint: "active", color: "#374151", action: () => (department.value = "", focusStatus.value = "") },
+		{ label: "Departments", value: k.departments ?? 0, hint: "with active employees", color: "#1d4ed8", action: () => window.frappe?.set_route("List", "Department") },
+		{ label: "Avg leave balance", value: k.avg_leave_balance ?? 0, hint: "days per employee", color: "#0f766e", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Approved" }) },
+		{ label: "Leave allocated", value: k.total_leave_allocated ?? 0, hint: "days across the team", color: "#2563eb" },
+		{ label: "Leave taken", value: k.total_leave_taken ?? 0, hint: "days used", color: "#b45309" },
+	];
+});
+
+const dailyKpis = computed(() => {
+	const k = data.value?.kpis || {};
+	return [
 		{ label: "Present today", value: k.present ?? 0, hint: "including WFH", color: "#0f9d58", action: () => focusOn("Present") },
 		{ label: "On leave", value: k.on_leave ?? 0, hint: "today", color: "#2563eb", action: () => focusOn("On Leave") },
 		{ label: "Absent", value: k.absent ?? 0, hint: "marked", color: "#dc2626", action: () => focusOn("Absent") },
@@ -335,8 +408,6 @@ const kpis = computed(() => {
 		{ label: "Half day", value: k.half_day ?? 0, hint: "marked", color: "#b7791f", action: () => focusOn("Half Day") },
 		{ label: "Late entries", value: k.late_entries ?? 0, hint: "attendance flags", color: "#b45309", action: () => window.frappe?.set_route("List", "Employee Checkin", { log_type: "IN" }) },
 		{ label: "Early exits", value: k.early_exits ?? 0, hint: "attendance flags", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Employee Checkin", { log_type: "OUT" }) },
-		{ label: "Departments", value: k.departments ?? 0, hint: "with active employees", color: "#1d4ed8", action: () => window.frappe?.set_route("List", "Department") },
-		{ label: "Avg leave balance", value: k.avg_leave_balance ?? 0, hint: "days per employee", color: "#0f766e", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Approved" }) },
 	];
 });
 
