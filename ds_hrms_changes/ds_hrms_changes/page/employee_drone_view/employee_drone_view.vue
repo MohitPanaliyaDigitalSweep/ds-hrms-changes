@@ -15,10 +15,15 @@
 					<option v-for="opt in employeeOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
 				</select>
 				<div class="dsd-cal-picker">
-					<button class="dsd-btn" title="Pick year and month" @click="calendarOpen = !calendarOpen">
+					<button ref="calBtn" class="dsd-btn" title="Pick year and month" @click="toggleCalendar">
 						◫ {{ monthLabel }} · {{ selectedYear }}
 					</button>
-					<div v-if="calendarOpen" class="dsd-cal-pop" @click.stop>
+					<div
+						v-if="calendarOpen"
+						class="dsd-cal-pop"
+						:style="{ top: calPos.top + 'px', left: calPos.left + 'px' }"
+						@click.stop
+					>
 						<div class="dsd-cal-pop-head">
 							<button class="dsd-btn dsd-btn-ghost" title="Previous year" @click="stepYear(-1)">‹</button>
 							<b>{{ selectedYear }}</b>
@@ -491,6 +496,8 @@ const selectedYear = ref(String(new Date().getFullYear()));
 const selectedMonth = ref("0");
 const data = ref(null);
 const calendarOpen = ref(false);
+const calBtn = ref(null);
+const calPos = ref({ top: 0, left: 0 });
 const loading = ref(false);
 const error = ref("");
 
@@ -568,6 +575,18 @@ const recordLinks = computed(() => {
 		{ label: "KRA", href: listUrl("KRA", {}), title: "Key Result Areas" },
 	];
 });
+
+function toggleCalendar() {
+	calendarOpen.value = !calendarOpen.value;
+	if (calendarOpen.value && calBtn.value) {
+		const rect = calBtn.value.getBoundingClientRect();
+		const width = 230;
+		calPos.value = {
+			top: Math.round(rect.bottom + 6),
+			left: Math.round(Math.min(rect.left, window.innerWidth - width - 12)),
+		};
+	}
+}
 
 function pickMonth(value) {
 	selectedMonth.value = value;

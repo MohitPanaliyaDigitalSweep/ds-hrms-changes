@@ -1275,10 +1275,8 @@ input[type="date"],
 	position: relative;
 }
 .dsd-cal-pop {
-	position: absolute;
-	top: calc(100% + 6px);
-	left: 0;
-	z-index: 30;
+	position: fixed;
+	z-index: 1050;
 	width: 230px;
 	padding: 0.75rem;
 	border: 1px solid var(--outline-gray-3, #e5e7eb);
