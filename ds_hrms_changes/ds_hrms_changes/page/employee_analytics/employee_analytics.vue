@@ -476,7 +476,7 @@
 								<span v-if="cell.day">{{ cell.day }}</span>
 							</div>
 						</div>
-						<div v-if="month.counts.length" class="dsd-month-counts">
+						<div class="dsd-month-counts">
 							<span v-for="c in month.counts" :key="c.label" :title="c.label">
 								<i :style="{ background: c.color }"></i>
 								<em>{{ c.short }}</em>
@@ -1101,14 +1101,23 @@ const months = computed(() => {
 		const total = new Date(year, monthIndex + 1, 0).getDate();
 		const prefix = `${year}-${String(monthIndex + 1).padStart(2, "0")}-`;
 		const monthEvents = Object.entries(data.value.events || {}).filter(([key]) => key.startsWith(prefix));
+		// Every type is always listed, with 0 when the month has none.
 		const counts = MONTH_COUNT_TYPES.map((t) => ({
 			...t,
 			value: monthEvents.filter(([, e]) => e.status === t.status).length,
-		})).filter((c) => c.value > 0);
-		const late = monthEvents.filter(([, e]) => e.late).length;
-		const early = monthEvents.filter(([, e]) => e.early).length;
-		if (late) counts.push({ label: "Late arrival", short: "Late", value: late, color: "#f59e0b" });
-		if (early) counts.push({ label: "Early exit", short: "Early", value: early, color: "#8b5cf6" });
+		}));
+		counts.push({
+			label: "Late arrival",
+			short: "Late",
+			value: monthEvents.filter(([, e]) => e.late).length,
+			color: "#f59e0b",
+		});
+		counts.push({
+			label: "Early exit",
+			short: "Early",
+			value: monthEvents.filter(([, e]) => e.early).length,
+			color: "#8b5cf6",
+		});
 		const cells = [];
 		for (let i = 0; i < offset; i++) cells.push({ empty: true, class: "drv-empty-day" });
 		for (let day = 1; day <= total; day++) {
