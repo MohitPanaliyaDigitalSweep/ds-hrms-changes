@@ -877,14 +877,14 @@ const kpis = computed(() => {
 			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
 		},
 		{
-			label: "Requests (till date)", icon: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2",
+			label: "Requests", icon: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2",
 			value: data.value?.manual_requests?.total_all_time ?? 0,
 			hint: "all time",
 			color: "#7c3aed",
 			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
 		},
 		{
-			label: "Overtime rejected", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M4.9 4.9l14.2 14.2",
+			label: "Rejected", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M4.9 4.9l14.2 14.2",
 			value: `${data.value?.overtime?.not_justified_minutes ?? 0}m`,
 			hint: "not justified this month",
 			color: "#b91c1c",
