@@ -1731,3 +1731,31 @@ input[type="date"],
 	border-radius: 2px;
 	transition: width 200ms ease;
 }
+
+/* Monthly Overview: bars fill the panel height, spacing distributed evenly */
+.dsd-monthly-panel {
+	display: flex;
+	flex-direction: column;
+}
+.dsd-monthly-panel .dsd-stack {
+	flex: 1;
+	height: auto;
+	min-height: 120px;
+	margin: 0.85rem 0 0.35rem;
+	align-items: stretch;
+}
+.dsd-monthly-panel .dsd-stack-col {
+	justify-content: flex-end;
+	gap: 6px;
+}
+.dsd-monthly-panel .dsd-stack-bars {
+	flex: 1;
+	height: auto;
+	min-height: 0;
+}
+.dsd-monthly-panel .dsd-trend-legend {
+	margin-top: 0.5rem;
+	justify-content: space-between;
+	gap: 0.5rem 0.75rem;
+	flex-wrap: wrap;
+}

@@ -297,9 +297,9 @@
 					</div>
 				</section>
 
-				<section class="dsd-panel">
-					<h3 class="dsd-panel-title">Monthly activity · {{ data.year }} <span class="dsd-panel-hint">hover for values · click a month to filter</span></h3>
-					<div class="dsd-stack" style="margin-top: 0.75rem; height: 110px">
+				<section class="dsd-panel dsd-monthly-panel">
+					<h3 class="dsd-panel-title">Monthly Overview</h3>
+					<div class="dsd-stack dsd-stack-fill">
 						<div
 							v-for="m in monthlyStacks"
 							:key="m.label"
