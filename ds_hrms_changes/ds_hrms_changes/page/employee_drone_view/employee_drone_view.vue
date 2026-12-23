@@ -220,7 +220,7 @@
 			</section>
 
 			<!-- All statistics -->
-			<section class="dsd-section">
+			<section class="dsd-section dsd-kpi-groups">
 				<h2 class="dsd-section-title">
 					Key Performance Indicators
 				</h2>

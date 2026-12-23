@@ -1368,3 +1368,22 @@ input[type="date"],
 	height: 1px;
 	background: var(--outline-gray-3, #e5e7eb);
 }
+
+/* KPI groups: all groups in one row, 2 cards per column inside a group */
+.dsd-kpi-groups {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.75rem;
+	align-items: start;
+}
+.dsd-kpi-groups > .dsd-section-title {
+	grid-column: 1 / -1;
+}
+.dsd-kpi-groups .dsd-kpis {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 1100px) {
+	.dsd-kpi-groups {
+		grid-template-columns: 1fr;
+	}
+}
