@@ -68,7 +68,7 @@
 						:aria-selected="activeTab === 'daily'"
 						@click="activeTab = 'daily'"
 					>
-						Daily Analytics
+						Today's Analytics
 					</button>
 					<button
 						class="dsd-tab"
