@@ -1998,3 +1998,45 @@ input[type="date"],
 	align-items: center;
 	min-height: 176px;
 }
+
+/* Page tabs: Analytics / Employee details */
+.dsd-page-tabs {
+	margin-bottom: 1.1rem;
+	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
+}
+.dsd-page-tabs .dsd-tabs {
+	display: inline-flex;
+	gap: 1.5rem;
+}
+.dsd-page-tabs .dsd-tab {
+	position: relative;
+	border: 0;
+	padding: 0 1px 10px;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.01em;
+	color: var(--ink-gray-6, #6b7280);
+	background: transparent;
+	cursor: pointer;
+	transition: color 140ms ease;
+}
+.dsd-page-tabs .dsd-tab::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: -1px;
+	height: 2px;
+	border-radius: 2px 2px 0 0;
+	background: transparent;
+	transition: background 140ms ease;
+}
+.dsd-page-tabs .dsd-tab:hover {
+	color: var(--ink-gray-8, #1f2937);
+}
+.dsd-page-tabs .dsd-tab.active {
+	color: #2563eb;
+}
+.dsd-page-tabs .dsd-tab.active::after {
+	background: #2563eb;
+}

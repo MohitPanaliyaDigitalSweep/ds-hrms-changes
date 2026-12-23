@@ -132,89 +132,31 @@
 				</div>
 			</section>
 
-			<!-- Employee details (collapsed by default) -->
-			<button
-				class="dsd-section-title dsd-with-rule dsd-collapse-toggle"
-				:aria-expanded="detailsOpen"
-				aria-controls="employee-details"
-				@click="detailsOpen = !detailsOpen"
-			>
-				Employee details
-				<span class="dsd-collapse-chevron" :class="{ open: detailsOpen }">▾</span>
-			</button>
-			<section v-show="detailsOpen" id="employee-details" class="dsd-detail-grid">
-				<div class="dsd-detail-group">
-					<h4 class="dsd-detail-title">Contact & Personal</h4>
-					<div
-						v-for="row in contactDetails"
-						:key="row.label"
-						class="dsd-detail-row"
-						:class="{ clickable: !!row.action }"
-						:title="row.action ? 'Click to view' : ''"
-						@click="row.action && row.action()"
+			<!-- Page tabs -->
+			<div class="dsd-tabs-head dsd-page-tabs">
+				<div class="dsd-tabs" role="tablist">
+					<button
+						class="dsd-tab"
+						:class="{ active: pageTab === 'analytics' }"
+						role="tab"
+						:aria-selected="pageTab === 'analytics'"
+						@click="pageTab = 'analytics'"
 					>
-						<span class="dsd-detail-label">{{ row.label }}</span>
-						<span class="dsd-detail-value">{{ row.value }}</span>
-					</div>
-				</div>
-				<div class="dsd-detail-group">
-					<h4 class="dsd-detail-title">Employment</h4>
-					<div
-						v-for="row in employmentDetails"
-						:key="row.label"
-						class="dsd-detail-row"
-						:class="{ clickable: !!row.action }"
-						:title="row.action ? 'Click to view' : ''"
-						@click="row.action && row.action()"
+						Analytics
+					</button>
+					<button
+						class="dsd-tab"
+						:class="{ active: pageTab === 'details' }"
+						role="tab"
+						:aria-selected="pageTab === 'details'"
+						@click="pageTab = 'details'"
 					>
-						<span class="dsd-detail-label">{{ row.label }}</span>
-						<span class="dsd-detail-value">{{ row.value }}</span>
-					</div>
+						Employee details
+					</button>
 				</div>
-				<div class="dsd-detail-group">
-					<h4 class="dsd-detail-title">Family Background</h4>
-					<div
-						v-for="row in familyDetails"
-						:key="row.label"
-						class="dsd-detail-row"
-						:class="{ clickable: !!row.action }"
-						:title="row.action ? 'Click to view' : ''"
-						@click="row.action && row.action()"
-					>
-						<span class="dsd-detail-label">{{ row.label }}</span>
-						<span class="dsd-detail-value">{{ row.value }}</span>
-					</div>
-				</div>
-				<div class="dsd-detail-group">
-					<h4 class="dsd-detail-title">Documents</h4>
-					<div class="dsd-detail-row">
-						<span class="dsd-detail-label">Attached</span>
-						<span
-							class="dsd-detail-value"
-							style="cursor: pointer"
-							title="Open employee documents"
-							@click="openDoc('Employee', data.profile.name)"
-						>
-							{{ documentSummary.present }} / {{ documentSummary.required }}
-						</span>
-					</div>
-					<div v-if="documentRows.length">
-						<div
-							v-for="row in documentRows"
-							:key="row.name"
-							class="dsd-doc-row"
-							:title="row.status === 'Missing' ? 'Missing — open employee to add' : 'Open employee documents'"
-							@click="openDoc('Employee', data.profile.name)"
-						>
-							<i style="width: 8px; height: 8px; border-radius: 50%; display: inline-block" :style="{ background: row.color }"></i>
-							<span class="dsd-doc-name">{{ row.name }}</span>
-							<span class="dsd-badge" :class="row.badgeClass">{{ row.badge }}</span>
-						</div>
-					</div>
-					<div v-else class="dsd-empty">No document types configured.</div>
-				</div>
-			</section>
+			</div>
 
+			<template v-if="pageTab === 'analytics'">
 			<!-- All statistics -->
 			<section class="dsd-section dsd-kpi-groups">
 				<h2 class="dsd-section-title dsd-kpi-main-title">Key Performance Indicators</h2>
@@ -488,6 +430,84 @@
 			</section>
 
 
+			</template>
+
+			<template v-else>
+			<section id="employee-details" class="dsd-detail-grid">
+				<div class="dsd-detail-group">
+					<h4 class="dsd-detail-title">Contact & Personal</h4>
+					<div
+						v-for="row in contactDetails"
+						:key="row.label"
+						class="dsd-detail-row"
+						:class="{ clickable: !!row.action }"
+						:title="row.action ? 'Click to view' : ''"
+						@click="row.action && row.action()"
+					>
+						<span class="dsd-detail-label">{{ row.label }}</span>
+						<span class="dsd-detail-value">{{ row.value }}</span>
+					</div>
+				</div>
+				<div class="dsd-detail-group">
+					<h4 class="dsd-detail-title">Employment</h4>
+					<div
+						v-for="row in employmentDetails"
+						:key="row.label"
+						class="dsd-detail-row"
+						:class="{ clickable: !!row.action }"
+						:title="row.action ? 'Click to view' : ''"
+						@click="row.action && row.action()"
+					>
+						<span class="dsd-detail-label">{{ row.label }}</span>
+						<span class="dsd-detail-value">{{ row.value }}</span>
+					</div>
+				</div>
+				<div class="dsd-detail-group">
+					<h4 class="dsd-detail-title">Family Background</h4>
+					<div
+						v-for="row in familyDetails"
+						:key="row.label"
+						class="dsd-detail-row"
+						:class="{ clickable: !!row.action }"
+						:title="row.action ? 'Click to view' : ''"
+						@click="row.action && row.action()"
+					>
+						<span class="dsd-detail-label">{{ row.label }}</span>
+						<span class="dsd-detail-value">{{ row.value }}</span>
+					</div>
+				</div>
+				<div class="dsd-detail-group">
+					<h4 class="dsd-detail-title">Documents</h4>
+					<div class="dsd-detail-row">
+						<span class="dsd-detail-label">Attached</span>
+						<span
+							class="dsd-detail-value"
+							style="cursor: pointer"
+							title="Open employee documents"
+							@click="openDoc('Employee', data.profile.name)"
+						>
+							{{ documentSummary.present }} / {{ documentSummary.required }}
+						</span>
+					</div>
+					<div v-if="documentRows.length">
+						<div
+							v-for="row in documentRows"
+							:key="row.name"
+							class="dsd-doc-row"
+							:title="row.status === 'Missing' ? 'Missing — open employee to add' : 'Open employee documents'"
+							@click="openDoc('Employee', data.profile.name)"
+						>
+							<i style="width: 8px; height: 8px; border-radius: 50%; display: inline-block" :style="{ background: row.color }"></i>
+							<span class="dsd-doc-name">{{ row.name }}</span>
+							<span class="dsd-badge" :class="row.badgeClass">{{ row.badge }}</span>
+						</div>
+					</div>
+					<div v-else class="dsd-empty">No document types configured.</div>
+				</div>
+			</section>
+
+			</template>
+
 		</template>
 
 		<!-- In-page drill-down popup (no navigation) -->
@@ -539,7 +559,7 @@ const calPos = ref({ top: 0, left: 0 });
 const loading = ref(false);
 const error = ref("");
 const drill = ref(null);
-const detailsOpen = ref(false);
+const pageTab = ref("analytics");
 
 const employeeOptions = computed(() =>
 	employees.value.map((e) => ({
