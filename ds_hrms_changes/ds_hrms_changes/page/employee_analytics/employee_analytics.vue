@@ -183,23 +183,22 @@
 							@click="!kpi.href && kpi.action && kpi.action()"
 						>
 							<div class="dsd-kpi-label">
-								<svg
+								<span
 									v-if="kpi.icon"
-									class="dsd-kpi-icon"
-									viewBox="0 0 24 24"
-									:style="{ color: kpi.color }"
-									aria-hidden="true"
+									class="dsd-kpi-icon-chip"
+									:style="{ background: kpi.color + '1f', color: kpi.color }"
 								>
-									<path
-										:d="kpi.icon"
-										fill="currentColor"
-										fill-rule="evenodd"
-										stroke="currentColor"
-										stroke-width="1.1"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-									/>
-								</svg>
+									<svg class="dsd-kpi-icon" viewBox="0 0 24 24" aria-hidden="true">
+										<path
+											:d="kpi.icon"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="2.2"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+										/>
+									</svg>
+								</span>
 								{{ kpi.label }}
 							</div>
 							<div class="dsd-kpi-value" :style="{ color: kpi.color }">
