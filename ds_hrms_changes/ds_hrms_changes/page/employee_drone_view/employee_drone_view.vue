@@ -627,18 +627,18 @@ const kpis = computed(() => {
 			action: () => openAttendanceList("Present"), href: listUrl("Attendance", { employee: emp, status: "Present" }),
 		},
 		{
-			label: "Half days",
-			value: k.half_day ?? 0,
-			hint: "marked for the period",
-			color: "#b7791f",
-			action: () => openAttendanceList("Half Day"), href: listUrl("Attendance", { employee: emp, status: "Half Day" }),
-		},
-		{
 			label: "Absent days",
 			value: k.absent ?? 0,
 			hint: "marked for the period",
 			color: "#dc2626",
 			action: () => openAttendanceList("Absent"), href: listUrl("Attendance", { employee: emp, status: "Absent" }),
+		},
+		{
+			label: "Half days",
+			value: k.half_day ?? 0,
+			hint: "marked for the period",
+			color: "#b7791f",
+			action: () => openAttendanceList("Half Day"), href: listUrl("Attendance", { employee: emp, status: "Half Day" }),
 		},
 		{
 			label: "On leave",
