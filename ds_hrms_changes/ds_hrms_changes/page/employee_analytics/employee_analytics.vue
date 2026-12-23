@@ -899,7 +899,7 @@ const kpis = computed(() => {
 });
 
 const kpiGroups = computed(() => {
-	const titles = ["Attendance", "Timing", "Hours", "Requests & Overtime"];
+	const titles = ["Attendance", "Timing", "Hours", "Manual Requests & Overtime"];
 	return titles.map((title, index) => ({
 		title,
 		items: kpis.value.slice(index * 4, index * 4 + 4),
