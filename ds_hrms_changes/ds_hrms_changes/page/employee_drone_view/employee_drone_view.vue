@@ -209,7 +209,23 @@
 
 			<!-- All statistics -->
 			<section class="dsd-section dsd-kpi-groups">
-				<h2 class="dsd-section-title dsd-kpi-main-title">Key Performance Indicators</h2>
+				<div class="dsd-kpi-head">
+					<h2 class="dsd-section-title dsd-kpi-main-title">Key Performance Indicators</h2>
+					<div class="dsd-quick-kpis">
+						<button class="dsd-quick-kpi" title="View manual attendance requests">
+							<span>Manual · this month</span>
+							<b>{{ data.manual_requests?.remaining ?? 0 }}/{{ data.manual_requests?.limit ?? 0 }}</b>
+						</button>
+						<button class="dsd-quick-kpi" title="View manual attendance requests">
+							<span>Manual · till date</span>
+							<b>{{ data.manual_requests?.total_all_time ?? 0 }}</b>
+						</button>
+						<button class="dsd-quick-kpi" title="View overtime details">
+							<span>Overtime · this month</span>
+							<b>{{ data.overtime?.overall_score ?? 0 }} score · {{ data.overtime?.total_minutes ?? 0 }}m</b>
+						</button>
+					</div>
+				</div>
 				<div v-for="group in kpiGroups" :key="group.title" class="dsd-kpi-group">
 					<h4 class="dsd-kpi-group-title">{{ group.title }}</h4>
 					<div class="dsd-kpis">
@@ -343,49 +359,28 @@
 				</section>
 			</div>
 
-			<!-- Navigations, manual requests and overtime in one tabbed card -->
-			<section class="dsd-panel dsd-tabs-panel" style="margin-bottom: 1.25rem">
-				<div class="dsd-tabs-head">
-					<div class="dsd-tabs" role="tablist">
-						<button
-							v-for="tab in requestTabs"
-							:key="tab.value"
-							class="dsd-tab"
-							:class="{ active: requestTab === tab.value }"
-							role="tab"
-							:aria-selected="requestTab === tab.value"
-							@click="requestTab = tab.value"
-						>
-							{{ tab.label }}
-							<span v-if="tab.value === 'requests'" class="dsd-tab-count">
-								{{ data.manual_requests?.remaining ?? 0 }}
-							</span>
-						</button>
-					</div>
-					<button
-						v-if="requestTab === 'requests'"
-						class="dsd-btn dsd-btn-solid"
-						@click="newManualRequest"
+			<!-- Quick links, then manual requests with overtime -->
+			<section class="dsd-quick-row">
+				<span class="dsd-quick-label">Quick Links:</span>
+				<div class="dsd-nav-links">
+					<a
+						v-for="record in recordLinks"
+						:key="record.label"
+						:href="record.href"
+						class="dsd-badge dsd-badge-blue dsd-nav-link"
+						:title="record.title"
 					>
-						New Request
-					</button>
+						{{ record.label }}
+					</a>
 				</div>
+			</section>
 
-				<div v-show="requestTab === 'navigations'" class="dsd-tab-body">
-					<div class="dsd-nav-links">
-						<a
-							v-for="record in recordLinks"
-							:key="record.label"
-							:href="record.href"
-							class="dsd-badge dsd-badge-blue dsd-nav-link"
-							:title="record.title"
-						>
-							{{ record.label }}
-						</a>
-					</div>
+			<section class="dsd-section" style="margin-bottom: 1.25rem">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">Manual Attendance CheckIn Requests</h2>
+					<button class="dsd-btn dsd-btn-solid" @click="newManualRequest">New Request</button>
 				</div>
-
-				<div v-show="requestTab === 'requests'" class="dsd-tab-body">
+				<div class="dsd-panel">
 					<div class="dsd-manual-top">
 						<div>
 							<div class="dsd-manual-value">
@@ -548,11 +543,6 @@ const selectedYear = ref(String(new Date().getFullYear()));
 const selectedMonth = ref("0");
 const data = ref(null);
 const calendarOpen = ref(false);
-const requestTab = ref("navigations");
-const requestTabs = [
-	{ label: "Other Navigations", value: "navigations" },
-	{ label: "Manual Attendance CheckIn Requests", value: "requests" },
-];
 const calBtn = ref(null);
 const calPos = ref({ top: 0, left: 0 });
 const loading = ref(false);
@@ -765,18 +755,16 @@ const kpis = computed(() => {
 			color: "#1d4ed8",
 		},
 		{
-			label: "Manual requests (month)",
-			value: data.value?.manual_requests?.remaining ?? 0,
-			hint: `${data.value?.manual_requests?.remaining ?? 0} left of ${data.value?.manual_requests?.limit ?? 0}`,
-			color: "#b45309",
-			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
+			label: "Avg hours",
+			value: k.avg_hours ?? 0,
+			hint: "per marked day",
+			color: "#7c3aed",
 		},
 		{
-			label: "Manual requests (total)",
-			value: data.value?.manual_requests?.total_all_time ?? 0,
-			hint: "till now",
-			color: "#7c3aed",
-			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
+			label: "Marked days",
+			value: k.marked_days ?? 0,
+			hint: "attendance marked",
+			color: "#0f766e",
 		},
 	];
 });

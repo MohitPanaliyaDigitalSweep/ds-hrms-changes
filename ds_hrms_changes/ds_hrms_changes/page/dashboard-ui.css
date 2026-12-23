@@ -1760,88 +1760,20 @@ input[type="date"],
 	flex-wrap: wrap;
 }
 
-/* Tabbed card: Other Navigations / Manual Attendance CheckIn Requests */
-.dsd-tabs-panel {
-	border: 0;
-	background: transparent;
-	padding: 0;
-}
-.dsd-tabs-head {
+/* Quick Links: one inline row */
+.dsd-quick-row {
 	display: flex;
-	align-items: flex-end;
-	justify-content: space-between;
-	gap: 0.75rem;
+	align-items: center;
 	flex-wrap: wrap;
-	margin-bottom: 0.9rem;
-	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
+	gap: 0.5rem;
+	margin-bottom: 1.25rem;
 }
-.dsd-tabs {
-	display: inline-flex;
-	gap: 1.4rem;
-}
-.dsd-tab {
-	position: relative;
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	border: 0;
-	padding: 0 1px 10px;
-	font-size: 12px;
-	font-weight: 600;
-	letter-spacing: 0.01em;
-	color: var(--ink-gray-6, #6b7280);
-	background: transparent;
-	cursor: pointer;
-	transition: color 140ms ease;
-}
-.dsd-tab::after {
-	content: "";
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: -1px;
-	height: 2px;
-	border-radius: 2px 2px 0 0;
-	background: transparent;
-	transition: background 140ms ease;
-}
-.dsd-tab:hover {
-	color: var(--ink-gray-8, #1f2937);
-}
-.dsd-tab.active {
-	color: #2563eb;
-}
-.dsd-tab.active::after {
-	background: #2563eb;
-}
-.dsd-tabs-head .dsd-btn {
-	margin-bottom: 8px;
-}
-.dsd-tab-count {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	min-width: 17px;
-	height: 17px;
-	padding: 0 5px;
-	border-radius: 9px;
-	background: #eff6ff;
-	color: #1d4ed8;
-	border: 1px solid #bfdbfe;
-	font-size: 9px;
+.dsd-quick-label {
+	font-size: 11px;
 	font-weight: 700;
-}
-.dsd-tab.active .dsd-tab-count {
-	background: #2563eb;
-	color: #fff;
-	border-color: #2563eb;
-}
-.dsd-tab-body {
-	animation: dsd-tab-in 140ms ease;
-}
-@keyframes dsd-tab-in {
-	from { opacity: 0; transform: translateY(2px); }
-	to { opacity: 1; transform: none; }
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--ink-gray-6, #6b7280);
 }
 .dsd-nav-links {
 	display: flex;
@@ -1865,4 +1797,46 @@ input[type="date"],
 	letter-spacing: 0.05em;
 	text-transform: uppercase;
 	color: var(--ink-gray-6, #6b7280);
+}
+
+/* Quick KPI chips beside the Key Performance Indicators title */
+.dsd-kpi-head {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	flex-wrap: wrap;
+	margin-bottom: 0.9rem;
+}
+.dsd-kpi-head .dsd-kpi-main-title {
+	margin-bottom: 0;
+}
+.dsd-quick-kpis {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+.dsd-quick-kpi {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 6px;
+	padding: 5px 11px;
+	border: 1px solid var(--outline-gray-3, #e5e7eb);
+	border-radius: 999px;
+	background: var(--surface-modal, #fff);
+	font-size: 10px;
+	color: var(--ink-gray-6, #6b7280);
+	cursor: pointer;
+	transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.dsd-quick-kpi:hover {
+	border-color: var(--outline-gray-5, #9ca3af);
+	box-shadow: 0 2px 8px rgb(15 23 42 / 8%);
+}
+.dsd-quick-kpi b {
+	font-size: 11px;
+	color: var(--ink-gray-8, #1f2937);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 }
