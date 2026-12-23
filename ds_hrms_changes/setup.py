@@ -593,6 +593,17 @@ def ensure_dashboard_native_widgets():
 
 def ensure_compact_page_type():
 	"""The page JSON's type is not synced on migrate; set it so /desk/<page> mounts the island."""
+	if frappe.db.exists("Page", "employee-drone-view"):
+		frappe.db.set_value("Page", "employee-drone-view", "title", "Employee Analytics")
+	if frappe.db.exists("Sidebar", "Performance"):
+		sidebar = frappe.get_doc("Sidebar", "Performance")
+		renamed = False
+		for row in sidebar.items:
+			if row.link_to == "employee-drone-view" and row.label != "Employee Analytics":
+				row.label = "Employee Analytics"
+				renamed = True
+		if renamed:
+			sidebar.save(ignore_permissions=True)
 	for name in (
 		"employee-drone-view",
 		"daily-attendance-dashboard",

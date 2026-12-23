@@ -2,9 +2,9 @@
 	<div class="drv">
 		<header class="drv-header">
 			<div>
-				<h1 class="drv-title">Employee Drone View</h1>
+				<h1 class="drv-title">Employee Analytics</h1>
 				<p class="drv-subtitle">
-					A complete picture of attendance, leave and work patterns
+					Attendance, leave, overtime and performance insights for the selected employee
 				</p>
 				
 			</div>
