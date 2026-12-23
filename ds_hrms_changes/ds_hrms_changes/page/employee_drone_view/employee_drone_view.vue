@@ -347,6 +347,13 @@
 			<section class="dsd-quick-row">
 				<span class="dsd-quick-label">Quick Links:</span>
 				<div class="dsd-nav-links">
+					<button
+						class="dsd-badge dsd-badge-blue dsd-nav-link dsd-nav-action"
+						title="Create a manual attendance request"
+						@click="newManualRequest"
+					>
+						Request Manual Attendance
+					</button>
 					<a
 						v-for="record in recordLinks"
 						:key="record.label"
