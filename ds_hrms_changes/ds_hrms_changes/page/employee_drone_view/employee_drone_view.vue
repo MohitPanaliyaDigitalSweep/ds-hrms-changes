@@ -221,6 +221,7 @@
 
 			<!-- All statistics -->
 			<section class="dsd-section dsd-kpi-groups">
+				<h2 class="dsd-section-title dsd-kpi-main-title">Key Performance Indicators</h2>
 				<div v-for="group in kpiGroups" :key="group.title" class="dsd-kpi-group">
 					<h4 class="dsd-kpi-group-title">{{ group.title }}</h4>
 					<div class="dsd-kpis">
