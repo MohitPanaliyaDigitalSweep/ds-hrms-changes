@@ -1921,14 +1921,31 @@ input[type="date"],
 	flex: 1;
 	display: flex;
 	flex-direction: column;
-	min-height: 120px;
+	justify-content: center;
 	margin: 0.85rem 0 0.35rem;
 }
-.dsd-line-chart svg {
-	flex: 1;
+.dsd-line-plot {
+	position: relative;
+	height: 176px;
+}
+.dsd-line-plot svg {
+	position: absolute;
+	inset: 0;
 	width: 100%;
-	min-height: 0;
+	height: 100%;
 	overflow: visible;
+}
+.dsd-line-dot {
+	position: absolute;
+	width: 5px;
+	height: 5px;
+	margin: -2.5px 0 0 -2.5px;
+	border-radius: 50%;
+	background: var(--surface-modal, #fff);
+	border: 1.5px solid;
+	pointer-events: auto;
+	transform: translate(0, 0);
+	z-index: 1;
 }
 .dsd-line-hit {
 	cursor: pointer;
@@ -1943,4 +1960,16 @@ input[type="date"],
 	text-align: center;
 	font-size: 10px;
 	color: var(--ink-gray-6, #6b7280);
+}
+
+/* Attendance Overview and Monthly Overview share the same chart height */
+.dsd-overview-panel,
+.dsd-monthly-panel {
+	display: flex;
+	flex-direction: column;
+}
+.dsd-overview-panel .dsd-donut-row {
+	flex: 1;
+	align-items: center;
+	min-height: 176px;
 }

@@ -341,33 +341,53 @@
 						</div>
 					</div>
 					<div v-else class="dsd-line-chart">
-						<svg viewBox="0 0 120 100" preserveAspectRatio="none" role="img" aria-label="Monthly attendance trend">
-							<polygon :points="presentAreaPoints" fill="rgb(16 185 129 / 12%)" />
-							<polyline
-								v-for="series in monthlyLineSeries"
-								:key="series.label"
-								:points="series.points"
-								fill="none"
-								:stroke="series.color"
-								stroke-width="1.8"
-								stroke-linejoin="round"
-								stroke-linecap="round"
-								vector-effect="non-scaling-stroke"
-							/>
-							<rect
-								v-for="(m, i) in monthlyStacks"
-								:key="'hit-' + i"
-								:x="i * 10"
-								y="0"
-								width="10"
-								height="100"
-								fill="transparent"
-								class="dsd-line-hit"
-								@click="drillMonth(m.month, m.label)"
-							>
-								<title>{{ m.title + " — click for month details" }}</title>
-							</rect>
-						</svg>
+						<div class="dsd-line-plot">
+							<svg viewBox="0 0 120 100" preserveAspectRatio="none" role="img" aria-label="Monthly attendance trend">
+								<line
+									v-for="gy in [20, 40, 60, 80]"
+									:key="'grid-' + gy"
+									x1="0"
+									x2="120"
+									:y1="gy"
+									:y2="gy"
+									stroke="#e5e7eb"
+									stroke-width="0.5"
+									vector-effect="non-scaling-stroke"
+								/>
+								<polygon :points="presentAreaPoints" fill="rgb(16 185 129 / 10%)" />
+								<polyline
+									v-for="series in monthlyLineSeries"
+									:key="series.label"
+									:points="series.points"
+									fill="none"
+									:stroke="series.color"
+									stroke-width="1.8"
+									stroke-linejoin="round"
+									stroke-linecap="round"
+									vector-effect="non-scaling-stroke"
+								/>
+								<rect
+									v-for="(m, i) in monthlyStacks"
+									:key="'hit-' + i"
+									:x="i * 10"
+									y="0"
+									width="10"
+									height="100"
+									fill="transparent"
+									class="dsd-line-hit"
+									@click="drillMonth(m.month, m.label)"
+								>
+									<title>{{ m.title + " — click for month details" }}</title>
+								</rect>
+							</svg>
+							<span
+								v-for="dot in lineDots"
+								:key="dot.key"
+								class="dsd-line-dot"
+								:style="{ left: dot.x + '%', top: dot.y + '%', borderColor: dot.color }"
+								:title="dot.title"
+							></span>
+						</div>
 						<div class="dsd-line-labels">
 							<span v-for="m in monthlyStacks" :key="'lbl-' + m.label">{{ m.short }}</span>
 						</div>
@@ -1042,6 +1062,17 @@ const presentAreaPoints = computed(() => {
 	const line = monthlyLineSeries.value[0]?.points || "";
 	return line ? `5,100 ${line} 115,100` : "";
 });
+const lineDots = computed(() =>
+	monthlyLineSeries.value.flatMap((series) =>
+		monthlyStacks.value.map((m, i) => ({
+			key: `${series.label}-${i}`,
+			x: ((i * 10 + 5) / 120) * 100,
+			y: 100 - (m[series.key] || 0),
+			color: series.color,
+			title: `${m.label}: ${series.label} ${m[series.key] || 0}%`,
+		}))
+	)
+);
 
 const manualUsedPercent = computed(() => {
 	const q = data.value?.manual_requests;
