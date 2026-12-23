@@ -13,6 +13,7 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 DASHBOARD_LABELS = {
+	"Employee Analytics",
 	"Employee Drone View",
 	"Daily Attendance Dashboard",
 	"All Employees Dashboard",
@@ -499,7 +500,20 @@ def add_sidebar_links():
 	if not frappe.db.exists("Sidebar", "Performance"):
 		return
 	performance = frappe.get_doc("Sidebar", "Performance")
-	changed = _add_sidebar_item(
+	# The analytics page was renamed: keep one row, relabel it and drop the
+	# duplicates. Written straight to the DB because an app-owned sidebar
+	# cannot be saved outside developer mode.
+	rows = [r for r in performance.items if r.type == "Link" and r.link_to == "employee-drone-view"]
+	for index, row in enumerate(rows):
+		if index == 0:
+			if row.label != "Employee Analytics":
+				frappe.db.set_value("Sidebar Item", row.name, "label", "Employee Analytics", update_modified=False)
+			row.label = "Employee Analytics"
+		else:
+			frappe.db.delete("Sidebar Item", {"name": row.name})
+			performance.items.remove(row)
+	changed = False
+	changed |= _add_sidebar_item(
 		performance,
 		"Employee Promotion",
 		{
@@ -525,7 +539,7 @@ def add_sidebar_links():
 		{"type": "Section Break", "link_type": "DocType", "label": "Dashboards"},
 	)
 	for name, label, icon in (
-		("employee-drone-view", "Employee Drone View", "layout-dashboard"),
+		("employee-drone-view", "Employee Analytics", "layout-dashboard"),
 		("daily-attendance-dashboard", "Daily Attendance Dashboard", "calendar-days"),
 		("all-employees-dashboard", "All Employees Dashboard", "users"),
 	):

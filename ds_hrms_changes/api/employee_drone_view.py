@@ -138,6 +138,9 @@ def get_drone_view(
 	)
 	today = getdate(nowdate())
 	as_of = min(getdate(scope_to), today)
+	# Requests and overtime follow the dropdown exactly: the selected month
+	# (even a future one), otherwise the current month.
+	kpi_as_of = getdate(scope_to) if month else today
 
 	emp = frappe.get_doc("Employee", employee)
 	profile = {
@@ -392,7 +395,7 @@ def get_drone_view(
 		for leave_type, data in allocation.items()
 	]
 
-	manual_quota = get_manual_request_quota(employee, as_of)
+	manual_quota = get_manual_request_quota(employee, kpi_as_of)
 	manual_quota["total_all_time"] = frappe.db.count(
 		"Manual Attendance CheckIn Request", {"employee": employee}
 	)
@@ -421,5 +424,5 @@ def get_drone_view(
 		"kpis": kpis,
 		"leaves": leaves_balance,
 		"manual_requests": manual_quota,
-		"overtime": get_overtime_summary(employee, str(as_of)),
+		"overtime": get_overtime_summary(employee, str(kpi_as_of)),
 	}
