@@ -40,7 +40,7 @@
 								{{ m.label.slice(0, 3) }}
 							</button>
 						</div>
-						<button class="dsd-btn dsd-btn-ghost" style="width: 100%" @click="pickMonth('0')">All months</button>
+						<button class="dsd-btn dsd-btn-ghost" style="width: 100%" @click="pickMonth('0')">Full Year</button>
 					</div>
 				</div>
 				<button
@@ -304,8 +304,26 @@
 				</section>
 
 				<section class="dsd-panel dsd-monthly-panel">
-					<h3 class="dsd-panel-title">Monthly Overview</h3>
-					<div class="dsd-stack dsd-stack-fill">
+					<div class="dsd-monthly-head">
+						<h3 class="dsd-panel-title">Monthly Overview</h3>
+						<div class="dsd-chart-switch" role="tablist" aria-label="Chart type">
+							<button
+								:class="{ active: monthlyChart === 'bars' }"
+								:aria-pressed="monthlyChart === 'bars'"
+								@click="monthlyChart = 'bars'"
+							>
+								Bars
+							</button>
+							<button
+								:class="{ active: monthlyChart === 'line' }"
+								:aria-pressed="monthlyChart === 'line'"
+								@click="monthlyChart = 'line'"
+							>
+								Line
+							</button>
+						</div>
+					</div>
+					<div v-if="monthlyChart === 'bars'" class="dsd-stack dsd-stack-fill">
 						<div
 							v-for="m in monthlyStacks"
 							:key="m.label"
@@ -320,6 +338,38 @@
 								<i class="dsd-seg-absent" :style="{ height: m.absentPct + '%' }"></i>
 							</div>
 							<span>{{ m.short }}</span>
+						</div>
+					</div>
+					<div v-else class="dsd-line-chart">
+						<svg viewBox="0 0 120 100" preserveAspectRatio="none" role="img" aria-label="Monthly attendance trend">
+							<polygon :points="presentAreaPoints" fill="rgb(16 185 129 / 12%)" />
+							<polyline
+								v-for="series in monthlyLineSeries"
+								:key="series.label"
+								:points="series.points"
+								fill="none"
+								:stroke="series.color"
+								stroke-width="1.8"
+								stroke-linejoin="round"
+								stroke-linecap="round"
+								vector-effect="non-scaling-stroke"
+							/>
+							<rect
+								v-for="(m, i) in monthlyStacks"
+								:key="'hit-' + i"
+								:x="i * 10"
+								y="0"
+								width="10"
+								height="100"
+								fill="transparent"
+								class="dsd-line-hit"
+								@click="drillMonth(m.month, m.label)"
+							>
+								<title>{{ m.title + " — click for month details" }}</title>
+							</rect>
+						</svg>
+						<div class="dsd-line-labels">
+							<span v-for="m in monthlyStacks" :key="'lbl-' + m.label">{{ m.short }}</span>
 						</div>
 					</div>
 					<div class="dsd-trend-legend">
@@ -973,6 +1023,25 @@ const monthlyStacks = computed(() =>
 		};
 	})
 );
+
+const monthlyChart = ref("line");
+const monthlyLineSeries = computed(() =>
+	[
+		{ label: "Present", color: "#10b981", key: "presentPct" },
+		{ label: "On leave", color: "#3b82f6", key: "leavePct" },
+		{ label: "Half day", color: "#f59e0b", key: "halfPct" },
+		{ label: "Absent", color: "#ef4444", key: "absentPct" },
+	].map((series) => ({
+		...series,
+		points: monthlyStacks.value
+			.map((m, i) => `${i * 10 + 5},${100 - (m[series.key] || 0)}`)
+			.join(" "),
+	}))
+);
+const presentAreaPoints = computed(() => {
+	const line = monthlyLineSeries.value[0]?.points || "";
+	return line ? `5,100 ${line} 115,100` : "";
+});
 
 const manualUsedPercent = computed(() => {
 	const q = data.value?.manual_requests;

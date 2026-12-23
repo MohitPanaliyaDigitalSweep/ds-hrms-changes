@@ -1882,3 +1882,65 @@ input[type="date"],
 .dsd-kpi-groups {
 	margin-top: 1.75rem;
 }
+
+/* Monthly Overview: Bars / Line switch and the line chart */
+.dsd-monthly-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+.dsd-monthly-head .dsd-panel-title {
+	margin: 0;
+}
+.dsd-chart-switch {
+	display: inline-flex;
+	padding: 2px;
+	border-radius: 8px;
+	background: var(--surface-gray-2, #f1f5f9);
+}
+.dsd-chart-switch button {
+	border: 0;
+	border-radius: 6px;
+	padding: 3px 9px;
+	font-size: 9px;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	color: var(--ink-gray-6, #6b7280);
+	background: transparent;
+	cursor: pointer;
+	transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+.dsd-chart-switch button.active {
+	background: var(--surface-modal, #fff);
+	color: var(--ink-gray-8, #1f2937);
+	box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
+}
+.dsd-line-chart {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	min-height: 120px;
+	margin: 0.85rem 0 0.35rem;
+}
+.dsd-line-chart svg {
+	flex: 1;
+	width: 100%;
+	min-height: 0;
+	overflow: visible;
+}
+.dsd-line-hit {
+	cursor: pointer;
+}
+.dsd-line-labels {
+	display: flex;
+	gap: 4px;
+	margin-top: 6px;
+}
+.dsd-line-labels span {
+	flex: 1;
+	text-align: center;
+	font-size: 10px;
+	color: var(--ink-gray-6, #6b7280);
+}

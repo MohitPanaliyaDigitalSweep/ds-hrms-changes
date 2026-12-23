@@ -377,7 +377,9 @@ def get_drone_view(
 	}
 
 	try:
-		allocation = get_leave_details(employee, as_of).get("leave_allocation", {})
+		# Leave balance is a running figure as of today: the calendar's
+		# month/year filter must not change it.
+		allocation = get_leave_details(employee, today).get("leave_allocation", {})
 	except Exception:
 		allocation = {}
 	leaves_balance = [
