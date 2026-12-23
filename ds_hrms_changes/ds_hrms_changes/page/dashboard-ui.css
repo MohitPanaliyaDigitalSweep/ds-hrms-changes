@@ -461,13 +461,15 @@ input.dsd-search:focus {
 }
 .dsd-day {
 	aspect-ratio: 1;
-	border-radius: 4px;
+	border-radius: 6px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	font-size: 10px;
 	font-weight: 600;
 	position: relative;
+	font-variant-numeric: tabular-nums;
+	transition: transform 100ms ease, box-shadow 100ms ease;
 }
 .dsd-day.clickable {
 	cursor: pointer;
@@ -1506,28 +1508,51 @@ input[type="date"],
 }
 
 /* Per-month status counts in the attendance calendar */
-.dsd-month-counts {
+.dsd-month {
 	display: flex;
-	flex-wrap: wrap;
-	gap: 3px 7px;
-	margin-top: 6px;
-	padding-top: 6px;
-	border-top: 1px solid var(--outline-gray-3, #e5e7eb);
+	flex-direction: column;
+}
+.dsd-month .dsd-cal {
+	flex: 0 0 auto;
+}
+.dsd-month-counts {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 3px 10px;
+	margin-top: auto;
+	padding-top: 8px;
+	border-top: 1px solid var(--outline-gray-2, #f1f5f9);
 	font-size: 9px;
-	line-height: 1.4;
+	line-height: 1.5;
 	color: var(--ink-gray-6, #6b7280);
+	min-height: 52px;
+	align-content: start;
 }
 .dsd-month-counts span {
 	display: inline-flex;
 	align-items: center;
-	gap: 3px;
+	gap: 4px;
+	min-width: 0;
 	white-space: nowrap;
+	overflow: hidden;
+}
+.dsd-month-counts em {
+	font-style: normal;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.dsd-month-counts b {
+	margin-left: auto;
+	font-weight: 600;
+	color: var(--ink-gray-8, #1f2937);
+	font-variant-numeric: tabular-nums;
 }
 .dsd-month-counts i {
 	display: inline-block;
 	width: 6px;
 	height: 6px;
 	border-radius: 2px;
+	flex: 0 0 auto;
 }
 
 /* In-page drill-down popup */

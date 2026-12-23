@@ -478,7 +478,9 @@
 						</div>
 						<div v-if="month.counts.length" class="dsd-month-counts">
 							<span v-for="c in month.counts" :key="c.label" :title="c.label">
-								<i :style="{ background: c.color }"></i>{{ c.short }} {{ c.value }}
+								<i :style="{ background: c.color }"></i>
+								<em>{{ c.short }}</em>
+								<b>{{ c.value }}</b>
 							</span>
 						</div>
 					</div>
@@ -1130,6 +1132,8 @@ const months = computed(() => {
 				doctype: event?.doctype,
 			});
 		}
+		// Six week rows for every month, so all calendars are the same height.
+		while (cells.length < 42) cells.push({ empty: true, class: "drv-empty-day" });
 		return {
 			label: first.toLocaleDateString(lang, { month: "short" }),
 			month: monthIndex + 1,
