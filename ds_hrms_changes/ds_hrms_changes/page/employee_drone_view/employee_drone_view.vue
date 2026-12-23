@@ -209,23 +209,7 @@
 
 			<!-- All statistics -->
 			<section class="dsd-section dsd-kpi-groups">
-				<div class="dsd-kpi-head">
-					<h2 class="dsd-section-title dsd-kpi-main-title">Key Performance Indicators</h2>
-					<div class="dsd-quick-kpis">
-						<button class="dsd-quick-kpi" title="View manual attendance requests">
-							<span>Manual · this month</span>
-							<b>{{ data.manual_requests?.remaining ?? 0 }}/{{ data.manual_requests?.limit ?? 0 }}</b>
-						</button>
-						<button class="dsd-quick-kpi" title="View manual attendance requests">
-							<span>Manual · till date</span>
-							<b>{{ data.manual_requests?.total_all_time ?? 0 }}</b>
-						</button>
-						<button class="dsd-quick-kpi" title="View overtime details">
-							<span>Overtime · this month</span>
-							<b>{{ data.overtime?.overall_score ?? 0 }} score · {{ data.overtime?.total_minutes ?? 0 }}m</b>
-						</button>
-					</div>
-				</div>
+				<h2 class="dsd-section-title dsd-kpi-main-title">Key Performance Indicators</h2>
 				<div v-for="group in kpiGroups" :key="group.title" class="dsd-kpi-group">
 					<h4 class="dsd-kpi-group-title">{{ group.title }}</h4>
 					<div class="dsd-kpis">
@@ -766,11 +750,37 @@ const kpis = computed(() => {
 			hint: "attendance marked",
 			color: "#0f766e",
 		},
+		{
+			label: "Manual requests (month)",
+			value: data.value?.manual_requests?.remaining ?? 0,
+			hint: `${data.value?.manual_requests?.used ?? 0} used of ${data.value?.manual_requests?.limit ?? 0}`,
+			color: "#b45309",
+			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
+		},
+		{
+			label: "Manual requests (till date)",
+			value: data.value?.manual_requests?.total_all_time ?? 0,
+			hint: "all time",
+			color: "#7c3aed",
+			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
+		},
+		{
+			label: "Overtime score",
+			value: data.value?.overtime?.overall_score ?? 0,
+			hint: "this month",
+			color: "#0f766e",
+		},
+		{
+			label: "Overtime minutes",
+			value: `${data.value?.overtime?.total_minutes ?? 0}m`,
+			hint: "this month",
+			color: "#0369a1",
+		},
 	];
 });
 
 const kpiGroups = computed(() => {
-	const titles = ["Attendance", "Timing", "Hours & Requests"];
+	const titles = ["Attendance", "Timing", "Hours", "Requests & Overtime"];
 	return titles.map((title, index) => ({
 		title,
 		items: kpis.value.slice(index * 4, index * 4 + 4),

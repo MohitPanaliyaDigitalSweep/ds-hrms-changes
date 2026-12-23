@@ -1387,7 +1387,7 @@ input[type="date"],
 /* KPI groups: all groups in one row, 2 cards per column inside a group */
 .dsd-kpi-groups {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 0.75rem;
 	align-items: start;
 }
@@ -1758,6 +1758,45 @@ input[type="date"],
 	justify-content: space-between;
 	gap: 0.5rem 0.75rem;
 	flex-wrap: wrap;
+}
+
+/* Quick Links: one inline row */
+.dsd-quick-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-bottom: 1.25rem;
+}
+.dsd-quick-label {
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-nav-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+.dsd-nav-link {
+	padding: 4px 12px;
+	text-decoration: none;
+	font-size: 11px;
+}
+.dsd-overtime-block {
+	margin-top: 1rem;
+	padding-top: 0.85rem;
+	border-top: 1px solid var(--outline-gray-3, #e5e7eb);
+}
+.dsd-subsection-title {
+	margin: 0 0 0.6rem;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	color: var(--ink-gray-6, #6b7280);
 }
 
 /* Quick Links: one inline row */
