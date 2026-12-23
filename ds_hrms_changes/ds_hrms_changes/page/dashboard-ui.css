@@ -1012,7 +1012,7 @@ a.dsd-upcoming-stat:hover {
 	padding: 0.75rem;
 	transition: border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
 }
-.dsd-month:not(.dsd-month-active) {
+.dsd-months.dsd-has-selection .dsd-month:not(.dsd-month-active) {
 	opacity: 0.45;
 }
 .dsd-month-active {
@@ -1318,7 +1318,9 @@ input[type="date"],
 /* Icon-only button (e.g. refresh) */
 .dsd-btn-icon {
 	width: 32px;
+	height: 30px;
 	padding: 0;
+	box-sizing: border-box;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -1335,8 +1337,6 @@ input[type="date"],
 	align-items: center;
 	gap: 0.5rem;
 }
-.dsd-detail-title::after,
-.dsd-panel-title::after,
 .dsd-with-rule::after {
 	content: "";
 	flex: 1;

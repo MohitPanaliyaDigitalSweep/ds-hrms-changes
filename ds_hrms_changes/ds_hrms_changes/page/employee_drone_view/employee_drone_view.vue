@@ -204,7 +204,7 @@
 
 			<!-- One place for every employee record -->
 			<section class="dsd-panel" style="margin-bottom: 1rem">
-				<h3 class="dsd-panel-title">Employee records <span class="dsd-panel-hint">open your records directly</span></h3>
+				<h3 class="dsd-panel-title">Other Navigations <span class="dsd-panel-hint">open your records directly</span></h3>
 				<div style="display: flex; flex-wrap: wrap; gap: 0.5rem">
 					<a
 						v-for="record in recordLinks"
@@ -222,7 +222,7 @@
 			<!-- All statistics -->
 			<section class="dsd-section">
 				<h2 class="dsd-section-title">
-					All statistics · {{ data.year }} · {{ monthLabel }}
+					Key Performance Indicators
 				</h2>
 				<div class="dsd-kpis">
 					<component
@@ -437,30 +437,14 @@
 			<!-- Calendar -->
 			<section class="dsd-section">
 				<div class="dsd-section-head">
-					<h2 class="dsd-section-title">
-						Attendance calendar
-						<span class="dsd-year-nav">
-							<button class="dsd-btn dsd-btn-ghost" title="Previous year" @click="stepYear(-1)">‹</button>
-							<b>{{ data.year }}</b>
-							<button class="dsd-btn dsd-btn-ghost" title="Next year" @click="stepYear(1)">›</button>
-							<button
-								v-if="Number(selectedMonth)"
-								class="dsd-btn dsd-btn-ghost"
-								title="Show the whole year"
-								@click="selectedMonth = '0'"
-							>
-								All months
-							</button>
-							<span v-else class="dsd-section-sub">{{ monthLabel }}</span>
-						</span>
-					</h2>
+					<h2 class="dsd-section-title">Attendance calendar</h2>
 					<div class="dsd-legend">
 						<span v-for="item in legend" :key="item.label" class="dsd-legend-item">
 							<i :class="['dsd-swatch', item.class]"></i>{{ item.label }}
 						</span>
 					</div>
 				</div>
-				<div class="dsd-months">
+				<div class="dsd-months" :class="{ 'dsd-has-selection': Number(selectedMonth) }">
 					<div
 						v-for="month in months"
 						:key="month.label"
@@ -930,7 +914,7 @@ const months = computed(() => {
 		return {
 			label: first.toLocaleDateString(lang, { month: "short" }),
 			month: monthIndex + 1,
-			active: !Number(selectedMonth.value) || Number(selectedMonth.value) === monthIndex + 1,
+			active: Number(selectedMonth.value) === monthIndex + 1,
 			cells,
 		};
 	});
