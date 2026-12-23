@@ -1249,3 +1249,23 @@ a.dsd-upcoming-stat:hover {
 		width: 100%;
 	}
 }
+
+/* Every interactive element shows the pointer cursor */
+a,
+button,
+select,
+input[type="date"],
+.dsd-btn,
+.dsd-spot-clickable,
+.dsd-kpi-clickable,
+.dsd-mix-row.clickable,
+.dsd-trend-col.clickable,
+.dsd-month,
+.dsd-month-name,
+.dsd-day.clickable,
+.dsd-manual-item,
+.dsd-doc-row,
+.dsd-detail-row.clickable,
+.dsd-row-clickable {
+	cursor: pointer;
+}
