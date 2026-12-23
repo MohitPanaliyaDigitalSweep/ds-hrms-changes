@@ -870,7 +870,7 @@ const kpis = computed(() => {
 			color: "#0f766e",
 		},
 		{
-			label: "Requests (month)", icon: "M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11",
+			label: "Monthly", icon: "M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11",
 			value: data.value?.manual_requests?.remaining ?? 0,
 			hint: `${data.value?.manual_requests?.used ?? 0} used of ${data.value?.manual_requests?.limit ?? 0}`,
 			color: "#b45309",
@@ -890,7 +890,7 @@ const kpis = computed(() => {
 			color: "#b91c1c",
 		},
 		{
-			label: "Overtime minutes", icon: "M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2",
+			label: "Overtime", icon: "M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2",
 			value: `${data.value?.overtime?.total_minutes ?? 0}m`,
 			hint: "this month",
 			color: "#0369a1",
