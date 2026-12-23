@@ -224,23 +224,26 @@
 				<h2 class="dsd-section-title">
 					Key Performance Indicators
 				</h2>
-				<div class="dsd-kpis">
-					<component
-						:is="kpi.href ? 'a' : 'div'"
-						v-for="kpi in kpis"
-						:key="kpi.label"
-						:href="kpi.href"
-						class="dsd-kpi"
-						:class="{ 'dsd-kpi-clickable': kpi.href || kpi.action }"
-						:title="kpi.href || kpi.action ? 'Click to view records' : ''"
-						@click="!kpi.href && kpi.action && kpi.action()"
-					>
-						<div class="dsd-kpi-label">{{ kpi.label }}</div>
-						<div class="dsd-kpi-value" :style="{ color: kpi.color }">
-							{{ kpi.value }}
-						</div>
-						<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
-					</component>
+				<div v-for="group in kpiGroups" :key="group.title" class="dsd-kpi-group">
+					<h4 class="dsd-kpi-group-title">{{ group.title }}</h4>
+					<div class="dsd-kpis">
+						<component
+							:is="kpi.href ? 'a' : 'div'"
+							v-for="kpi in group.items"
+							:key="kpi.label"
+							:href="kpi.href"
+							class="dsd-kpi"
+							:class="{ 'dsd-kpi-clickable': kpi.href || kpi.action }"
+							:title="kpi.href || kpi.action ? 'Click to view records' : ''"
+							@click="!kpi.href && kpi.action && kpi.action()"
+						>
+							<div class="dsd-kpi-label">{{ kpi.label }}</div>
+							<div class="dsd-kpi-value" :style="{ color: kpi.color }">
+								{{ kpi.value }}
+							</div>
+							<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
+						</component>
+					</div>
 				</div>
 			</section>
 
@@ -685,10 +688,17 @@ const kpis = computed(() => {
 			color: "#1d4ed8",
 		},
 		{
-			label: "Manual requests left",
+			label: "Manual requests (month)",
 			value: data.value?.manual_requests?.remaining ?? 0,
-			hint: `of ${data.value?.manual_requests?.limit ?? 0} this month`,
+			hint: `${data.value?.manual_requests?.remaining ?? 0} left of ${data.value?.manual_requests?.limit ?? 0}`,
 			color: "#b45309",
+			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
+		},
+		{
+			label: "Manual requests (total)",
+			value: data.value?.manual_requests?.total_all_time ?? 0,
+			hint: "till now",
+			color: "#7c3aed",
 			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
 		},
 	];

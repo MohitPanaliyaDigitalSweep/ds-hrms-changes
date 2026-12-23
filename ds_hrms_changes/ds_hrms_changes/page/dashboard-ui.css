@@ -1346,3 +1346,25 @@ input[type="date"],
 .dsd-with-rule {
 	margin: 0 0 0.6rem;
 }
+
+/* KPI groups */
+.dsd-kpi-group {
+	margin-bottom: 0.75rem;
+}
+.dsd-kpi-group-title {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--ink-gray-6, #6b7280);
+	margin: 0 0 0.4rem;
+}
+.dsd-kpi-group-title::after {
+	content: "";
+	flex: 1;
+	height: 1px;
+	background: var(--outline-gray-3, #e5e7eb);
+}

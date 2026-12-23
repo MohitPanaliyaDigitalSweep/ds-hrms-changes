@@ -366,6 +366,9 @@ def get_drone_view(
 	]
 
 	manual_quota = get_manual_request_quota(employee, as_of)
+	manual_quota["total_all_time"] = frappe.db.count(
+		"Manual Attendance CheckIn Request", {"employee": employee}
+	)
 	manual_quota["recent"] = frappe.get_list(
 		"Manual Attendance CheckIn Request",
 		filters={"employee": employee},
