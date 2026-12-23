@@ -233,6 +233,29 @@
 				</div>
 			</section>
 
+			<!-- Quick links -->
+			<section class="dsd-quick-row">
+				<span class="dsd-quick-label">Quick Links:</span>
+				<div class="dsd-nav-links">
+					<button
+						class="dsd-badge dsd-badge-blue dsd-nav-link dsd-nav-action"
+						title="Create a manual attendance request"
+						@click="newManualRequest"
+					>
+						Request Manual Attendance
+					</button>
+					<a
+						v-for="record in recordLinks"
+						:key="record.label"
+						:href="record.href"
+						class="dsd-badge dsd-badge-blue dsd-nav-link"
+						:title="record.title"
+					>
+						{{ record.label }}
+					</a>
+				</div>
+			</section>
+
 			<!-- Visual analytics -->
 			<div class="dsd-visual-grid">
 				<section class="dsd-panel dsd-overview-panel">
@@ -342,109 +365,6 @@
 					<div v-else class="dsd-empty">No leave allocation found.</div>
 				</section>
 			</div>
-
-			<!-- Quick links, then manual requests with overtime -->
-			<section class="dsd-quick-row">
-				<span class="dsd-quick-label">Quick Links:</span>
-				<div class="dsd-nav-links">
-					<button
-						class="dsd-badge dsd-badge-blue dsd-nav-link dsd-nav-action"
-						title="Create a manual attendance request"
-						@click="newManualRequest"
-					>
-						Request Manual Attendance
-					</button>
-					<a
-						v-for="record in recordLinks"
-						:key="record.label"
-						:href="record.href"
-						class="dsd-badge dsd-badge-blue dsd-nav-link"
-						:title="record.title"
-					>
-						{{ record.label }}
-					</a>
-				</div>
-			</section>
-
-			<section class="dsd-section" style="margin-bottom: 1.25rem">
-				<div class="dsd-section-head">
-					<h2 class="dsd-section-title">Manual Attendance CheckIn Requests</h2>
-					<button class="dsd-btn dsd-btn-solid" @click="newManualRequest">New Request</button>
-				</div>
-				<div class="dsd-panel">
-					<div class="dsd-manual-top">
-						<div>
-							<div class="dsd-manual-value">
-								{{ data.manual_requests?.remaining ?? 0 }}
-								<span class="dsd-manual-limit">/ {{ data.manual_requests?.limit ?? 0 }}</span>
-							</div>
-							<div class="dsd-leave-caption">
-								requests left this month · {{ data.manual_requests?.used ?? 0 }} used
-							</div>
-						</div>
-						<div class="dsd-track" style="flex: 1; max-width: 180px">
-							<i :style="{ width: manualUsedPercent + '%' }"></i>
-						</div>
-					</div>
-					<div v-if="data.manual_requests?.recent?.length" class="dsd-manual-list">
-						<a
-							v-for="request in data.manual_requests.recent"
-							:key="request.name"
-							:href="`/desk/manual-attendance-checkin-request/${request.name}`"
-							class="dsd-manual-item"
-							style="text-decoration: none; color: inherit"
-						>
-							<span>{{ formatDate(request.date) }}</span>
-							<span>{{ request.check_in }} – {{ request.check_out }}</span>
-							<span class="dsd-badge dsd-badge-blue">{{ request.status }}</span>
-							<span v-if="request.override_monthly_limit" class="dsd-manual-override">
-								HR override
-							</span>
-						</a>
-					</div>
-					<div v-else class="dsd-empty">No manual requests this month.</div>
-
-					<div class="dsd-overtime-block">
-						<h4 class="dsd-subsection-title">Overtime · this month</h4>
-						<div class="dsd-overtime-top">
-							<div>
-								<div class="dsd-overtime-value">
-									{{ data.overtime?.overall_score ?? 0 }}
-								</div>
-								<div class="dsd-leave-caption">
-									overall score · {{ data.overtime?.total_minutes ?? 0 }} overtime minutes
-								</div>
-							</div>
-							<div class="dsd-overtime-breakdown">
-								<a
-									:href="listUrl('Overtime Request', { employee: data.profile.name, hr_decision: 'Justified' })"
-									class="clickable"
-									style="text-decoration: none; color: inherit"
-									title="View justified overtime"
-								>
-									Justified: <b>{{ data.overtime?.justified_minutes ?? 0 }}m</b>
-								</a>
-								<a
-									:href="listUrl('Overtime Request', { employee: data.profile.name, hr_decision: 'Partially Justified' })"
-									class="clickable"
-									style="text-decoration: none; color: inherit"
-									title="View partially justified overtime"
-								>
-									Partially: <b>{{ data.overtime?.partially_justified_minutes ?? 0 }}m</b>
-								</a>
-								<a
-									:href="listUrl('Overtime Request', { employee: data.profile.name, hr_decision: 'Not Justified' })"
-									class="clickable"
-									style="text-decoration: none; color: inherit"
-									title="View not justified overtime"
-								>
-									Not justified: <b>{{ data.overtime?.not_justified_minutes ?? 0 }}m</b>
-								</a>
-							</div>
-						</div>
-					</div>
-				</div>
-			</section>
 
 			<!-- Calendar -->
 			<section class="dsd-section">
@@ -758,14 +678,14 @@ const kpis = computed(() => {
 			color: "#0f766e",
 		},
 		{
-			label: "Manual requests (month)",
+			label: "Requests (month)",
 			value: data.value?.manual_requests?.remaining ?? 0,
 			hint: `${data.value?.manual_requests?.used ?? 0} used of ${data.value?.manual_requests?.limit ?? 0}`,
 			color: "#b45309",
 			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
 		},
 		{
-			label: "Manual requests (till date)",
+			label: "Requests (till date)",
 			value: data.value?.manual_requests?.total_all_time ?? 0,
 			hint: "all time",
 			color: "#7c3aed",
