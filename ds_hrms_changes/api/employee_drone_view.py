@@ -214,6 +214,25 @@ def get_drone_view(
 		limit_page_length=0,
 	)
 
+	# Live punches: first IN and last OUT per day, so the calendar tooltip and
+	# the drill-down popup show real times even when Attendance was never
+	# stamped with them.
+	checkins: dict[str, dict] = {}
+	for log in frappe.get_list(
+		"Employee Checkin",
+		filters={
+			"employee": employee,
+			"time": ["between", [f"{from_date} 00:00:00", f"{to_date} 23:59:59"]],
+		},
+		fields=["time", "log_type"],
+		order_by="time asc",
+		limit_page_length=0,
+	):
+		row = checkins.setdefault(str(getdate(log.time)), {})
+		log_type = (log.log_type or "").lower()
+		row[f"last_{log_type}"] = str(log.time)
+		row.setdefault(f"first_{log_type}", str(log.time))
+
 	events = {}
 	counts = {status: 0 for status in EVENT_STATUS}
 	late_entries = early_exits = half_days_absent = 0
@@ -232,12 +251,20 @@ def get_drone_view(
 		half_days_absent += int(status == "Half Day" and log.half_day_status == "Absent")
 
 		ins, outs = _as_seconds(log.in_time), _as_seconds(log.out_time)
+		live = checkins.get(date) or {}
+		if ins is None and live.get("first_in"):
+			ins = _as_seconds(live["first_in"][11:19])
+		if outs is None and live.get("last_out"):
+			outs = _as_seconds(live["last_out"][11:19])
+		hours = flt(log.working_hours)
+		if not hours and ins is not None and outs is not None and outs >= ins:
+			hours = round((outs - ins) / 3600, 2)
 		if ins is not None:
 			in_seconds.append(ins)
 		if outs is not None:
 			out_seconds.append(outs)
-		if log.working_hours:
-			total_hours += flt(log.working_hours)
+		if hours:
+			total_hours += hours
 
 		events[date] = {
 			"status": status,
@@ -245,7 +272,7 @@ def get_drone_view(
 			"early": early,
 			"in_time": _format_seconds(ins),
 			"out_time": _format_seconds(outs),
-			"hours": flt(log.working_hours),
+			"hours": hours,
 			"half_day_status": log.half_day_status,
 			"leave_type": log.leave_type,
 			"doctype": "Attendance",
@@ -323,11 +350,9 @@ def get_drone_view(
 		for field, bucket in (("in_time", in_seconds), ("out_time", out_seconds)):
 			value = event.get(field)
 			if value:
-				try:
-					hour, minute, second = [int(part) for part in str(value).split(":")]
-					bucket.append(hour * 3600 + minute * 60 + second)
-				except Exception:
-					pass
+				seconds = _as_seconds(value)
+				if seconds is not None:
+					bucket.append(seconds)
 
 	worked = (
 		counts["Present"]
