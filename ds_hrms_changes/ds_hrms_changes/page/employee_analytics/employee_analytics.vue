@@ -121,6 +121,11 @@
 						>
 							{{ data.profile.cell_number }}
 						</span>
+						<span v-if="data.profile.company_email" class="dsd-chip" :title="`Email ${data.profile.employee_name}`">
+							<a :href="`mailto:${data.profile.company_email}`" style="color: inherit; text-decoration: none">
+								{{ data.profile.company_email }}
+							</a>
+						</span>
 						<span v-if="data.profile.date_of_joining" class="dsd-chip">
 							Joined {{ formatDate(data.profile.date_of_joining) }}
 						</span>
