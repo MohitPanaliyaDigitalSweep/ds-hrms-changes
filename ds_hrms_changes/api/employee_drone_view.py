@@ -81,6 +81,51 @@ def _format_seconds(seconds: int | None) -> str | None:
 	return f"{seconds // 3600:02d}:{(seconds % 3600) // 60:02d}"
 
 
+def _today_summary(employee: str) -> dict:
+	"""Today's attendance and live punches, independent of the year filter."""
+	today = getdate(nowdate())
+	attendance = frappe.db.get_value(
+		"Attendance",
+		{"employee": employee, "attendance_date": today, "docstatus": 1},
+		["status", "in_time", "out_time", "working_hours", "late_entry", "early_exit", "leave_type"],
+		as_dict=True,
+	) or frappe._dict()
+	logs = frappe.get_list(
+		"Employee Checkin",
+		filters={
+			"employee": employee,
+			"time": ["between", [f"{today} 00:00:00", f"{today} 23:59:59"]],
+		},
+		fields=["time", "log_type"],
+		order_by="time asc",
+		limit_page_length=0,
+	)
+	first_in = next((str(log.time) for log in logs if (log.log_type or "").lower() == "in"), None)
+	last_out = next(
+		(str(log.time) for log in reversed(logs) if (log.log_type or "").lower() == "out"), None
+	)
+	ins = _as_seconds(attendance.get("in_time")) if attendance.get("in_time") else None
+	outs = _as_seconds(attendance.get("out_time")) if attendance.get("out_time") else None
+	if ins is None and first_in:
+		ins = _as_seconds(first_in[11:19])
+	if outs is None and last_out:
+		outs = _as_seconds(last_out[11:19])
+	hours = flt(attendance.get("working_hours"))
+	if not hours and ins is not None and outs is not None and outs >= ins:
+		hours = round((outs - ins) / 3600, 2)
+	return {
+		"date": str(today),
+		"status": attendance.get("status"),
+		"leave_type": attendance.get("leave_type"),
+		"in_time": _format_seconds(ins),
+		"out_time": _format_seconds(outs),
+		"hours": hours,
+		"late": bool(cint(attendance.get("late_entry"))),
+		"early": bool(cint(attendance.get("early_exit"))),
+		"punches": len(logs),
+	}
+
+
 @frappe.whitelist()
 def get_employee_options() -> list[dict]:
 	"""Employees the current user may pick in the dashboard's first input."""
@@ -425,4 +470,5 @@ def get_drone_view(
 		"leaves": leaves_balance,
 		"manual_requests": manual_quota,
 		"overtime": get_overtime_summary(employee, str(kpi_as_of)),
+		"today": _today_summary(employee),
 	}

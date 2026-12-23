@@ -146,6 +146,15 @@
 					</button>
 					<button
 						class="dsd-tab"
+						:class="{ active: pageTab === 'today' }"
+						role="tab"
+						:aria-selected="pageTab === 'today'"
+						@click="pageTab = 'today'"
+					>
+						Today's Overview
+					</button>
+					<button
+						class="dsd-tab"
 						:class="{ active: pageTab === 'details' }"
 						role="tab"
 						:aria-selected="pageTab === 'details'"
@@ -430,6 +439,49 @@
 			</section>
 
 
+			</template>
+
+			<template v-else-if="pageTab === 'today'">
+				<section class="dsd-panel dsd-today-panel">
+					<div class="dsd-today-head">
+						<div>
+							<h2 class="dsd-panel-title" style="margin: 0">Today</h2>
+							<p class="dsd-today-date">{{ formatDate(data.today?.date) }}</p>
+						</div>
+						<span
+							class="dsd-badge"
+							:class="data.today?.status ? 'dsd-badge-green' : 'dsd-badge-gray'"
+						>
+							{{ data.today?.status || "Not marked" }}
+						</span>
+					</div>
+					<div class="dsd-today-grid">
+						<div class="dsd-today-stat">
+							<span>Check in</span>
+							<b>{{ data.today?.in_time || "—" }}</b>
+						</div>
+						<div class="dsd-today-stat">
+							<span>Check out</span>
+							<b>{{ data.today?.out_time || "—" }}</b>
+						</div>
+						<div class="dsd-today-stat">
+							<span>Hours</span>
+							<b>{{ data.today?.hours ?? 0 }}h</b>
+						</div>
+						<div class="dsd-today-stat">
+							<span>Punches</span>
+							<b>{{ data.today?.punches ?? 0 }}</b>
+						</div>
+					</div>
+					<div class="dsd-today-flags">
+						<span v-if="data.today?.late" class="dsd-badge dsd-badge-amber">Late arrival</span>
+						<span v-if="data.today?.early" class="dsd-badge dsd-badge-red">Early exit</span>
+						<span v-if="data.today?.leave_type" class="dsd-badge dsd-badge-blue">{{ data.today.leave_type }}</span>
+						<span v-if="!data.today?.late && !data.today?.early && !data.today?.leave_type" class="dsd-badge dsd-badge-gray">
+							No exceptions today
+						</span>
+					</div>
+				</section>
 			</template>
 
 			<template v-else>

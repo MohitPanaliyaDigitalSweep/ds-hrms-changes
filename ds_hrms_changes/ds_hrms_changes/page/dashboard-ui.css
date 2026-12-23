@@ -2041,3 +2041,49 @@ input[type="date"],
 .dsd-page-tabs .dsd-tab.active::after {
 	background: #2563eb;
 }
+
+/* Today's Overview tab */
+.dsd-today-panel {
+	max-width: 640px;
+}
+.dsd-today-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: 1rem;
+}
+.dsd-today-date {
+	margin: 4px 0 0;
+	font-size: 11px;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-today-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+	gap: 0.6rem;
+}
+.dsd-today-stat {
+	border: 1px solid var(--outline-gray-3, #e5e7eb);
+	border-radius: 10px;
+	padding: 0.65rem 0.8rem;
+}
+.dsd-today-stat span {
+	display: block;
+	font-size: 10px;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-today-stat b {
+	display: block;
+	margin-top: 4px;
+	font-size: 18px;
+	font-variant-numeric: tabular-nums;
+}
+.dsd-today-flags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin-top: 0.9rem;
+}
