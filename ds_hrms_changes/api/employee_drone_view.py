@@ -113,6 +113,12 @@ def _today_summary(employee: str) -> dict:
 	hours = flt(attendance.get("working_hours"))
 	if not hours and ins is not None and outs is not None and outs >= ins:
 		hours = round((outs - ins) / 3600, 2)
+	shift_name = frappe.db.get_value("Employee", employee, "default_shift")
+	shift_start = shift_end = None
+	if shift_name and frappe.db.exists("Shift Type", shift_name):
+		shift = frappe.get_cached_doc("Shift Type", shift_name)
+		shift_start = str(shift.start_time)[:5] if shift.start_time else None
+		shift_end = str(shift.end_time)[:5] if shift.end_time else None
 	return {
 		"date": str(today),
 		"status": attendance.get("status"),
@@ -123,6 +129,10 @@ def _today_summary(employee: str) -> dict:
 		"late": bool(cint(attendance.get("late_entry"))),
 		"early": bool(cint(attendance.get("early_exit"))),
 		"punches": len(logs),
+		"shift": {"name": shift_name, "start": shift_start, "end": shift_end},
+		"punch_list": [
+			{"time": str(log.time)[11:16], "type": (log.log_type or "").upper()} for log in logs
+		],
 	}
 
 

@@ -2087,3 +2087,74 @@ input[type="date"],
 	gap: 0.4rem;
 	margin-top: 0.9rem;
 }
+
+/* Today's Overview: shift card and punch chips */
+.dsd-today-shift b {
+	font-size: 14px;
+}
+.dsd-today-punches {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 0.9rem;
+}
+.dsd-today-punch-label {
+	font-size: 10px;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--ink-gray-6, #6b7280);
+	margin-right: 2px;
+}
+.dsd-punch {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 9px;
+	border-radius: 999px;
+	font-size: 10px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.dsd-punch em {
+	font-style: normal;
+	font-size: 9px;
+	opacity: 0.75;
+}
+.dsd-punch-in {
+	background: #dcfce7;
+	color: #166534;
+}
+.dsd-punch-out {
+	background: #fee2e2;
+	color: #991b1b;
+}
+
+/* Mobile: compact paddings and grids that fit a phone */
+@media (max-width: 768px) {
+	.drv {
+		-webkit-overflow-scrolling: touch;
+	}
+	.dsd-page-tabs .dsd-tabs {
+		gap: 1rem;
+		flex-wrap: wrap;
+	}
+	.dsd-page-tabs .dsd-tab {
+		font-size: 11px;
+	}
+	.dsd-today-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.dsd-leave-kpis {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.dsd-modal {
+		max-height: 86vh;
+	}
+	.dsd-modal-body {
+		-webkit-overflow-scrolling: touch;
+	}
+	.dsd-donut-row {
+		justify-content: center;
+	}
+}

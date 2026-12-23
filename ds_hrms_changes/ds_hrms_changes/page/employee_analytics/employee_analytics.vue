@@ -472,6 +472,27 @@
 							<span>Punches</span>
 							<b>{{ data.today?.punches ?? 0 }}</b>
 						</div>
+						<div class="dsd-today-stat dsd-today-shift">
+							<span>Shift</span>
+							<b>
+								{{
+									data.today?.shift?.start
+										? `${data.today.shift.start} – ${data.today.shift.end}`
+										: "—"
+								}}
+							</b>
+						</div>
+					</div>
+					<div v-if="data.today?.punch_list?.length" class="dsd-today-punches">
+						<span class="dsd-today-punch-label">Punches</span>
+						<span
+							v-for="(punch, index) in data.today.punch_list"
+							:key="index"
+							class="dsd-punch"
+							:class="`dsd-punch-${(punch.type || '').toLowerCase()}`"
+						>
+							{{ punch.time }} <em>{{ punch.type }}</em>
+						</span>
 					</div>
 					<div class="dsd-today-flags">
 						<span v-if="data.today?.late" class="dsd-badge dsd-badge-amber">Late arrival</span>
