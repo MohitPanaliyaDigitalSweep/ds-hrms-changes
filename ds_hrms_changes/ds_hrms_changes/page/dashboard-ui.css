@@ -1457,21 +1457,191 @@ input[type="date"],
 	margin-bottom: 0.85rem;
 }
 .dsd-leave-kpis {
-	grid-template-columns: 1fr;
-	gap: 0.5rem;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.4rem;
 	margin-bottom: 0;
 }
 .dsd-leave-kpis .dsd-kpi {
-	padding: 0.6rem 0.85rem;
+	padding: 0.5rem 0.45rem;
+	border-radius: 10px;
+}
+.dsd-leave-kpis .dsd-kpi-label {
+	font-size: 10px;
+	line-height: 1.25;
+	min-height: 25px;
 }
 .dsd-leave-kpis .dsd-kpi-value {
-	font-size: 20px;
+	font-size: 16px;
+	margin-top: 3px;
+}
+.dsd-leave-kpis .dsd-kpi-hint {
+	font-size: 9px;
+	line-height: 1.3;
+	margin-top: 3px;
 }
 .dsd-leave-dot {
 	display: inline-block;
-	width: 8px;
-	height: 8px;
+	width: 6px;
+	height: 6px;
 	border-radius: 2px;
-	margin-right: 6px;
+	margin-right: 4px;
 	vertical-align: 1px;
+}
+
+/* Interactive SVG donut for Attendance Overview */
+.dsd-donut-svg {
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+.dsd-donut-seg {
+	cursor: pointer;
+	transition: stroke-width 120ms ease, opacity 120ms ease;
+}
+.dsd-donut-seg:hover {
+	stroke-width: 25;
+}
+.dsd-stack-col {
+	cursor: pointer;
+}
+
+/* Per-month status counts in the attendance calendar */
+.dsd-month-counts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px 7px;
+	margin-top: 6px;
+	padding-top: 6px;
+	border-top: 1px solid var(--outline-gray-3, #e5e7eb);
+	font-size: 9px;
+	line-height: 1.4;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-month-counts span {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	white-space: nowrap;
+}
+.dsd-month-counts i {
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	border-radius: 2px;
+}
+
+/* In-page drill-down popup */
+.dsd-modal-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 2000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 1rem;
+	background: rgb(15 23 42 / 45%);
+	backdrop-filter: blur(2px);
+}
+.dsd-modal {
+	width: min(760px, 100%);
+	max-height: min(78vh, 720px);
+	display: flex;
+	flex-direction: column;
+	border: 1px solid var(--outline-gray-3, #e5e7eb);
+	border-radius: 14px;
+	background: var(--surface-modal, #fff);
+	box-shadow: 0 24px 60px rgb(15 23 42 / 24%);
+	overflow: hidden;
+}
+.dsd-modal-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 1rem 1.2rem;
+	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
+}
+.dsd-modal-head h3 {
+	margin: 0;
+	font-size: 16px;
+	font-weight: 700;
+}
+.dsd-modal-head p {
+	margin: 3px 0 0;
+	font-size: 11px;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-modal-body {
+	overflow-y: auto;
+	padding: 0.5rem 1.2rem 1rem;
+}
+.dsd-modal-table {
+	display: flex;
+	flex-direction: column;
+}
+.dsd-modal-thead,
+.dsd-modal-row {
+	display: grid;
+	grid-template-columns: 1.1fr 1fr 0.7fr 0.7fr 0.6fr 1.8fr;
+	gap: 0.5rem;
+	align-items: center;
+	padding: 0.5rem 0;
+	font-size: 11px;
+	border-bottom: 1px solid var(--outline-gray-2, #f1f5f9);
+}
+.dsd-modal-thead {
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	color: var(--ink-gray-6, #6b7280);
+	position: sticky;
+	top: 0;
+	background: var(--surface-modal, #fff);
+}
+.dsd-modal-row span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dsd-modal-dot {
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	border-radius: 2px;
+	margin-right: 5px;
+	vertical-align: 0;
+}
+@media (max-width: 640px) {
+	.dsd-modal-thead,
+	.dsd-modal-row {
+		grid-template-columns: 1fr 1fr 1fr;
+	}
+	.dsd-modal-thead span:nth-child(n + 4),
+	.dsd-modal-row span:nth-child(n + 4) {
+		display: none;
+	}
+}
+
+/* Prevent intrinsic min-content of month counts / day cells from widening calendar grids */
+.dsd-months {
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.dsd-cal {
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.dsd-month,
+.dsd-day,
+.dsd-cal-wd {
+	min-width: 0;
+}
+@media (max-width: 1100px) {
+	.dsd-months {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+@media (max-width: 640px) {
+	.dsd-months {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
 }

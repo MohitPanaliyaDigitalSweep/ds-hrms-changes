@@ -253,29 +253,45 @@
 			<!-- Visual analytics -->
 			<div class="dsd-visual-grid">
 				<section class="dsd-panel">
-					<h3 class="dsd-panel-title">Attendance mix · {{ monthLabel }} <span class="dsd-panel-hint">click a segment or row to drill down</span></h3>
+					<h3 class="dsd-panel-title">Attendance Overview</h3>
 					<div class="dsd-donut-row">
-						<div class="dsd-donut" :style="{ background: donutStyle }">
+						<div class="dsd-donut">
+							<svg class="dsd-donut-svg" viewBox="0 0 128 128" role="img" aria-label="Attendance Overview">
+								<circle cx="64" cy="64" r="52" fill="none" stroke="#e5e7eb" stroke-width="22" />
+								<circle
+									v-for="seg in donutSegments"
+									:key="seg.label"
+									cx="64"
+									cy="64"
+									r="52"
+									fill="none"
+									:stroke="seg.color"
+									stroke-width="22"
+									:stroke-dasharray="`${seg.length} ${seg.circumference}`"
+									:stroke-dashoffset="-seg.offset"
+									transform="rotate(-90 64 64)"
+									class="dsd-donut-seg"
+									:title="`${seg.label}: ${seg.value} days — click to view`"
+									@click="drillStatus(seg.label)"
+								/>
+							</svg>
 							<div class="dsd-donut-hole">
 								<b>{{ mixTotal }}</b><span>days</span>
 							</div>
 						</div>
 						<div class="dsd-mix-legend">
-							<component
-								:is="part.href ? 'a' : 'div'"
+							<div
 								v-for="part in attendanceMix"
 								:key="part.label"
-								:href="part.href"
-								class="dsd-mix-row"
-								:class="{ clickable: part.href || part.action }"
-								:title="part.href || part.action ? 'Click to view records' : ''"
-								@click="!part.href && part.action && part.action()"
+								class="dsd-mix-row clickable"
+								:title="`View ${part.label} records`"
+								@click="drillStatus(part.label)"
 							>
 								<i :style="{ background: part.color }"></i>
 								<span>{{ part.label }}</span>
 								<span style="color: var(--ink-gray-6, #6b7280)">{{ part.pct }}%</span>
 								<b>{{ part.value }}</b>
-							</component>
+							</div>
 						</div>
 					</div>
 				</section>
@@ -287,8 +303,8 @@
 							v-for="m in monthlyStacks"
 							:key="m.label"
 							class="dsd-stack-col"
-							:title="m.title + ' — click for month'"
-							@click="selectedMonth = String(m.month)"
+							:title="m.title + ' — click for month details'"
+							@click="drillMonth(m.month, m.label)"
 						>
 							<div class="dsd-stack-bars">
 								<i class="dsd-seg-present" :style="{ height: m.presentPct + '%' }"></i>
@@ -326,17 +342,17 @@
 							</svg>
 						</div>
 						<div class="dsd-kpis dsd-leave-kpis">
-							<a
+							<div
 								v-for="l in leaveMix"
 								:key="l.leave_type"
-								:href="listUrl('Leave Application', { employee: data.profile.name, leave_type: l.leave_type })"
 								class="dsd-kpi dsd-kpi-clickable"
-								title="View Leave Applications"
+								:title="`View ${l.leave_type} records`"
+								@click="drillLeaveType(l.leave_type)"
 							>
 								<div class="dsd-kpi-label"><i class="dsd-leave-dot" :style="{ background: l.color }"></i>{{ l.leave_type }}</div>
 								<div class="dsd-kpi-value" :style="{ color: l.color }">{{ l.balance }} left</div>
 								<div class="dsd-kpi-hint">{{ l.taken }} used / {{ l.allocated }} allocated</div>
-							</a>
+							</div>
 						</div>
 					</div>
 					<div v-else class="dsd-empty">No leave allocation found.</div>
@@ -471,12 +487,46 @@
 								<span v-if="cell.day">{{ cell.day }}</span>
 							</div>
 						</div>
+						<div v-if="month.counts.length" class="dsd-month-counts">
+							<span v-for="c in month.counts" :key="c.label" :title="c.label">
+								<i :style="{ background: c.color }"></i>{{ c.short }} {{ c.value }}
+							</span>
+						</div>
 					</div>
 				</div>
 			</section>
 
 
 		</template>
+
+		<!-- In-page drill-down popup (no navigation) -->
+		<div v-if="drill" class="dsd-modal-backdrop" @click.self="drill = null">
+			<div class="dsd-modal" role="dialog" aria-modal="true" :aria-label="drill.title">
+				<div class="dsd-modal-head">
+					<div>
+						<h3>{{ drill.title }}</h3>
+						<p v-if="drill.subtitle">{{ drill.subtitle }}</p>
+					</div>
+					<button class="dsd-btn dsd-btn-icon" title="Close" @click="drill = null">✕</button>
+				</div>
+				<div class="dsd-modal-body">
+					<div v-if="drill.rows.length" class="dsd-modal-table">
+						<div class="dsd-modal-thead">
+							<span>Date</span><span>Status</span><span>In</span><span>Out</span><span>Hours</span><span>Details</span>
+						</div>
+						<div v-for="row in drill.rows" :key="row.key" class="dsd-modal-row">
+							<span>{{ row.date }}</span>
+							<span><i class="dsd-modal-dot" :style="{ background: row.color }"></i>{{ row.status }}</span>
+							<span>{{ row.in_time || '—' }}</span>
+							<span>{{ row.out_time || '—' }}</span>
+							<span>{{ row.hours ? row.hours + 'h' : '—' }}</span>
+							<span>{{ row.note }}</span>
+						</div>
+					</div>
+					<div v-else class="dsd-empty">No records for this selection.</div>
+				</div>
+			</div>
+		</div>
 	</div>
 </template>
 
@@ -497,6 +547,7 @@ const calBtn = ref(null);
 const calPos = ref({ top: 0, left: 0 });
 const loading = ref(false);
 const error = ref("");
+const drill = ref(null);
 
 const employeeOptions = computed(() =>
 	employees.value.map((e) => ({
@@ -642,42 +693,42 @@ const kpis = computed(() => {
 			value: k.present ?? 0,
 			hint: "including WFH",
 			color: "#0f9d58",
-			action: () => openAttendanceList("Present"), href: listUrl("Attendance", { employee: emp, status: "Present" }),
+			action: () => drillStatus("Present", true),
 		},
 		{
 			label: "Absent days",
 			value: k.absent ?? 0,
 			hint: "marked for the period",
 			color: "#dc2626",
-			action: () => openAttendanceList("Absent"), href: listUrl("Attendance", { employee: emp, status: "Absent" }),
+			action: () => drillStatus("Absent", true),
 		},
 		{
 			label: "Half days",
 			value: k.half_day ?? 0,
 			hint: "marked for the period",
 			color: "#b7791f",
-			action: () => openAttendanceList("Half Day"), href: listUrl("Attendance", { employee: emp, status: "Half Day" }),
+			action: () => drillStatus("Half Day", true),
 		},
 		{
 			label: "On leave",
 			value: k.on_leave ?? 0,
 			hint: "marked for the period",
 			color: "#2563eb",
-			action: openLeaveList,
+			action: () => drillStatus("On Leave", true),
 		},
 		{
 			label: "Late entries",
 			value: k.late_entries ?? 0,
 			hint: "check-in punches",
 			color: "#b45309",
-			action: () => openList("Employee Checkin", { employee: emp, log_type: "IN" }), href: listUrl("Employee Checkin", { employee: emp, log_type: "IN" }),
+			action: () => drillFlag("late", "Late entries"),
 		},
 		{
 			label: "Early exits",
 			value: k.early_exits ?? 0,
 			hint: "check-out punches",
 			color: "#7c3aed",
-			action: () => openList("Employee Checkin", { employee: emp, log_type: "OUT" }), href: listUrl("Employee Checkin", { employee: emp, log_type: "OUT" }),
+			action: () => drillFlag("early", "Early exits"),
 		},
 		{
 			label: "Avg in time",
@@ -758,17 +809,73 @@ const attendanceMix = computed(() => {
 const mixTotal = computed(() =>
 	attendanceMix.value.reduce((sum, part) => sum + part.value, 0)
 );
-const donutStyle = computed(() => {
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * 52;
+const donutSegments = computed(() => {
 	const total = mixTotal.value || 1;
-	let start = 0;
-	const parts = attendanceMix.value.map((part) => {
-		const end = start + (part.value / total) * 100;
-		const slice = `${part.color} ${start}% ${end}%`;
-		start = end;
-		return slice;
+	let offset = 0;
+	return attendanceMix.value.map((part) => {
+		const length = (part.value / total) * DONUT_CIRCUMFERENCE;
+		const seg = { ...part, length, offset, circumference: DONUT_CIRCUMFERENCE };
+		offset += length;
+		return seg;
 	});
-	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
 });
+
+const MONTH_COUNT_TYPES = [
+	{ status: "Present", short: "Present", color: "#10b981" },
+	{ status: "On Leave", short: "Leave", color: "#3b82f6" },
+	{ status: "Half Day", short: "Half", color: "#f59e0b" },
+	{ status: "Absent", short: "Absent", color: "#ef4444" },
+	{ status: "Holiday", short: "Holiday", color: "#94a3b8" },
+	{ status: "Weekly Off", short: "Off", color: "#cbd5e1" },
+];
+
+function drillEntries(entries, title, subtitle) {
+	drill.value = {
+		title,
+		subtitle,
+		rows: entries
+			.slice()
+			.sort((a, b) => a[0].localeCompare(b[0]))
+			.map(([key, e]) => ({
+				key,
+				date: formatDate(key),
+				status: e.status || "—",
+				color: mixColors[e.status] || "#cbd5e1",
+				in_time: e.in_time,
+				out_time: e.out_time,
+				hours: e.hours,
+				note: [
+					e.leave_type,
+					e.description,
+					e.late ? "Late arrival" : "",
+					e.early ? "Early exit" : "",
+				].filter(Boolean).join(" · "),
+			})),
+	};
+}
+
+function drillStatus(status, scoped = false) {
+	const source = scoped ? data.value?.month_events : data.value?.events;
+	const entries = Object.entries(source || {}).filter(([, e]) => e.status === status);
+	drillEntries(entries, status, `${data.value?.profile?.employee_name || ""} · ${monthLabel.value} · ${selectedYear.value}`);
+}
+
+function drillMonth(monthNumber, monthName) {
+	const prefix = `${selectedYear.value}-${String(monthNumber).padStart(2, "0")}`;
+	const entries = Object.entries(data.value?.events || {}).filter(([key]) => key.startsWith(prefix));
+	drillEntries(entries, `${monthName} ${selectedYear.value}`, "Attendance records for this month");
+}
+
+function drillLeaveType(leaveType) {
+	const entries = Object.entries(data.value?.events || {}).filter(([, e]) => e.leave_type === leaveType);
+	drillEntries(entries, leaveType, `${data.value?.profile?.employee_name || ""} · ${selectedYear.value}`);
+}
+
+function drillFlag(flag, label) {
+	const entries = Object.entries(data.value?.month_events || {}).filter(([, e]) => Boolean(e[flag]));
+	drillEntries(entries, label, `${data.value?.profile?.employee_name || ""} · ${monthLabel.value} · ${selectedYear.value}`);
+}
 
 const trend = computed(() => {
 	const buckets = Array.from({ length: 12 }, (_, i) => ({
@@ -948,6 +1055,16 @@ const months = computed(() => {
 		const first = new Date(year, monthIndex, 1);
 		const offset = (first.getDay() + 6) % 7;
 		const total = new Date(year, monthIndex + 1, 0).getDate();
+		const prefix = `${year}-${String(monthIndex + 1).padStart(2, "0")}-`;
+		const monthEvents = Object.entries(data.value.events || {}).filter(([key]) => key.startsWith(prefix));
+		const counts = MONTH_COUNT_TYPES.map((t) => ({
+			...t,
+			value: monthEvents.filter(([, e]) => e.status === t.status).length,
+		})).filter((c) => c.value > 0);
+		const late = monthEvents.filter(([, e]) => e.late).length;
+		const early = monthEvents.filter(([, e]) => e.early).length;
+		if (late) counts.push({ label: "Late arrival", short: "Late", value: late, color: "#f59e0b" });
+		if (early) counts.push({ label: "Early exit", short: "Early", value: early, color: "#8b5cf6" });
 		const cells = [];
 		for (let i = 0; i < offset; i++) cells.push({ empty: true, class: "drv-empty-day" });
 		for (let day = 1; day <= total; day++) {
@@ -976,6 +1093,7 @@ const months = computed(() => {
 			month: monthIndex + 1,
 			active: Number(selectedMonth.value) === monthIndex + 1,
 			cells,
+			counts,
 		};
 	});
 });
@@ -1008,7 +1126,10 @@ function openDoc(doctype, name) {
 }
 
 function openCell(cell) {
-	if (cell.name && cell.doctype) openDoc(cell.doctype, cell.name);
+	if (!cell.key) return;
+	const event = data.value?.events?.[cell.key];
+	if (!event) return;
+	drillEntries([[cell.key, event]], event.status, formatDate(cell.key));
 }
 
 function newManualRequest() {
@@ -1037,6 +1158,9 @@ async function load() {
 }
 
 onMounted(async () => {
+	window.addEventListener("keydown", (e) => {
+		if (e.key === "Escape") drill.value = null;
+	});
 	try {
 		const [options, yearList] = await Promise.all([
 			window.frappe.xcall(`${API}.get_employee_options`),
