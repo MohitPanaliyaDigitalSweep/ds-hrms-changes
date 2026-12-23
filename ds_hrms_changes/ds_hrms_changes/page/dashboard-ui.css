@@ -1386,6 +1386,7 @@ input[type="date"],
 	grid-column: 1 / -1;
 	justify-content: flex-start;
 	text-align: left;
+	margin-bottom: 0.9rem;
 }
 .dsd-kpi-main-title::after {
 	display: none;

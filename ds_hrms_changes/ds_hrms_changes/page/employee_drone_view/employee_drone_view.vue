@@ -309,7 +309,22 @@
 
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">Leave balance</h3>
-					<div v-if="data.leaves.length" class="dsd-leaves">
+					<div v-if="data.leaves.length">
+						<div class="dsd-donut-row" style="margin-bottom: 0.85rem">
+							<div class="dsd-donut" :style="{ background: leaveDonutStyle }">
+								<div class="dsd-donut-hole">
+									<b>{{ leaveTotalRemaining }}</b><span>days left</span>
+								</div>
+							</div>
+							<div class="dsd-mix-legend">
+								<div v-for="l in leaveMix" :key="l.leave_type" class="dsd-mix-row">
+									<i :style="{ background: l.color }"></i>
+									<span>{{ l.leave_type }}</span>
+									<b>{{ l.balance }}</b>
+								</div>
+							</div>
+						</div>
+						<div class="dsd-leaves">
 						<a
 							v-for="leave in data.leaves"
 							:key="leave.leave_type"
@@ -339,6 +354,7 @@
 					<div class="dsd-hstack-legend" v-if="data.leaves.length">
 						<span><i class="dsd-hstack-used"></i>Taken</span>
 						<span><i class="dsd-hstack-left"></i>Remaining</span>
+					</div>
 					</div>
 					<div v-else class="dsd-empty">No leave allocation found.</div>
 				</section>
@@ -873,6 +889,27 @@ const documentSummary = computed(() => ({
 	present: documentRows.value.filter((r) => r.badge !== "Missing").length,
 	required: documentRows.value.length,
 }));
+
+const LEAVE_COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#14b8a6", "#ec4899", "#84cc16"];
+const leaveMix = computed(() =>
+	(data.value?.leaves || []).map((l, i) => ({ ...l, color: LEAVE_COLORS[i % LEAVE_COLORS.length] }))
+);
+const leaveTotalRemaining = computed(() =>
+	leaveMix.value.reduce((sum, l) => sum + (l.balance || 0), 0)
+);
+const leaveDonutStyle = computed(() => {
+	const total = Math.max(1, leaveTotalRemaining.value);
+	let start = 0;
+	const parts = leaveMix.value
+		.filter((l) => (l.balance || 0) > 0)
+		.map((l) => {
+			const end = start + (l.balance / total) * 100;
+			const slice = `${l.color} ${start}% ${end}%`;
+			start = end;
+			return slice;
+		});
+	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
+});
 
 const monthlyDetail = computed(() => {
 	const buckets = Array.from({ length: 12 }, (_, i) => {
