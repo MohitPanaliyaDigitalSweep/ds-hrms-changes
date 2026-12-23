@@ -207,23 +207,6 @@
 				</div>
 			</section>
 
-			<!-- One place for every employee record -->
-			<section class="dsd-panel" style="margin-bottom: 1rem">
-				<h3 class="dsd-panel-title">Other Navigations <span class="dsd-panel-hint">open your records directly</span></h3>
-				<div style="display: flex; flex-wrap: wrap; gap: 0.5rem">
-					<a
-						v-for="record in recordLinks"
-						:key="record.label"
-						:href="record.href"
-						class="dsd-badge dsd-badge-blue"
-						style="padding: 4px 12px; text-decoration: none; font-size: 11px"
-						:title="record.title"
-					>
-						{{ record.label }}
-					</a>
-				</div>
-			</section>
-
 			<!-- All statistics -->
 			<section class="dsd-section dsd-kpi-groups">
 				<h2 class="dsd-section-title dsd-kpi-main-title">Key Performance Indicators</h2>
@@ -360,67 +343,90 @@
 				</section>
 			</div>
 
-			<!-- Requests and overtime -->
-			<div class="dsd-pair">
-				<section class="dsd-section">
-					<div class="dsd-section-head">
-						<h2 class="dsd-section-title">Manual Attendance CheckIn Requests</h2>
-						<button class="dsd-btn dsd-btn-solid" @click="newManualRequest">New Request</button>
+			<!-- Navigations, manual requests and overtime in one tabbed card -->
+			<section class="dsd-panel dsd-tabs-panel" style="margin-bottom: 1.25rem">
+				<div class="dsd-tabs-head">
+					<div class="dsd-tabs" role="tablist">
+						<button
+							v-for="tab in requestTabs"
+							:key="tab.value"
+							class="dsd-tab"
+							:class="{ active: requestTab === tab.value }"
+							role="tab"
+							:aria-selected="requestTab === tab.value"
+							@click="requestTab = tab.value"
+						>
+							{{ tab.label }}
+							<span v-if="tab.value === 'requests'" class="dsd-tab-count">
+								{{ data.manual_requests?.remaining ?? 0 }}
+							</span>
+						</button>
 					</div>
-					<div class="dsd-panel">
-						<div class="dsd-manual-top">
-							<div>
-								<div class="dsd-manual-value">
-									{{ data.manual_requests?.remaining ?? 0 }}
-									<span class="dsd-manual-limit"
-										>/ {{ data.manual_requests?.limit ?? 0 }}</span
-									>
-								</div>
-								<div class="dsd-leave-caption">
-									requests left this month ·
-									{{ data.manual_requests?.used ?? 0 }} used
-								</div>
-							</div>
-							<div class="dsd-track" style="flex: 1; max-width: 180px">
-								<i :style="{ width: manualUsedPercent + '%' }"></i>
-							</div>
-						</div>
-						<div v-if="data.manual_requests?.recent?.length" class="dsd-manual-list">
-							<a
-								v-for="request in data.manual_requests.recent"
-								:key="request.name"
-								:href="`/desk/manual-attendance-checkin-request/${request.name}`"
-								class="dsd-manual-item"
-								style="text-decoration: none; color: inherit"
-							>
-								<span>{{ formatDate(request.date) }}</span>
-								<span>{{ request.check_in }} – {{ request.check_out }}</span>
-								<span class="dsd-badge dsd-badge-blue">{{ request.status }}</span>
-								<span
-									v-if="request.override_monthly_limit"
-									class="dsd-manual-override"
-								>
-									HR override
-								</span>
-							</a>
-						</div>
-						<div v-else class="dsd-empty">No manual requests this month.</div>
-					</div>
-				</section>
+					<button
+						v-if="requestTab === 'requests'"
+						class="dsd-btn dsd-btn-solid"
+						@click="newManualRequest"
+					>
+						New Request
+					</button>
+				</div>
 
-				<section class="dsd-section">
-					<div class="dsd-section-head">
-						<h2 class="dsd-section-title">Overtime · this month</h2>
+				<div v-show="requestTab === 'navigations'" class="dsd-tab-body">
+					<div class="dsd-nav-links">
+						<a
+							v-for="record in recordLinks"
+							:key="record.label"
+							:href="record.href"
+							class="dsd-badge dsd-badge-blue dsd-nav-link"
+							:title="record.title"
+						>
+							{{ record.label }}
+						</a>
 					</div>
-					<div class="dsd-panel">
+				</div>
+
+				<div v-show="requestTab === 'requests'" class="dsd-tab-body">
+					<div class="dsd-manual-top">
+						<div>
+							<div class="dsd-manual-value">
+								{{ data.manual_requests?.remaining ?? 0 }}
+								<span class="dsd-manual-limit">/ {{ data.manual_requests?.limit ?? 0 }}</span>
+							</div>
+							<div class="dsd-leave-caption">
+								requests left this month · {{ data.manual_requests?.used ?? 0 }} used
+							</div>
+						</div>
+						<div class="dsd-track" style="flex: 1; max-width: 180px">
+							<i :style="{ width: manualUsedPercent + '%' }"></i>
+						</div>
+					</div>
+					<div v-if="data.manual_requests?.recent?.length" class="dsd-manual-list">
+						<a
+							v-for="request in data.manual_requests.recent"
+							:key="request.name"
+							:href="`/desk/manual-attendance-checkin-request/${request.name}`"
+							class="dsd-manual-item"
+							style="text-decoration: none; color: inherit"
+						>
+							<span>{{ formatDate(request.date) }}</span>
+							<span>{{ request.check_in }} – {{ request.check_out }}</span>
+							<span class="dsd-badge dsd-badge-blue">{{ request.status }}</span>
+							<span v-if="request.override_monthly_limit" class="dsd-manual-override">
+								HR override
+							</span>
+						</a>
+					</div>
+					<div v-else class="dsd-empty">No manual requests this month.</div>
+
+					<div class="dsd-overtime-block">
+						<h4 class="dsd-subsection-title">Overtime · this month</h4>
 						<div class="dsd-overtime-top">
 							<div>
 								<div class="dsd-overtime-value">
 									{{ data.overtime?.overall_score ?? 0 }}
 								</div>
 								<div class="dsd-leave-caption">
-									overall score · {{ data.overtime?.total_minutes ?? 0 }} overtime
-									minutes
+									overall score · {{ data.overtime?.total_minutes ?? 0 }} overtime minutes
 								</div>
 							</div>
 							<div class="dsd-overtime-breakdown">
@@ -438,8 +444,7 @@
 									style="text-decoration: none; color: inherit"
 									title="View partially justified overtime"
 								>
-									Partially:
-									<b>{{ data.overtime?.partially_justified_minutes ?? 0 }}m</b>
+									Partially: <b>{{ data.overtime?.partially_justified_minutes ?? 0 }}m</b>
 								</a>
 								<a
 									:href="listUrl('Overtime Request', { employee: data.profile.name, hr_decision: 'Not Justified' })"
@@ -447,14 +452,13 @@
 									style="text-decoration: none; color: inherit"
 									title="View not justified overtime"
 								>
-									Not justified:
-									<b>{{ data.overtime?.not_justified_minutes ?? 0 }}m</b>
+									Not justified: <b>{{ data.overtime?.not_justified_minutes ?? 0 }}m</b>
 								</a>
 							</div>
 						</div>
 					</div>
-				</section>
-			</div>
+				</div>
+			</section>
 
 			<!-- Calendar -->
 			<section class="dsd-section">
@@ -544,6 +548,11 @@ const selectedYear = ref(String(new Date().getFullYear()));
 const selectedMonth = ref("0");
 const data = ref(null);
 const calendarOpen = ref(false);
+const requestTab = ref("navigations");
+const requestTabs = [
+	{ label: "Other Navigations", value: "navigations" },
+	{ label: "Manual Attendance CheckIn Requests", value: "requests" },
+];
 const calBtn = ref(null);
 const calPos = ref({ top: 0, left: 0 });
 const loading = ref(false);
