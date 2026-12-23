@@ -1766,7 +1766,7 @@ input[type="date"],
 	align-items: center;
 	flex-wrap: wrap;
 	gap: 0.5rem;
-	margin-top: -0.45rem;
+	margin-top: -0.9rem;
 	margin-bottom: 1.6rem;
 }
 .dsd-quick-label {
@@ -1800,15 +1800,6 @@ input[type="date"],
 	color: var(--ink-gray-6, #6b7280);
 }
 
-/* Quick Links: one inline row */
-.dsd-quick-row {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 0.5rem;
-	margin-top: -0.45rem;
-	margin-bottom: 1.6rem;
-}
 .dsd-quick-label {
 	font-size: 11px;
 	font-weight: 700;
@@ -1885,4 +1876,9 @@ input[type="date"],
 /* Breathing room above the attendance calendar */
 .dsd-calendar-section {
 	margin-top: 1.4rem;
+}
+
+/* Breathing room above the KPI section */
+.dsd-kpi-groups {
+	margin-top: 1rem;
 }
