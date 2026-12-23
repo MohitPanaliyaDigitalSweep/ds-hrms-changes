@@ -735,7 +735,7 @@ const kpis = computed(() => {
 		{
 			label: "Attendance %",
 			value: `${k.attendance_rate ?? 0}%`,
-			hint: "days worked / working days",
+			hint: "worked / working days",
 			color: "#1d4ed8",
 		},
 		{
