@@ -793,10 +793,10 @@ const kpis = computed(() => {
 			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
 		},
 		{
-			label: "Overtime score",
-			value: data.value?.overtime?.overall_score ?? 0,
-			hint: "this month",
-			color: "#0f766e",
+			label: "Overtime rejected",
+			value: `${data.value?.overtime?.not_justified_minutes ?? 0}m`,
+			hint: "not justified this month",
+			color: "#b91c1c",
 		},
 		{
 			label: "Overtime minutes",
