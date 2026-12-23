@@ -504,19 +504,41 @@ input.dsd-search:focus {
 .dsd-s-none {
 	background: transparent;
 }
-.dsd-dot {
+/* Elegant corner ribbons: late arrival (top-right amber), early exit (bottom-left violet) */
+.dsd-day.dsd-flag-late::before,
+.dsd-day.dsd-flag-early::after {
+	content: "";
 	position: absolute;
-	bottom: 1px;
-	right: 1px;
-	width: 4px;
-	height: 4px;
-	border-radius: 50%;
+	width: 0;
+	height: 0;
+	pointer-events: none;
+	z-index: 1;
 }
-.dsd-dot-late {
-	background: #b45309;
+.dsd-day.dsd-flag-late::before {
+	top: 0;
+	right: 0;
+	border-top: 10px solid #f59e0b;
+	border-left: 10px solid transparent;
+	border-top-right-radius: 4px;
 }
-.dsd-dot-early {
-	background: #7c3aed;
+.dsd-day.dsd-flag-early::after {
+	bottom: 0;
+	left: 0;
+	border-bottom: 10px solid #8b5cf6;
+	border-right: 10px solid transparent;
+	border-bottom-left-radius: 4px;
+}
+.dsd-swatch.dsd-swatch-late,
+.dsd-swatch-late {
+	background: #f59e0b;
+	clip-path: polygon(100% 0, 0 0, 100% 100%);
+	border-radius: 2px;
+}
+.dsd-swatch.dsd-swatch-early,
+.dsd-swatch-early {
+	background: #8b5cf6;
+	clip-path: polygon(0 0, 0 100%, 100% 100%);
+	border-radius: 2px;
 }
 .dsd-legend {
 	display: flex;
@@ -1413,4 +1435,43 @@ input[type="date"],
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 	fill: var(--ink-gray-6, #6b7280);
+}
+
+/* Allocated / used figures beside the remaining days in Leave balance legend */
+.dsd-mix-stat {
+	flex: 0 0 auto;
+	font-size: 10px;
+	font-weight: 500;
+	font-style: normal;
+	white-space: nowrap;
+	color: var(--ink-gray-6, #6b7280);
+}
+.dsd-mix-row b {
+	white-space: nowrap;
+}
+
+/* Leave balance: centred gauge + numeric KPI cards */
+.dsd-gauge-wrap {
+	display: flex;
+	justify-content: center;
+	margin-bottom: 0.85rem;
+}
+.dsd-leave-kpis {
+	grid-template-columns: 1fr;
+	gap: 0.5rem;
+	margin-bottom: 0;
+}
+.dsd-leave-kpis .dsd-kpi {
+	padding: 0.6rem 0.85rem;
+}
+.dsd-leave-kpis .dsd-kpi-value {
+	font-size: 20px;
+}
+.dsd-leave-dot {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 2px;
+	margin-right: 6px;
+	vertical-align: 1px;
 }

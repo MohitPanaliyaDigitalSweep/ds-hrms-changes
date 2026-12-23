@@ -310,7 +310,7 @@
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">Leave balance</h3>
 					<div v-if="data.leaves.length">
-						<div class="dsd-gauge-row" style="margin-bottom: 0.85rem">
+						<div class="dsd-gauge-wrap">
 							<svg class="dsd-gauge" viewBox="0 0 120 70" role="img" :aria-label="`${leaveUsedPct}% leave used`">
 								<path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#e5e7eb" stroke-width="10" stroke-linecap="round" />
 								<path
@@ -322,36 +322,22 @@
 									:stroke-dasharray="`${leaveGaugeDash} 157.08`"
 								/>
 								<text x="60" y="50" text-anchor="middle" class="dsd-gauge-value">{{ leaveUsedPct }}%</text>
-								<text x="60" y="63" text-anchor="middle" class="dsd-gauge-label">leave used</text>
+								<text x="60" y="63" text-anchor="middle" class="dsd-gauge-label">{{ leaveTotalTaken }}/{{ leaveTotalAllocated }} used</text>
 							</svg>
-							<div class="dsd-mix-legend">
-								<div v-for="l in leaveMix" :key="l.leave_type" class="dsd-mix-row">
-									<i :style="{ background: l.color }"></i>
-									<span>{{ l.leave_type }}</span>
-									<b>{{ l.balance }}</b>
-								</div>
-							</div>
 						</div>
-						<div class="dsd-leaves">
-						<a
-							v-for="leave in data.leaves"
-							:key="leave.leave_type"
-							:href="listUrl('Leave Application', { employee: data.profile.name, leave_type: leave.leave_type })"
-							class="dsd-mix-row clickable"
-							style="text-decoration: none; color: inherit"
-							:title="'View Leave Applications'"
-						>
-							<div style="flex: 1">
-								<div class="dsd-leave-top">
-									<span>{{ leave.leave_type }}</span>
-									<span class="dsd-leave-balance">{{ leave.balance }} left</span>
-								</div>
-								<div class="dsd-leave-caption">
-									{{ leave.taken }} of {{ leave.allocated }} days used
-								</div>
-							</div>
-						</a>
-					</div>
+						<div class="dsd-kpis dsd-leave-kpis">
+							<a
+								v-for="l in leaveMix"
+								:key="l.leave_type"
+								:href="listUrl('Leave Application', { employee: data.profile.name, leave_type: l.leave_type })"
+								class="dsd-kpi dsd-kpi-clickable"
+								title="View Leave Applications"
+							>
+								<div class="dsd-kpi-label"><i class="dsd-leave-dot" :style="{ background: l.color }"></i>{{ l.leave_type }}</div>
+								<div class="dsd-kpi-value" :style="{ color: l.color }">{{ l.balance }} left</div>
+								<div class="dsd-kpi-hint">{{ l.taken }} used / {{ l.allocated }} allocated</div>
+							</a>
+						</div>
 					</div>
 					<div v-else class="dsd-empty">No leave allocation found.</div>
 				</section>
@@ -483,8 +469,6 @@
 								@click.stop="openCell(cell)"
 							>
 								<span v-if="cell.day">{{ cell.day }}</span>
-								<span v-if="cell.late" class="dsd-dot dsd-dot-late"></span>
-								<span v-if="cell.early" class="dsd-dot dsd-dot-early"></span>
 							</div>
 						</div>
 					</div>
@@ -631,6 +615,8 @@ const legend = [
 	{ label: "Absent", class: statusClass("Absent") },
 	{ label: "Holiday", class: statusClass("Holiday") },
 	{ label: "Weekly Off", class: statusClass("Weekly Off") },
+	{ label: "Late arrival", class: "dsd-swatch-late" },
+	{ label: "Early exit", class: "dsd-swatch-early" },
 ];
 
 const tenure = computed(() => {
@@ -894,11 +880,15 @@ const leaveMix = computed(() =>
 const leaveTotalRemaining = computed(() =>
 	leaveMix.value.reduce((sum, l) => sum + (l.balance || 0), 0)
 );
-const leaveUsedPct = computed(() => {
-	const allocated = (data.value?.leaves || []).reduce((sum, l) => sum + (l.allocated || 0), 0);
-	const taken = (data.value?.leaves || []).reduce((sum, l) => sum + (l.taken || 0), 0);
-	return allocated ? Math.min(100, Math.round((taken / allocated) * 100)) : 0;
-});
+const leaveTotalAllocated = computed(() =>
+	(data.value?.leaves || []).reduce((sum, l) => sum + (l.allocated || 0), 0)
+);
+const leaveTotalTaken = computed(() =>
+	(data.value?.leaves || []).reduce((sum, l) => sum + (l.taken || 0), 0)
+);
+const leaveUsedPct = computed(() =>
+	leaveTotalAllocated.value ? Math.min(100, Math.round((leaveTotalTaken.value / leaveTotalAllocated.value) * 100)) : 0
+);
 // Half-circle arc length for r=50 is ~157.08; dash the used share of it.
 const leaveGaugeDash = computed(() => ((leaveUsedPct.value / 100) * 157.08).toFixed(2));
 const leaveGaugeColor = computed(() =>
@@ -969,7 +959,11 @@ const months = computed(() => {
 			cells.push({
 				day,
 				key,
-				class: statusClass(event?.status || "none"),
+				class: [
+					statusClass(event?.status || "none"),
+					event?.late ? "dsd-flag-late" : "",
+					event?.early ? "dsd-flag-early" : "",
+				].filter(Boolean).join(" "),
 				title: dayTitle(key, event),
 				late: Boolean(event?.late),
 				early: Boolean(event?.early),
@@ -1007,11 +1001,6 @@ function dayTitle(key, event) {
 	if (event.late) parts.push("Late entry");
 	if (event.early) parts.push("Early exit");
 	return parts.join(" · ");
-}
-
-function leavePercent(leave) {
-	if (!leave.allocated) return 0;
-	return Math.min(100, Math.round((leave.taken / leave.allocated) * 100));
 }
 
 function openDoc(doctype, name) {
