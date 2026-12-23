@@ -14,6 +14,30 @@
 					<option v-if="!employeeOptions.length" value="" disabled>Select an employee</option>
 					<option v-for="opt in employeeOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
 				</select>
+				<div class="dsd-cal-picker">
+					<button class="dsd-btn" title="Pick year and month" @click="calendarOpen = !calendarOpen">
+						◫ {{ monthLabel }} · {{ selectedYear }}
+					</button>
+					<div v-if="calendarOpen" class="dsd-cal-pop" @click.stop>
+						<div class="dsd-cal-pop-head">
+							<button class="dsd-btn dsd-btn-ghost" title="Previous year" @click="stepYear(-1)">‹</button>
+							<b>{{ selectedYear }}</b>
+							<button class="dsd-btn dsd-btn-ghost" title="Next year" @click="stepYear(1)">›</button>
+						</div>
+						<div class="dsd-cal-pop-grid">
+							<button
+								v-for="m in monthOptions.slice(1)"
+								:key="m.value"
+								class="dsd-cal-pop-month"
+								:class="{ active: selectedMonth === m.value }"
+								@click="pickMonth(m.value)"
+							>
+								{{ m.label.slice(0, 3) }}
+							</button>
+						</div>
+						<button class="dsd-btn dsd-btn-ghost" style="width: 100%" @click="pickMonth('0')">All months</button>
+					</div>
+				</div>
 				<button class="dsd-btn" :disabled="loading" @click="load">{{ loading ? "Refreshing…" : "Refresh" }}</button>
 			</div>
 		</header>
@@ -22,6 +46,61 @@
 		<div v-else-if="error" class="drv-state drv-error">{{ error }}</div>
 
 		<template v-else-if="data">
+			<!-- Calendar -->
+			<section class="dsd-section">
+				<div class="dsd-section-head">
+					<h2 class="dsd-section-title">
+						Attendance calendar
+						<span class="dsd-year-nav">
+							<button class="dsd-btn dsd-btn-ghost" title="Previous year" @click="stepYear(-1)">‹</button>
+							<b>{{ data.year }}</b>
+							<button class="dsd-btn dsd-btn-ghost" title="Next year" @click="stepYear(1)">›</button>
+							<button
+								v-if="Number(selectedMonth)"
+								class="dsd-btn dsd-btn-ghost"
+								title="Show the whole year"
+								@click="selectedMonth = '0'"
+							>
+								All months
+							</button>
+							<span v-else class="dsd-section-sub">{{ monthLabel }}</span>
+						</span>
+					</h2>
+					<div class="dsd-legend">
+						<span v-for="item in legend" :key="item.label" class="dsd-legend-item">
+							<i :class="['dsd-swatch', item.class]"></i>{{ item.label }}
+						</span>
+					</div>
+				</div>
+				<div class="dsd-months">
+					<div
+						v-for="month in months"
+						:key="month.label"
+						class="dsd-panel dsd-month"
+						:class="{ 'dsd-month-active': month.active }"
+						:title="'Select ' + month.label"
+						@click="selectMonth(month.month)"
+					>
+						<h3 class="dsd-month-name">{{ month.label }}</h3>
+						<div class="dsd-cal">
+							<div v-for="(day, di) in weekdays" :key="di" class="dsd-cal-wd">{{ day }}</div>
+							<div
+								v-for="(cell, index) in month.cells"
+								:key="index"
+								:class="['dsd-day', cell.class, { clickable: cell.name }]"
+								:title="cell.title"
+								@click.stop="openCell(cell)"
+							>
+								<span v-if="cell.day">{{ cell.day }}</span>
+								<span v-if="cell.late" class="dsd-dot dsd-dot-late"></span>
+								<span v-if="cell.early" class="dsd-dot dsd-dot-early"></span>
+							</div>
+						</div>
+					</div>
+				</div>
+			</section>
+
+
 			<!-- Hero profile -->
 			<section class="dsd-hero">
 				<div class="dsd-hero-art" aria-hidden="true"></div>
@@ -392,60 +471,6 @@
 				</section>
 			</div>
 
-			<!-- Calendar -->
-			<section class="dsd-section">
-				<div class="dsd-section-head">
-					<h2 class="dsd-section-title">
-						Attendance calendar
-						<span class="dsd-year-nav">
-							<button class="dsd-btn dsd-btn-ghost" title="Previous year" @click="stepYear(-1)">‹</button>
-							<b>{{ data.year }}</b>
-							<button class="dsd-btn dsd-btn-ghost" title="Next year" @click="stepYear(1)">›</button>
-							<button
-								v-if="Number(selectedMonth)"
-								class="dsd-btn dsd-btn-ghost"
-								title="Show the whole year"
-								@click="selectedMonth = '0'"
-							>
-								All months
-							</button>
-							<span v-else class="dsd-section-sub">{{ monthLabel }}</span>
-						</span>
-					</h2>
-					<div class="dsd-legend">
-						<span v-for="item in legend" :key="item.label" class="dsd-legend-item">
-							<i :class="['dsd-swatch', item.class]"></i>{{ item.label }}
-						</span>
-					</div>
-				</div>
-				<div class="dsd-months">
-					<div
-						v-for="month in months"
-						:key="month.label"
-						class="dsd-panel dsd-month"
-						:class="{ 'dsd-month-active': month.active }"
-						:title="'Select ' + month.label"
-						@click="selectMonth(month.month)"
-					>
-						<h3 class="dsd-month-name">{{ month.label }}</h3>
-						<div class="dsd-cal">
-							<div v-for="(day, di) in weekdays" :key="di" class="dsd-cal-wd">{{ day }}</div>
-							<div
-								v-for="(cell, index) in month.cells"
-								:key="index"
-								:class="['dsd-day', cell.class, { clickable: cell.name }]"
-								:title="cell.title"
-								@click.stop="openCell(cell)"
-							>
-								<span v-if="cell.day">{{ cell.day }}</span>
-								<span v-if="cell.late" class="dsd-dot dsd-dot-late"></span>
-								<span v-if="cell.early" class="dsd-dot dsd-dot-early"></span>
-							</div>
-						</div>
-					</div>
-				</div>
-			</section>
-
 		</template>
 	</div>
 </template>
@@ -462,6 +487,7 @@ const selectedEmployee = ref(null);
 const selectedYear = ref(String(new Date().getFullYear()));
 const selectedMonth = ref("0");
 const data = ref(null);
+const calendarOpen = ref(false);
 const loading = ref(false);
 const error = ref("");
 
@@ -539,6 +565,11 @@ const recordLinks = computed(() => {
 		{ label: "KRA", href: listUrl("KRA", {}), title: "Key Result Areas" },
 	];
 });
+
+function pickMonth(value) {
+	selectedMonth.value = value;
+	calendarOpen.value = false;
+}
 
 function stepYear(delta) {
 	const next = Number(selectedYear.value) + delta;

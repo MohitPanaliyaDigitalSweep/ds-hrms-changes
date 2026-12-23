@@ -1269,3 +1269,48 @@ input[type="date"],
 .dsd-row-clickable {
 	cursor: pointer;
 }
+
+/* Compact calendar picker beside the employee dropdown */
+.dsd-cal-picker {
+	position: relative;
+}
+.dsd-cal-pop {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	z-index: 30;
+	width: 230px;
+	padding: 0.75rem;
+	border: 1px solid var(--outline-gray-3, #e5e7eb);
+	border-radius: 10px;
+	background: var(--surface-modal, #fff);
+	box-shadow: 0 10px 30px rgb(15 23 42 / 16%);
+}
+.dsd-cal-pop-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 0.5rem;
+}
+.dsd-cal-pop-grid {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 4px;
+	margin-bottom: 0.5rem;
+}
+.dsd-cal-pop-month {
+	border: 1px solid transparent;
+	border-radius: 6px;
+	padding: 6px 0;
+	font-size: 11px;
+	font-weight: 600;
+	background: var(--surface-gray-2, #f8fafc);
+	color: inherit;
+}
+.dsd-cal-pop-month:hover {
+	border-color: var(--outline-gray-4, #d1d5db);
+}
+.dsd-cal-pop-month.active {
+	background: #2563eb;
+	color: #fff;
+}
