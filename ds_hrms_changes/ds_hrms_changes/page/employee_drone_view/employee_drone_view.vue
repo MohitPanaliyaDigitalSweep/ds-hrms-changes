@@ -310,12 +310,20 @@
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">Leave balance</h3>
 					<div v-if="data.leaves.length">
-						<div class="dsd-donut-row" style="margin-bottom: 0.85rem">
-							<div class="dsd-donut" :style="{ background: leaveDonutStyle }">
-								<div class="dsd-donut-hole">
-									<b>{{ leaveTotalRemaining }}</b><span>days left</span>
-								</div>
-							</div>
+						<div class="dsd-gauge-row" style="margin-bottom: 0.85rem">
+							<svg class="dsd-gauge" viewBox="0 0 120 70" role="img" :aria-label="`${leaveUsedPct}% leave used`">
+								<path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#e5e7eb" stroke-width="10" stroke-linecap="round" />
+								<path
+									d="M10 60 A50 50 0 0 1 110 60"
+									fill="none"
+									:stroke="leaveGaugeColor"
+									stroke-width="10"
+									stroke-linecap="round"
+									:stroke-dasharray="`${leaveGaugeDash} 157.08`"
+								/>
+								<text x="60" y="50" text-anchor="middle" class="dsd-gauge-value">{{ leaveUsedPct }}%</text>
+								<text x="60" y="63" text-anchor="middle" class="dsd-gauge-label">leave used</text>
+							</svg>
 							<div class="dsd-mix-legend">
 								<div v-for="l in leaveMix" :key="l.leave_type" class="dsd-mix-row">
 									<i :style="{ background: l.color }"></i>
@@ -341,19 +349,8 @@
 								<div class="dsd-leave-caption">
 									{{ leave.taken }} of {{ leave.allocated }} days used
 								</div>
-								<div
-									class="dsd-hstack"
-									:title="`${leave.taken} taken · ${leave.balance} remaining`"
-								>
-									<i class="dsd-hstack-used" :style="{ width: leavePercent(leave) + '%' }"></i>
-									<i class="dsd-hstack-left" :style="{ width: 100 - leavePercent(leave) + '%' }"></i>
-								</div>
 							</div>
 						</a>
-					</div>
-					<div class="dsd-hstack-legend" v-if="data.leaves.length">
-						<span><i class="dsd-hstack-used"></i>Taken</span>
-						<span><i class="dsd-hstack-left"></i>Remaining</span>
 					</div>
 					</div>
 					<div v-else class="dsd-empty">No leave allocation found.</div>
@@ -897,19 +894,16 @@ const leaveMix = computed(() =>
 const leaveTotalRemaining = computed(() =>
 	leaveMix.value.reduce((sum, l) => sum + (l.balance || 0), 0)
 );
-const leaveDonutStyle = computed(() => {
-	const total = Math.max(1, leaveTotalRemaining.value);
-	let start = 0;
-	const parts = leaveMix.value
-		.filter((l) => (l.balance || 0) > 0)
-		.map((l) => {
-			const end = start + (l.balance / total) * 100;
-			const slice = `${l.color} ${start}% ${end}%`;
-			start = end;
-			return slice;
-		});
-	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
+const leaveUsedPct = computed(() => {
+	const allocated = (data.value?.leaves || []).reduce((sum, l) => sum + (l.allocated || 0), 0);
+	const taken = (data.value?.leaves || []).reduce((sum, l) => sum + (l.taken || 0), 0);
+	return allocated ? Math.min(100, Math.round((taken / allocated) * 100)) : 0;
 });
+// Half-circle arc length for r=50 is ~157.08; dash the used share of it.
+const leaveGaugeDash = computed(() => ((leaveUsedPct.value / 100) * 157.08).toFixed(2));
+const leaveGaugeColor = computed(() =>
+	leaveUsedPct.value >= 90 ? "#ef4444" : leaveUsedPct.value >= 60 ? "#f59e0b" : "#10b981"
+);
 
 const monthlyDetail = computed(() => {
 	const buckets = Array.from({ length: 12 }, (_, i) => {

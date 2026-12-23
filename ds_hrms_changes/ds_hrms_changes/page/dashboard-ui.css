@@ -1391,3 +1391,26 @@ input[type="date"],
 .dsd-kpi-main-title::after {
 	display: none;
 }
+
+/* Semicircle gauge (leave utilisation) */
+.dsd-gauge-row {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+}
+.dsd-gauge {
+	width: 150px;
+	height: 88px;
+	flex: 0 0 auto;
+}
+.dsd-gauge-value {
+	font-size: 15px;
+	font-weight: 700;
+	fill: var(--ink-gray-8, #1f2937);
+}
+.dsd-gauge-label {
+	font-size: 7px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	fill: var(--ink-gray-6, #6b7280);
+}
