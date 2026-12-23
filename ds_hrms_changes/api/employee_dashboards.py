@@ -2,9 +2,11 @@
 # License: MIT. See LICENSE
 """Backing data for the Daily Attendance and All Employees dashboards."""
 
+from datetime import datetime, timedelta
+
 import frappe
 from frappe import _
-from frappe.utils import add_days, getdate, nowdate
+from frappe.utils import add_days, get_time, getdate, nowdate
 
 from hrms.hr.doctype.leave_application.leave_application import get_leave_details
 from hrms.utils.holiday_list import get_holiday_dates_between_range
@@ -71,12 +73,34 @@ def _holiday_for(employee: str, date: str) -> str | None:
 
 
 def _shift_for(employee: str, date: str) -> str | None:
-	return frappe.db.get_value(
+	shift = frappe.db.get_value(
 		"Shift Assignment",
 		{"employee": employee, "docstatus": 1, "start_date": ["<=", date]},
 		"shift_type",
 		order_by="start_date desc",
 	)
+	return shift or frappe.db.get_value("Employee", employee, "default_shift")
+
+
+def _shift_start_limit(shift: str, date: str) -> datetime | None:
+	"""Shift start (plus late-entry grace) for the date, or None."""
+	if not shift:
+		return None
+	details = frappe.db.get_value(
+		"Shift Type",
+		shift,
+		["start_time", "enable_late_entry_marking", "late_entry_grace_period"],
+		as_dict=True,
+	)
+	if not details or not details.start_time:
+		return None
+	start = datetime.combine(getdate(date), get_time(details.start_time))
+	grace = (
+		frappe.utils.cint(details.late_entry_grace_period)
+		if frappe.utils.cint(details.enable_late_entry_marking)
+		else 0
+	)
+	return start + timedelta(minutes=grace)
 
 
 def _checkins_by_employee(date: str) -> dict[str, dict]:
@@ -211,12 +235,22 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 				live_hours = round((end - start).total_seconds() / 3600, 2)
 		live = bool(att is None and check_in)
 
+		# Late entry is counted live from the first IN punch against the
+		# shift start (plus grace), unioned with the attendance flag.
+		late_live = False
+		if check_in:
+			limit = _shift_start_limit(shift, date)
+			if limit and frappe.utils.get_datetime(check_in) > limit:
+				late_live = True
+		is_late = late_live or bool(att and frappe.utils.cint(att.late_entry))
+
 		status = att.status if att else ("Present" if live else (holiday or "Not Marked"))
 		if att:
 			if att.status in counts:
 				counts[att.status] += 1
-			late += frappe.utils.cint(att.late_entry)
 			early += frappe.utils.cint(att.early_exit)
+		if is_late:
+			late += 1
 		if live:
 			live_present += 1
 
@@ -230,6 +264,8 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 				"out_time": str(att.out_time) if att and att.out_time else None,
 				"working_hours": att.working_hours if att else (live_hours or 0),
 				"late_entry": bool(att and frappe.utils.cint(att.late_entry)),
+				"late_live": late_live,
+				"is_late": is_late,
 				"early_exit": bool(att and frappe.utils.cint(att.early_exit)),
 				"check_in": check_in,
 				"check_out": check_out,

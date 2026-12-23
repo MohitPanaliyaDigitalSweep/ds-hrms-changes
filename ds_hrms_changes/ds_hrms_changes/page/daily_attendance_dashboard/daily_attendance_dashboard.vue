@@ -357,7 +357,7 @@
 								<td>{{ shortTime(emp.check_out) }}</td>
 								<td>{{ emp.working_hours || "—" }}</td>
 								<td>
-									<span v-if="emp.late_entry" class="dsd-flag dsd-flag-late">Late</span>
+									<span v-if="emp.is_late" class="dsd-flag dsd-flag-late" :title="emp.late_live ? 'Late (live from check-in)' : 'Late entry'">Late</span>
 									<span v-if="emp.early_exit" class="dsd-flag dsd-flag-early">Early</span>
 									<span v-if="emp.holiday" class="dsd-flag">{{ emp.holiday }}</span>
 								</td>
@@ -515,7 +515,7 @@ const detailRows = computed(() => {
 		}));
 	if (key === "not_marked") return rows.filter((r) => r.status === "Not Marked").map((r) => employeeRow(r, "Not Marked", ""));
 	if (key === "late")
-		return rows.filter((r) => r.late_entry).map((r) => employeeRow(r, "Present", `In ${r.in_time || "—"}`));
+		return rows.filter((r) => r.is_late).map((r) => employeeRow(r, "Present", `In ${r.in_time || "—"}`));
 	if (key === "early")
 		return rows.filter((r) => r.early_exit).map((r) => employeeRow(r, "Present", `Out ${r.out_time || "—"}`));
 	if (key === "holidays") return rows.filter((r) => r.holiday).map((r) => employeeRow(r, r.holiday, ""));
