@@ -6,11 +6,7 @@
 				<p class="ae-subtitle">
 					Workforce at a glance · attendance, leave balance and profile details
 				</p>
-				<div class="dsd-report-nav">
-					<a href="/desk/performance/employee-drone-view">Employee Drone View</a>
-					<a href="/desk/performance/daily-attendance-dashboard">Daily Attendance</a>
-					<a href="/desk/performance/all-employees-dashboard" class="active">All Employees</a>
-				</div>
+				
 			</div>
 			<div class="dsd-filters">
 				<label class="dsd-label" for="ae-department">Department</label>

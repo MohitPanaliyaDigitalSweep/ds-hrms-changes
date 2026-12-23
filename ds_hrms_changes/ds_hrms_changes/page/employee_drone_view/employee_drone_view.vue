@@ -6,11 +6,7 @@
 				<p class="drv-subtitle">
 					A complete picture of attendance, leave and work patterns
 				</p>
-				<div class="dsd-report-nav">
-					<a href="/desk/performance/employee-drone-view" class="active">Employee Drone View</a>
-					<a href="/desk/performance/daily-attendance-dashboard">Daily Attendance</a>
-					<a href="/desk/performance/all-employees-dashboard">All Employees</a>
-				</div>
+				
 			</div>
 			<div class="dsd-filters">
 				<label class="dsd-label" for="drv-employee">Employee</label>

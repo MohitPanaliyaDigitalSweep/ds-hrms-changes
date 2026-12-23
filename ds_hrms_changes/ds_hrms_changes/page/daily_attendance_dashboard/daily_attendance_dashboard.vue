@@ -6,11 +6,7 @@
 				<p class="dd-subtitle">
 					One day across the workforce &middot; attendance, check-ins, leave and requests
 				</p>
-				<div class="dsd-report-nav">
-					<a href="/desk/performance/employee-drone-view">Employee Drone View</a>
-					<a href="/desk/performance/daily-attendance-dashboard" class="active">Daily Attendance</a>
-					<a href="/desk/performance/all-employees-dashboard">All Employees</a>
-				</div>
+				
 			</div>
 			<div class="dsd-filters">
 				<label class="dsd-label" for="dd-date">Date</label>
