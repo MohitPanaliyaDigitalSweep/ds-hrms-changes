@@ -49,6 +49,8 @@
 						<span class="dsd-chip">{{ data.kpis?.present ?? 0 }} present</span>
 						<span class="dsd-chip">{{ data.kpis?.on_leave ?? 0 }} on leave</span>
 						<span class="dsd-chip">{{ data.kpis?.not_marked ?? 0 }} not marked</span>
+						<span class="dsd-chip">{{ data.kpis?.checked_in ?? 0 }} checked in</span>
+						<span class="dsd-chip">{{ data.kpis?.currently_in ?? 0 }} in now</span>
 						<span class="dsd-chip dsd-chip-accent">{{ data.shifts?.length ?? 0 }} shifts</span>
 					</div>
 				</div>
@@ -102,11 +104,14 @@
 						<a class="dsd-upcoming-stat" :href="listUrl('Attendance', { attendance_date: data.date })" title="Attendance marked for the day">
 							<span>Marked</span><b>{{ markedCount }}</b>
 						</a>
-						<a class="dsd-upcoming-stat" :href="listUrl('Employee Checkin', {})" title="Employee check-in logs">
-							<span>Checked in</span><b>{{ checkedIn }}</b>
+						<a class="dsd-upcoming-stat" :href="listUrl('Employee Checkin', {})" title="Employees with a punch today (live)">
+							<span>Checked in</span><b>{{ data.kpis?.checked_in ?? 0 }}</b>
 						</a>
-						<a class="dsd-upcoming-stat" :href="listUrl('Attendance', { attendance_date: data.date })" title="Average worked hours from attendance">
-							<span>Avg hours</span><b>{{ avgHours }}</b>
+						<a class="dsd-upcoming-stat" :href="listUrl('Employee Checkin', { log_type: 'IN' })" title="Currently checked in without a checkout (live)">
+							<span>In now</span><b>{{ data.kpis?.currently_in ?? 0 }}</b>
+						</a>
+						<a class="dsd-upcoming-stat" :href="listUrl('Attendance', { attendance_date: data.date })" title="Average worked hours (live hours included)">
+							<span>Avg hours</span><b>{{ data.kpis?.avg_working_hours ?? 0 }}</b>
 						</a>
 					</div>
 				</section>
@@ -343,6 +348,8 @@
 								<td>{{ emp.shift || "—" }}</td>
 								<td>
 									<span class="dsd-badge" :class="statusBadgeClass(emp.status)">{{ emp.status }}</span>
+									<span v-if="emp.currently_in" class="dsd-flag dsd-flag-live">In now</span>
+									<span v-else-if="emp.live" class="dsd-flag dsd-flag-live">Live</span>
 								</td>
 								<td>{{ shortTime(emp.in_time) }}</td>
 								<td>{{ shortTime(emp.out_time) }}</td>
@@ -428,12 +435,6 @@ const shiftRows = computed(() => {
 const markedCount = computed(
 	() => (data.value?.employees || []).filter((r) => !["Not Marked", "Holiday", "Weekly Off"].includes(r.status)).length
 );
-const checkedIn = computed(() => (data.value?.employees || []).filter((r) => r.check_in || r.check_out).length);
-const avgHours = computed(() => {
-	const hours = (data.value?.employees || []).map((r) => Number(r.working_hours) || 0).filter((h) => h > 0);
-	if (!hours.length) return "0";
-	return (hours.reduce((a, b) => a + b, 0) / hours.length).toFixed(1);
-});
 
 const kpis = computed(() => {
 	const k = data.value?.kpis || {};
@@ -643,6 +644,10 @@ onMounted(load);
 }
 .dd-error {
 	color: #b91c1c;
+}
+.dsd-flag-live {
+	background: #dcfce7;
+	color: #166534;
 }
 .dd-hero-date-wrap {
 	flex: 0 0 auto;

@@ -80,6 +80,7 @@ def _shift_for(employee: str, date: str) -> str | None:
 
 
 def _checkins_by_employee(date: str) -> dict[str, dict]:
+	"""Live punches for the date: first IN, last IN and last OUT per employee."""
 	logs = frappe.get_list(
 		"Employee Checkin",
 		filters=[["time", "between", [f"{date} 00:00:00", f"{date} 23:59:59"]]],
@@ -90,8 +91,10 @@ def _checkins_by_employee(date: str) -> dict[str, dict]:
 	result: dict[str, dict] = {}
 	for log in logs:
 		row = result.setdefault(log.employee, {})
-		row[f"last_{log.log_type.lower()}"] = str(log.time)
-		row.setdefault(f"first_{log.log_type.lower()}", str(log.time))
+		log_type = (log.log_type or "").lower()
+		row[f"last_{log_type}"] = str(log.time)
+		row.setdefault(f"first_{log_type}", str(log.time))
+		row["punches"] = row.get("punches", 0) + 1
 	return result
 
 
@@ -178,6 +181,10 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 	late = early = 0
 	shifts: dict[str, int] = {}
 
+	now = frappe.utils.now_datetime()
+	is_today = date == str(now.date())
+	live_present = 0
+
 	for emp in employees:
 		att = attendance.get(emp.name)
 		logs = checkins.get(emp.name, {})
@@ -186,12 +193,32 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 		if shift:
 			shifts[shift] = shifts.get(shift, 0) + 1
 
-		status = att.status if att else (holiday or "Not Marked")
+		# Live data straight from the check-in table: the report stays
+		# accurate while the day is still running and attendance has not
+		# been marked yet.
+		check_in = logs.get("first_in") or logs.get("last_in")
+		check_out = logs.get("last_out")
+		currently_in = bool(check_in and not check_out and is_today)
+		live_hours = None
+		if check_in:
+			start = frappe.utils.get_datetime(check_in)
+			end = (
+				frappe.utils.get_datetime(check_out)
+				if check_out
+				else (now if is_today else None)
+			)
+			if end and end > start:
+				live_hours = round((end - start).total_seconds() / 3600, 2)
+		live = bool(att is None and check_in)
+
+		status = att.status if att else ("Present" if live else (holiday or "Not Marked"))
 		if att:
 			if att.status in counts:
 				counts[att.status] += 1
 			late += frappe.utils.cint(att.late_entry)
 			early += frappe.utils.cint(att.early_exit)
+		if live:
+			live_present += 1
 
 		rows.append(
 			{
@@ -201,11 +228,16 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 				"leave_type": att.leave_type if att else None,
 				"in_time": str(att.in_time) if att and att.in_time else None,
 				"out_time": str(att.out_time) if att and att.out_time else None,
-				"working_hours": att.working_hours if att else 0,
+				"working_hours": att.working_hours if att else (live_hours or 0),
 				"late_entry": bool(att and frappe.utils.cint(att.late_entry)),
 				"early_exit": bool(att and frappe.utils.cint(att.early_exit)),
-				"check_in": logs.get("last_in"),
-				"check_out": logs.get("last_out"),
+				"check_in": check_in,
+				"check_out": check_out,
+				"last_in": logs.get("last_in"),
+				"punches": logs.get("punches", 0),
+				"live": live,
+				"currently_in": currently_in,
+				"live_hours": live_hours,
 				"shift": shift,
 				"holiday": holiday,
 			}
@@ -237,9 +269,11 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 			)
 			seen.add(leave.employee)
 
+	hours = [frappe.utils.flt(row["working_hours"]) for row in rows if row["working_hours"]]
 	kpis = {
 		"total_employees": len(employees),
-		"present": counts["Present"] + counts["Work From Home"],
+		# Live punches count as present even before Attendance is marked.
+		"present": counts["Present"] + counts["Work From Home"] + live_present,
 		"half_day": counts["Half Day"],
 		"on_leave": len(on_leave_today),
 		"on_leave_next_week": len(leaves_next_week),
@@ -249,6 +283,11 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 		"early_exits": early,
 		"pending_requests": len(_pending_requests()),
 		"holidays": sum(1 for row in rows if row["holiday"]),
+		# Live-from-checkin figures.
+		"checked_in": sum(1 for row in rows if row["check_in"]),
+		"currently_in": sum(1 for row in rows if row["currently_in"]),
+		"live_present": live_present,
+		"avg_working_hours": round(sum(hours) / len(hours), 1) if hours else 0,
 	}
 
 	return {
