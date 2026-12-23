@@ -182,7 +182,25 @@
 							:title="kpi.href || kpi.action ? 'Click to view records' : ''"
 							@click="!kpi.href && kpi.action && kpi.action()"
 						>
-							<div class="dsd-kpi-label">{{ kpi.label }}</div>
+							<div class="dsd-kpi-label">
+								<svg
+									v-if="kpi.icon"
+									class="dsd-kpi-icon"
+									viewBox="0 0 24 24"
+									:style="{ color: kpi.color }"
+									aria-hidden="true"
+								>
+									<path
+										:d="kpi.icon"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									/>
+								</svg>
+								{{ kpi.label }}
+							</div>
 							<div class="dsd-kpi-value" :style="{ color: kpi.color }">
 								{{ kpi.value }}
 							</div>
@@ -774,105 +792,105 @@ const kpis = computed(() => {
 	const emp = data.value?.profile?.name;
 	return [
 		{
-			label: "Present days",
+			label: "Present days", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M8.5 12.5l2.5 2.5 5-5",
 			value: k.present ?? 0,
 			hint: "including WFH",
 			color: "#0f9d58",
 			action: () => drillStatus("Present", true),
 		},
 		{
-			label: "Absent days",
+			label: "Absent days", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M15 9l-6 6M9 9l6 6",
 			value: k.absent ?? 0,
 			hint: "marked for the period",
 			color: "#dc2626",
 			action: () => drillStatus("Absent", true),
 		},
 		{
-			label: "Half days",
+			label: "Half days", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 2v20",
 			value: k.half_day ?? 0,
 			hint: "marked for the period",
 			color: "#b7791f",
 			action: () => drillStatus("Half Day", true),
 		},
 		{
-			label: "On leave",
+			label: "On leave", icon: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2",
 			value: k.on_leave ?? 0,
 			hint: "marked for the period",
 			color: "#2563eb",
 			action: () => drillStatus("On Leave", true),
 		},
 		{
-			label: "Late entries",
+			label: "Late entries", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2",
 			value: k.late_entries ?? 0,
 			hint: "check-in punches",
 			color: "#b45309",
 			action: () => drillFlag("late", "Late entries"),
 		},
 		{
-			label: "Early exits",
+			label: "Early exits", icon: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
 			value: k.early_exits ?? 0,
 			hint: "check-out punches",
 			color: "#7c3aed",
 			action: () => drillFlag("early", "Early exits"),
 		},
 		{
-			label: "Avg in time",
+			label: "Avg in time", icon: "M12 2v8M8 6l4 4 4-4M2 18h2M20 18h2M4.93 10.93l1.41 1.41M19.07 10.93l-1.41 1.41M22 22H2M16 18a4 4 0 0 0-8 0",
 			value: k.avg_in_time || "—",
 			hint: "check-in average",
 			color: "#374151",
 		},
 		{
-			label: "Avg out time",
+			label: "Avg out time", icon: "M12 10V2M16 6l-4 4-4-4M2 18h2M20 18h2M4.93 10.93l1.41 1.41M19.07 10.93l-1.41 1.41M22 22H2M16 18a4 4 0 0 0-8 0",
 			value: k.avg_out_time || "—",
 			hint: "check-out average",
 			color: "#374151",
 		},
 		{
-			label: "Total hours",
+			label: "Total hours", icon: "M10 2h4M12 14l3-3M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16",
 			value: k.total_hours ?? 0,
 			hint: "logged this period",
 			color: "#0f766e",
 		},
 		{
-			label: "Attendance %",
+			label: "Attendance %", icon: "M19 5 5 19M6.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M17.5 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5",
 			value: `${k.attendance_rate ?? 0}%`,
 			hint: "worked / working days",
 			color: "#1d4ed8",
 		},
 		{
-			label: "Avg hours",
+			label: "Avg hours", icon: "M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0",
 			value: k.avg_hours ?? 0,
 			hint: "per marked day",
 			color: "#7c3aed",
 		},
 		{
-			label: "Marked days",
+			label: "Marked days", icon: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M9 16l2 2 4-4",
 			value: k.marked_days ?? 0,
 			hint: "attendance marked",
 			color: "#0f766e",
 		},
 		{
-			label: "Requests (month)",
+			label: "Requests (month)", icon: "M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11",
 			value: data.value?.manual_requests?.remaining ?? 0,
 			hint: `${data.value?.manual_requests?.used ?? 0} used of ${data.value?.manual_requests?.limit ?? 0}`,
 			color: "#b45309",
 			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
 		},
 		{
-			label: "Requests (till date)",
+			label: "Requests (till date)", icon: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2",
 			value: data.value?.manual_requests?.total_all_time ?? 0,
 			hint: "all time",
 			color: "#7c3aed",
 			action: () => openList("Manual Attendance CheckIn Request", { employee: emp }), href: listUrl("Manual Attendance CheckIn Request", { employee: emp }),
 		},
 		{
-			label: "Overtime rejected",
+			label: "Overtime rejected", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M4.9 4.9l14.2 14.2",
 			value: `${data.value?.overtime?.not_justified_minutes ?? 0}m`,
 			hint: "not justified this month",
 			color: "#b91c1c",
 		},
 		{
-			label: "Overtime minutes",
+			label: "Overtime minutes", icon: "M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2",
 			value: `${data.value?.overtime?.total_minutes ?? 0}m`,
 			hint: "this month",
 			color: "#0369a1",

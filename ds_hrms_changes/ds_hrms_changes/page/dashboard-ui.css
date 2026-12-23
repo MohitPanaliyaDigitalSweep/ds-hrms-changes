@@ -2158,3 +2158,15 @@ input[type="date"],
 		justify-content: center;
 	}
 }
+
+/* Small icons before KPI labels */
+.dsd-kpi-label {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+}
+.dsd-kpi-icon {
+	width: 12px;
+	height: 12px;
+	flex: 0 0 auto;
+}
