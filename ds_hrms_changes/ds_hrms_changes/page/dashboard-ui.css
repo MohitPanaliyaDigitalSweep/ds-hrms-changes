@@ -1314,3 +1314,35 @@ input[type="date"],
 	background: #2563eb;
 	color: #fff;
 }
+
+/* Icon-only button (e.g. refresh) */
+.dsd-btn-icon {
+	width: 32px;
+	padding: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+.dsd-btn-icon svg {
+	display: block;
+}
+
+/* Separator line after each section / card title */
+.dsd-detail-title,
+.dsd-panel-title,
+.dsd-section-title {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+.dsd-detail-title::after,
+.dsd-panel-title::after,
+.dsd-with-rule::after {
+	content: "";
+	flex: 1;
+	height: 1px;
+	background: var(--outline-gray-3, #e5e7eb);
+}
+.dsd-with-rule {
+	margin: 0 0 0.6rem;
+}

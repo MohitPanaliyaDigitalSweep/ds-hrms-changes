@@ -38,7 +38,24 @@
 						<button class="dsd-btn dsd-btn-ghost" style="width: 100%" @click="pickMonth('0')">All months</button>
 					</div>
 				</div>
-				<button class="dsd-btn" :disabled="loading" @click="load">{{ loading ? "Refreshing…" : "Refresh" }}</button>
+				<button
+					class="dsd-btn dsd-btn-icon"
+					:disabled="loading"
+					title="Refresh"
+					aria-label="Refresh"
+					@click="load"
+				>
+					<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+						<path
+							d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89M13.5 2v3.5H10"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.5"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						/>
+					</svg>
+				</button>
 			</div>
 		</header>
 
@@ -111,6 +128,7 @@
 			</section>
 
 			<!-- Employee details -->
+			<h2 class="dsd-section-title dsd-with-rule">Employee details</h2>
 			<section class="dsd-detail-grid">
 				<div class="dsd-detail-group">
 					<h4 class="dsd-detail-title">Contact & Personal</h4>
@@ -139,17 +157,6 @@
 						<span class="dsd-detail-label">{{ row.label }}</span>
 						<span class="dsd-detail-value">{{ row.value }}</span>
 					</div>
-					<div class="dsd-detail-row">
-						<span class="dsd-detail-label">Documents</span>
-						<span
-							class="dsd-detail-value clickable"
-							style="cursor: pointer"
-							title="Open employee documents"
-							@click="openDoc('Employee', data.profile.name)"
-						>
-							{{ documentSummary.present }} / {{ documentSummary.required }} attached
-						</span>
-					</div>
 				</div>
 				<div class="dsd-detail-group">
 					<h4 class="dsd-detail-title">Family Background</h4>
@@ -167,6 +174,17 @@
 				</div>
 				<div class="dsd-detail-group">
 					<h4 class="dsd-detail-title">Documents</h4>
+					<div class="dsd-detail-row">
+						<span class="dsd-detail-label">Attached</span>
+						<span
+							class="dsd-detail-value"
+							style="cursor: pointer"
+							title="Open employee documents"
+							@click="openDoc('Employee', data.profile.name)"
+						>
+							{{ documentSummary.present }} / {{ documentSummary.required }}
+						</span>
+					</div>
 					<div v-if="documentRows.length">
 						<div
 							v-for="row in documentRows"
