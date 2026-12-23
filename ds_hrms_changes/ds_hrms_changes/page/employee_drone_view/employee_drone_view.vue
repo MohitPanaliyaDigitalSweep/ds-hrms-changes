@@ -367,7 +367,7 @@
 			</div>
 
 			<!-- Calendar -->
-			<section class="dsd-section">
+			<section class="dsd-section dsd-calendar-section">
 				<div class="dsd-section-head">
 					<h2 class="dsd-section-title">Attendance calendar</h2>
 					<div class="dsd-legend">

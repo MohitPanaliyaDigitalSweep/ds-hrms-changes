@@ -1766,7 +1766,8 @@ input[type="date"],
 	align-items: center;
 	flex-wrap: wrap;
 	gap: 0.5rem;
-	margin-bottom: 1.25rem;
+	margin-top: -0.45rem;
+	margin-bottom: 1.6rem;
 }
 .dsd-quick-label {
 	font-size: 11px;
@@ -1805,7 +1806,8 @@ input[type="date"],
 	align-items: center;
 	flex-wrap: wrap;
 	gap: 0.5rem;
-	margin-bottom: 1.25rem;
+	margin-top: -0.45rem;
+	margin-bottom: 1.6rem;
 }
 .dsd-quick-label {
 	font-size: 11px;
@@ -1878,4 +1880,9 @@ input[type="date"],
 	color: var(--ink-gray-8, #1f2937);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
+}
+
+/* Breathing room above the attendance calendar */
+.dsd-calendar-section {
+	margin-top: 1.4rem;
 }
