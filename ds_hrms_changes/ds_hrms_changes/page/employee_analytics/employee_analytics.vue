@@ -717,7 +717,7 @@ const recordLinks = computed(() => {
 	const emp = data.value?.profile?.name;
 	if (!emp) return [];
 	return [
-		{ label: "Employee Check-ins", href: listUrl("Employee Checkin", { employee: emp }), title: "Your check-in / check-out logs" },
+		{ label: "Employee Check-Ins", href: listUrl("Employee Checkin", { employee: emp }), title: "Your check-in / check-out logs" },
 		{ label: "Leave Applications", href: listUrl("Leave Application", { employee: emp }), title: "Apply or review leave" },
 		{ label: "Salary Slips", href: listUrl("Salary Slip", { employee: emp }), title: "Your salary slips" },
 		{ label: "Manual Attendance Requests", href: listUrl("Manual Attendance CheckIn Request", { employee: emp }), title: "Create or track manual attendance requests" },
