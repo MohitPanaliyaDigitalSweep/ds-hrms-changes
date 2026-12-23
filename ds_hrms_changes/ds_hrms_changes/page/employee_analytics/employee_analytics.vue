@@ -142,7 +142,7 @@
 						:aria-selected="pageTab === 'analytics'"
 						@click="pageTab = 'analytics'"
 					>
-						Analytics
+						Analytics Overview
 					</button>
 					<button
 						class="dsd-tab"

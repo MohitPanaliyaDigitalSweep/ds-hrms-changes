@@ -2001,6 +2001,7 @@ input[type="date"],
 
 /* Page tabs: Analytics / Employee details */
 .dsd-page-tabs {
+	margin-top: 1.35rem;
 	margin-bottom: 1.1rem;
 	border-bottom: 1px solid var(--outline-gray-3, #e5e7eb);
 }
