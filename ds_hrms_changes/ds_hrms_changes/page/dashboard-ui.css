@@ -1875,10 +1875,10 @@ input[type="date"],
 
 /* Breathing room above the attendance calendar */
 .dsd-calendar-section {
-	margin-top: 1.4rem;
+	margin-top: 2rem;
 }
 
 /* Breathing room above the KPI section */
 .dsd-kpi-groups {
-	margin-top: 1rem;
+	margin-top: 1.75rem;
 }
