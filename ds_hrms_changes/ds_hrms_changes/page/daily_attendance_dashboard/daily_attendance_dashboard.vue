@@ -112,6 +112,10 @@
 				<section class="dd-panel dd-timesheet">
 					<div class="dd-panel-head">
 						<h3>Weekly Timesheet</h3>
+						<div class="dd-view-toggle" role="tablist" aria-label="Weekly view">
+							<button :class="{ active: weekView === 'table' }" @click="weekView = 'table'">Table</button>
+							<button :class="{ active: weekView === 'bars' }" @click="weekView = 'bars'">Bars</button>
+						</div>
 						<div class="dd-week-nav">
 							<button v-if="!weekOffset" class="dd-reset-link" @click="stepWeek(-weekOffset)">This week</button>
 							<button class="dd-plain-arrow" title="Previous week" @click="stepWeek(-1)">‹</button>
@@ -128,7 +132,19 @@
 							<i :style="{ width: weekPct + '%' }"></i>
 						</div>
 					</div>
-					<table class="dd-table">
+					<div v-if="weekView === 'bars'" class="dd-week-bars">
+						<div
+							v-for="bar in weekBars"
+							:key="bar.date"
+							class="dd-week-bar-col"
+							:title="bar.title"
+						>
+							<b class="dd-week-bar-val">{{ bar.worked_mins ? workedLabel(bar.worked_mins) : "" }}</b>
+							<div class="dd-week-bar-track"><i :style="{ height: bar.pct + '%' }"></i></div>
+							<span>{{ dayName(bar.date) }}</span>
+						</div>
+					</div>
+					<table v-else class="dd-table">
 						<thead>
 							<tr>
 								<th>Day</th>
@@ -237,6 +253,7 @@ const loading = ref(false);
 const error = ref("");
 const activeTab = ref("overview");
 const weekOffset = ref(0);
+const weekView = ref("table");
 const monthOffset = ref(0);
 function readEmployeeId() {
 	return (
@@ -785,6 +802,71 @@ onMounted(() => {
 	box-shadow: none;
 }
 .dd-plain-arrow:hover { color: #1d4ed8; background: transparent; }
+.dd-view-toggle {
+	display: inline-flex;
+	border: 1px solid #bfdbfe;
+	border-radius: 8px;
+	overflow: hidden;
+	background: #f8fbff;
+}
+.dd-view-toggle button {
+	border: 0;
+	background: transparent;
+	color: #475569;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1;
+	padding: 6px 12px;
+	cursor: pointer;
+}
+.dd-view-toggle button.active { background: #2563eb; color: #fff; }
+.dd-week-bars {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 10px;
+	align-items: end;
+	height: 190px;
+	padding: 0.25rem 0.25rem 0;
+}
+.dd-week-bar-col {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	height: 100%;
+	gap: 6px;
+	min-width: 0;
+}
+.dd-week-bar-val {
+	font-size: 10px;
+	color: #2563eb;
+	white-space: nowrap;
+	min-height: 13px;
+	font-variant-numeric: tabular-nums;
+}
+.dd-week-bar-track {
+	flex: 1;
+	width: 100%;
+	max-width: 44px;
+	display: flex;
+	align-items: flex-end;
+	border-radius: 8px 8px 0 0;
+	background: #eff6ff;
+	overflow: hidden;
+}
+.dd-week-bar-track i {
+	display: block;
+	width: 100%;
+	min-height: 3px;
+	border-radius: 8px 8px 0 0;
+	background: linear-gradient(180deg, #38bdf8, #2563eb);
+	transition: height 250ms ease;
+}
+.dd-week-bar-col:hover .dd-week-bar-track i { background: linear-gradient(180deg, #60a5fa, #1d4ed8); }
+.dd-week-bar-col > span { font-size: 10px; font-weight: 600; color: #64748b; }
+@media (max-width: 768px) {
+	.dd-week-bars { gap: 5px; height: 150px; }
+	.dd-week-bar-val { display: none; }
+}
 
 /* Full-year monthly trend bar chart */
 .dd-year-chart { padding: 1.25rem; }
