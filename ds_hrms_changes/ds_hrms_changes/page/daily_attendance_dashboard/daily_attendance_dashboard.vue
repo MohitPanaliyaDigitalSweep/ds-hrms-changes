@@ -114,11 +114,9 @@
 						<h3>Weekly Timesheet</h3>
 						<div class="dd-week-nav">
 							<button v-if="weekOffset" class="dd-reset-link" @click="stepWeek(-weekOffset)">This week</button>
+							<button class="dd-plain-arrow" title="Previous week" @click="stepWeek(-1)">‹</button>
 							<span class="dd-week-label">{{ weekRange }}</span>
-							<div class="dd-week-arrows">
-								<button class="dd-nav-btn" title="Previous week" @click="stepWeek(-1)">‹</button>
-								<button class="dd-nav-btn" title="Next week" @click="stepWeek(1)">›</button>
-							</div>
+							<button class="dd-plain-arrow" title="Next week" @click="stepWeek(1)">›</button>
 						</div>
 					</div>
 					<div class="dd-progress-wrap">
@@ -173,11 +171,9 @@
 					<h3>Monthly Overview</h3>
 					<div class="dd-week-nav">
 						<button v-if="monthOffset" class="dd-reset-link" @click="stepMonth(-monthOffset)">This month</button>
+						<button class="dd-plain-arrow" title="Previous month" @click="stepMonth(-1)">‹</button>
 						<span class="dd-week-label">{{ data.month.label }}</span>
-						<div class="dd-week-arrows">
-							<button class="dd-nav-btn" title="Previous month" @click="stepMonth(-1)">‹</button>
-							<button class="dd-nav-btn" title="Next month" @click="stepMonth(1)">›</button>
-						</div>
+						<button class="dd-plain-arrow" title="Next month" @click="stepMonth(1)">›</button>
 					</div>
 				</div>
 					<div class="dd-cal-weekdays">
@@ -775,19 +771,18 @@ onMounted(() => {
 	color: #334155;
 	white-space: nowrap;
 }
-.dd-week-arrows { display: inline-flex; gap: 5px; margin-left: 3px; align-items: center; }
-.dd-week-arrows .dd-nav-btn {
-	width: 26px;
-	height: 26px;
-	border: 1px solid #93c5fd;
-	border-radius: 7px;
-	background: linear-gradient(180deg, #ffffff, #dbeafe);
-	color: #1d4ed8;
-	font-size: 16px;
+.dd-plain-arrow {
+	border: 0;
+	background: transparent;
+	color: #2563eb;
+	font-size: 20px;
 	font-weight: 700;
 	line-height: 1;
-	box-shadow: 0 2px 5px rgb(37 99 235 / 14%);
+	padding: 2px 5px;
+	cursor: pointer;
+	box-shadow: none;
 }
+.dd-plain-arrow:hover { color: #1d4ed8; background: transparent; }
 
 /* Full-year monthly trend bar chart */
 .dd-year-chart { padding: 1.25rem; }
