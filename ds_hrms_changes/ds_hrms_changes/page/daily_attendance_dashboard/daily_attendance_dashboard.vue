@@ -112,15 +112,17 @@
 
 				<section class="dd-panel dd-timesheet">
 					<div class="dd-panel-head">
-						<div class="dd-nav-group">
-							<button class="dd-nav-btn" title="Previous week" @click="stepWeek(-1)">‹</button>
-							<h3>Weekly Timesheet</h3>
-							<button class="dd-nav-btn" title="Next week" @click="stepWeek(1)">›</button>
+						<h3>Weekly Timesheet</h3>
+						<div class="dd-week-nav">
+							<span>
+								{{ weekRange }}
+								<button v-if="weekOffset" class="dd-reset-link" @click="stepWeek(-weekOffset)">This week</button>
+							</span>
+							<div class="dd-nav-group">
+								<button class="dd-nav-btn" title="Previous week" @click="stepWeek(-1)">‹</button>
+								<button class="dd-nav-btn" title="Next week" @click="stepWeek(1)">›</button>
+							</div>
 						</div>
-						<span>
-							{{ weekRange }}
-							<button v-if="weekOffset" class="dd-reset-link" @click="stepWeek(-weekOffset)">This week</button>
-						</span>
 					</div>
 					<div class="dd-progress-wrap">
 						<div class="dd-progress-labels">
@@ -179,7 +181,7 @@
 								title="Pick year and month"
 								@click="openCalPicker"
 							>
-								{{ data.month.label }} <span>▾</span>
+								◫ {{ data.month.label }} <span>▾</span>
 							</button>
 							<button class="dd-nav-btn" title="Next month" @click="stepMonth(1)">›</button>
 						</div>
@@ -750,7 +752,13 @@ onMounted(() => {
 .dd-cell-st-half { background: #fef3c7; color: #92400e; }
 .dd-cell-st-absent { background: #fee2e2; color: #991b1b; }
 .dd-cell-st-none { background: #f1f5f9; color: #64748b; }
-.dd-cell-today { outline: 2px solid #2563eb; outline-offset: -2px; }
+.dd-cell-today {
+	outline: none;
+	border: 1.5px solid #2563eb;
+	background: #dbeafe !important;
+	color: #1d4ed8 !important;
+	font-weight: 700;
+}
 .dd-cal-flag {
 	position: absolute;
 	width: 6px;
@@ -943,10 +951,11 @@ onMounted(() => {
 	margin-left: 6px;
 }
 .dd-cal-title {
-	border: 0;
-	background: transparent;
-	padding: 2px 4px;
-	font-size: 14px;
+	border: 1px solid #dbeafe;
+	border-radius: 8px;
+	background: #eff6ff;
+	padding: 4px 10px;
+	font-size: 11px;
 	font-weight: 700;
 	color: #1e3a8a;
 	cursor: pointer;
@@ -954,42 +963,58 @@ onMounted(() => {
 	align-items: center;
 	gap: 6px;
 	white-space: nowrap;
+	transition: border-color 120ms ease, background 120ms ease;
 }
-.dd-cal-title:hover { color: #2563eb; }
-.dd-cal-title span { font-size: 10px; color: #3b82f6; }
+.dd-cal-title:hover { border-color: #93c5fd; background: #dbeafe; }
+.dd-cal-title span { font-size: 9px; color: #3b82f6; }
 .dd-cal-pop {
 	position: fixed;
 	z-index: 1050;
-	width: 228px;
+	width: 222px;
 	padding: 0.7rem;
 	border: 1px solid #dbeafe;
 	border-radius: 12px;
 	background: #fff;
-	box-shadow: 0 14px 36px rgb(15 23 42 / 16%);
+	box-shadow: 0 14px 36px rgb(37 99 235 / 14%);
 }
 .dd-cal-pop-head {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	margin-bottom: 0.55rem;
+	padding: 2px 4px 0.5rem;
+	margin-bottom: 0.45rem;
+	border-bottom: 1px solid #eff6ff;
 	font-size: 12px;
+	font-weight: 700;
 	color: #1e3a8a;
 }
 .dd-cal-pop-grid {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
-	gap: 4px;
+	gap: 5px;
 }
 .dd-cal-pop-month {
-	border: 1px solid transparent;
-	border-radius: 7px;
-	padding: 6px 0;
+	border: 1px solid #eff6ff;
+	border-radius: 8px;
+	padding: 7px 0;
 	font-size: 11px;
 	font-weight: 600;
 	background: #f8fbff;
 	color: #475569;
 	cursor: pointer;
-	transition: background 120ms ease, color 120ms ease;
+	transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-.dd-cal-pop-month:hover { background: #eff6ff; color: #1d4ed8; }
-.dd-cal-pop-month.active { background: #2563eb; color: #fff; }
+.dd-cal-pop-month:hover { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+.dd-cal-pop-month.active {
+	background: #dbeafe;
+	border-color: #93c5fd;
+	color: #1d4ed8;
+	font-weight: 700;
+}
+
+.dd-week-nav {
+	display: flex;
+	align-items: center;
+	gap: 0.7rem;
+}
+.dd-week-nav .dd-nav-group { gap: 3px; }
