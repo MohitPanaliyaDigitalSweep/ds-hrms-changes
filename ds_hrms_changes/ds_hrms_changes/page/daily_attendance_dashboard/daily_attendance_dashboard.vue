@@ -173,27 +173,17 @@
 					<div class="dd-panel-head dd-cal-head">
 						<div class="dd-nav-group">
 							<button class="dd-nav-btn" title="Previous month" @click="stepMonth(-1)">‹</button>
-							<h3>Monthly Overview</h3>
+							<button
+								ref="calTitleBtn"
+								class="dd-cal-title"
+								title="Pick year and month"
+								@click="openCalPicker"
+							>
+								{{ data.month.label }} <span>▾</span>
+							</button>
 							<button class="dd-nav-btn" title="Next month" @click="stepMonth(1)">›</button>
 						</div>
-						<div class="dd-cal-selects">
-							<select
-								class="dd-cal-select"
-								aria-label="Month"
-								:value="data.month.month"
-								@change="setMonth(data.month.year, Number($event.target.value))"
-							>
-								<option v-for="(name, idx) in monthNames" :key="name" :value="idx + 1">{{ name }}</option>
-							</select>
-							<select
-								class="dd-cal-select"
-								aria-label="Year"
-								:value="data.month.year"
-								@change="setMonth(Number($event.target.value), data.month.month)"
-							>
-								<option v-for="yr in yearOptions" :key="yr" :value="yr">{{ yr }}</option>
-							</select>
-						</div>
+						<button v-if="monthOffset" class="dd-reset-link" @click="stepMonth(-monthOffset)">This month</button>
 					</div>
 					<div class="dd-cal-weekdays">
 						<span v-for="(wd, i) in ['M', 'T', 'W', 'T', 'F', 'S', 'S']" :key="i">{{ wd }}</span>
@@ -270,6 +260,31 @@
 					</div>
 				</section>
 			</template>
+
+			<!-- Modern calendar picker popover -->
+			<div
+				v-if="calPickerOpen"
+				class="dd-cal-pop"
+				:style="{ top: calPos.top + 'px', left: calPos.left + 'px' }"
+				@click.stop
+			>
+				<div class="dd-cal-pop-head">
+					<button class="dd-nav-btn" title="Previous year" @click="stepPickerYear(-1)">‹</button>
+					<b>{{ calPickerYear }}</b>
+					<button class="dd-nav-btn" title="Next year" @click="stepPickerYear(1)">›</button>
+				</div>
+				<div class="dd-cal-pop-grid">
+					<button
+						v-for="(name, idx) in monthShortNames"
+						:key="name"
+						class="dd-cal-pop-month"
+						:class="{ active: calPickerYear === data.month.year && idx + 1 === data.month.month }"
+						@click="choosePickerMonth(idx + 1)"
+					>
+						{{ name }}
+					</button>
+				</div>
+			</div>
 		</template>
 	</div>
 </template>
@@ -282,7 +297,11 @@ const data = ref(null);
 const activeTab = ref("overview");
 const weekOffset = ref(0);
 const monthOffset = ref(0);
-const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthShortNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const calPickerOpen = ref(false);
+const calTitleBtn = ref(null);
+const calPickerYear = ref(new Date().getFullYear());
+const calPos = ref({ top: 0, left: 0 });
 const loading = ref(false);
 const error = ref("");
 
@@ -354,10 +373,32 @@ const weekRange = computed(() => {
 		: `${sd} ${monthShort(start)} – ${ed} ${monthShort(end)} ${ey}`;
 });
 
-const yearOptions = computed(() => {
-	const year = data.value?.month?.year || new Date().getFullYear();
-	return Array.from({ length: 7 }, (_, i) => year - 3 + i);
-});
+function openCalPicker() {
+	calPickerOpen.value = !calPickerOpen.value;
+	if (calPickerOpen.value) {
+		calPickerYear.value = data.value?.month?.year || new Date().getFullYear();
+		const rect = calTitleBtn.value?.getBoundingClientRect();
+		if (rect) {
+			calPos.value = {
+				top: Math.round(rect.bottom + 6),
+				left: Math.round(Math.max(8, Math.min(rect.left, window.innerWidth - 236))),
+			};
+		}
+	}
+}
+function stepPickerYear(delta) {
+	calPickerYear.value += delta;
+}
+function choosePickerMonth(month) {
+	setMonth(calPickerYear.value, month);
+	calPickerOpen.value = false;
+}
+function closeCalPickerOnOutside(event) {
+	if (!calPickerOpen.value) return;
+	const pop = event.target?.closest?.(".dd-cal-pop");
+	const btn = event.target?.closest?.(".dd-cal-title");
+	if (!pop && !btn) calPickerOpen.value = false;
+}
 
 function stepWeek(delta) {
 	weekOffset.value += delta;
@@ -465,6 +506,10 @@ onMounted(() => {
 	load();
 	window.addEventListener("popstate", load);
 	window.addEventListener("hashchange", load);
+	window.addEventListener("click", closeCalPickerOnOutside);
+	window.addEventListener("keydown", (e) => {
+		if (e.key === "Escape") calPickerOpen.value = false;
+	});
 });
 </script>
 
@@ -897,15 +942,54 @@ onMounted(() => {
 	cursor: pointer;
 	margin-left: 6px;
 }
-.dd-cal-selects { display: flex; align-items: center; gap: 5px; }
-.dd-cal-select {
-	height: 24px;
-	border: 1px solid #dbeafe;
-	border-radius: 6px;
-	background: #eff6ff;
+.dd-cal-title {
+	border: 0;
+	background: transparent;
+	padding: 2px 4px;
+	font-size: 14px;
+	font-weight: 700;
 	color: #1e3a8a;
-	font-size: 10px;
-	font-weight: 600;
-	padding: 0 4px;
 	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	white-space: nowrap;
 }
+.dd-cal-title:hover { color: #2563eb; }
+.dd-cal-title span { font-size: 10px; color: #3b82f6; }
+.dd-cal-pop {
+	position: fixed;
+	z-index: 1050;
+	width: 228px;
+	padding: 0.7rem;
+	border: 1px solid #dbeafe;
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 14px 36px rgb(15 23 42 / 16%);
+}
+.dd-cal-pop-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 0.55rem;
+	font-size: 12px;
+	color: #1e3a8a;
+}
+.dd-cal-pop-grid {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 4px;
+}
+.dd-cal-pop-month {
+	border: 1px solid transparent;
+	border-radius: 7px;
+	padding: 6px 0;
+	font-size: 11px;
+	font-weight: 600;
+	background: #f8fbff;
+	color: #475569;
+	cursor: pointer;
+	transition: background 120ms ease, color 120ms ease;
+}
+.dd-cal-pop-month:hover { background: #eff6ff; color: #1d4ed8; }
+.dd-cal-pop-month.active { background: #2563eb; color: #fff; }
