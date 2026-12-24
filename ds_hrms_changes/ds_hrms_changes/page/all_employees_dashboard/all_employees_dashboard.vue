@@ -251,18 +251,6 @@
 									<b class="ae-emp-name" :title="emp.employee_name">{{ shortName(emp.employee_name) }}</b>
 									<span class="dsd-badge" :class="statusBadgeClass(emp.attendance_status)">{{ emp.attendance_status }}</span>
 								</div>
-								<div class="ae-emp-meta">
-									<span class="ae-emp-dept">{{ emp.department || "—" }}</span>
-									<button
-										v-if="emp.shift"
-										type="button"
-										class="ae-emp-shift"
-										:title="`Open Daily Attendance Dashboard for ${emp.employee_name}`"
-										@click.stop="openDaily(emp.name)"
-									>
-										{{ emp.shift }}
-									</button>
-								</div>
 							</div>
 						</div>
 
