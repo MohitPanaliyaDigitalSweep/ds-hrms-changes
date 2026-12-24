@@ -692,8 +692,26 @@ const timelineChart = computed(() => {
 		.sort((a, b) => a.first - b.first);
 });
 
+function avgTimeOf(values) {
+	const secs = (values || [])
+		.filter(Boolean)
+		.map((v) => {
+			const d = new Date(String(v).replace(" ", "T"));
+			return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+		})
+		.filter((n) => !isNaN(n));
+	if (!secs.length) return "—";
+	const avg = Math.round(secs.reduce((a, b) => a + b, 0) / secs.length);
+	return `${String(Math.floor(avg / 60)).padStart(2, "0")}:${String(avg % 60).padStart(2, "0")}`;
+}
+
 const dailyKpis = computed(() => {
 	const k = data.value?.kpis || {};
+	const rows = data.value?.employees || [];
+	const checkedInToday = rows.filter((r) => r.first_check_in || r.check_in).length;
+	const avgInToday = avgTimeOf(rows.map((r) => r.first_check_in || r.check_in));
+	const avgOutToday = avgTimeOf(rows.map((r) => r.last_check_out));
+	const totalPending = (k.pending_manual_requests || 0) + (k.pending_leave_requests || 0) + (k.pending_overtime_requests || 0);
 	return [
 		{
 			title: "Attendance",
@@ -701,6 +719,7 @@ const dailyKpis = computed(() => {
 				{ label: "Present today", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M8.5 12.5l2.5 2.5 5-5", value: k.present ?? 0, hint: "live check-ins + WFH", color: "#0f9d58", action: () => focusOn("Present") },
 				{ label: "Absent", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M15 9l-6 6M9 9l6 6", value: k.absent ?? 0, hint: "marked", color: "#dc2626", action: () => focusOn("Absent") },
 				{ label: "Not marked", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01", value: k.not_marked ?? 0, hint: "no punch yet (live)", color: "#6b7280", action: () => focusOn("Not Marked") },
+				{ label: "Checked in today", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M8.5 12.5l2.5 2.5 5-5", value: checkedInToday, hint: "live punches today", color: "#0891b2" },
 			],
 		},
 		{
@@ -709,6 +728,7 @@ const dailyKpis = computed(() => {
 				{ label: "On leave", icon: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2", value: k.on_leave ?? 0, hint: "today", color: "#2563eb", action: () => focusOn("On Leave") },
 				{ label: "Half day", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 2v20", value: k.half_day ?? 0, hint: "marked", color: "#b7791f", action: () => focusOn("Half Day") },
 				{ label: "Leave requests pending", icon: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 18v-6M9 15l3 3 3-3", value: k.pending_leave_requests ?? 0, hint: "awaiting approval", color: "#2563eb", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Open" }) },
+				{ label: "On leave next 7 days", icon: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M12 12v6M15 15l-3 3-3-3", value: k.on_leave_next_week ?? 0, hint: "approved applications", color: "#0891b2", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Approved" }) },
 			],
 		},
 		{
@@ -716,6 +736,8 @@ const dailyKpis = computed(() => {
 			items: [
 				{ label: "Late entries", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2", value: k.late_entries ?? 0, hint: "first punch vs shift start (live)", color: "#b45309", action: () => window.frappe?.set_route("List", "Employee Checkin", { log_type: "IN" }) },
 				{ label: "Early exits", icon: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9", value: k.early_exits ?? 0, hint: "attendance flags", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Employee Checkin", { log_type: "OUT" }) },
+				{ label: "Avg check-in today", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2M8.5 12.5l2.5 2.5 5-5", value: avgInToday, hint: "average first punch", color: "#0f766e" },
+				{ label: "Avg check-out today", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M16 18l-4-4-4 4M12 9v7", value: avgOutToday, hint: "average last punch", color: "#2563eb" },
 			],
 		},
 		{
@@ -723,6 +745,8 @@ const dailyKpis = computed(() => {
 			items: [
 				{ label: "Manual requests pending", icon: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2", value: k.pending_manual_requests ?? 0, hint: "awaiting approval", color: "#b45309", action: () => window.frappe?.set_route("List", "Manual Attendance CheckIn Request", { status: "Pending" }) },
 				{ label: "Overtime requests pending", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2", value: k.pending_overtime_requests ?? 0, hint: "awaiting HR decision", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Overtime Request", { hr_decision: "Pending" }) },
+				{ label: "Total pending requests", icon: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2", value: totalPending, hint: "manual + leave + overtime", color: "#dc2626" },
+				{ label: "Overtime requests (total)", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2", value: k.overtime_requests_total ?? 0, hint: "all requests", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Overtime Request") },
 			],
 		},
 	];
