@@ -411,12 +411,17 @@ const overallKpis = computed(() => {
 	const rows = data.value?.employees || [];
 	const totalBalance = Math.round(rows.reduce((sum, r) => sum + (r.leave?.total || 0), 0) * 10) / 10;
 	const withAllocation = rows.filter((r) => (r.leave?.total || 0) > 0).length;
+	const withShift = rows.filter((r) => r.shift).length;
+	const designations = new Set(rows.map((r) => r.designation).filter(Boolean)).size;
+	const leaveTypes = new Set(rows.flatMap((r) => Object.keys(r.leave?.by_type || {}))).size;
 	return [
 		{
 			title: "Workforce",
 			items: [
 				{ label: "Employees", value: k.total_employees ?? 0, hint: "active employees", color: "#374151", action: () => (department.value = "", focusStatus.value = "") },
 				{ label: "Departments", value: k.departments ?? 0, hint: "with active employees", color: "#1d4ed8", action: () => window.frappe?.set_route("List", "Department") },
+				{ label: "With shift assigned", value: withShift, hint: "employees on a shift", color: "#0891b2" },
+				{ label: "Designations", value: designations, hint: "distinct roles", color: "#7c3aed" },
 			],
 		},
 		{
@@ -428,6 +433,17 @@ const overallKpis = computed(() => {
 				{ label: "Leave allocated", value: k.total_leave_allocated ?? 0, hint: "days across the team", color: "#2563eb" },
 				{ label: "Leave taken", value: k.total_leave_taken ?? 0, hint: "days used (overall)", color: "#b45309" },
 				{ label: "On leave next 7 days", value: k.on_leave_next_week ?? 0, hint: "approved applications", color: "#0891b2", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Approved" }) },
+				{ label: "Leave types", value: leaveTypes, hint: "types with balances", color: "#374151" },
+			],
+		},
+		{
+			title: "Activity (overall)",
+			items: [
+				{ label: "Attendance marked this month", value: k.attendance_marked_month ?? 0, hint: "records this month", color: "#0f9d58", action: () => window.frappe?.set_route("List", "Attendance") },
+				{ label: "Present days this month", value: k.present_days_month ?? 0, hint: "present / WFH / half day", color: "#0f9d58", action: () => window.frappe?.set_route("List", "Attendance", { status: "Present" }) },
+				{ label: "Approved leave applications", value: k.approved_leave_applications ?? 0, hint: "all time", color: "#2563eb", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Approved" }) },
+				{ label: "Overtime requests", value: k.overtime_requests_total ?? 0, hint: "all requests", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Overtime Request") },
+				{ label: "Manual attendance requests", value: k.manual_requests_total ?? 0, hint: "all requests", color: "#b45309", action: () => window.frappe?.set_route("List", "Manual Attendance CheckIn Request") },
 			],
 		},
 	];

@@ -519,6 +519,24 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 		"pending_manual_requests": frappe.db.count(DOCTYPE, {"status": "Pending"}),
 		"pending_leave_requests": frappe.db.count("Leave Application", {"status": "Open"}),
 		"pending_overtime_requests": frappe.db.count("Overtime Request", {"hr_decision": "Pending"}),
+		"attendance_marked_month": frappe.db.count(
+			"Attendance",
+			[
+				["docstatus", "=", 1],
+				["attendance_date", "between", [str(getdate(date).replace(day=1)), date]],
+			],
+		),
+		"present_days_month": frappe.db.count(
+			"Attendance",
+			[
+				["docstatus", "=", 1],
+				["attendance_date", "between", [str(getdate(date).replace(day=1)), date]],
+				["status", "in", ["Present", "Work From Home", "Half Day"]],
+			],
+		),
+		"approved_leave_applications": frappe.db.count("Leave Application", {"status": "Approved"}),
+		"overtime_requests_total": frappe.db.count("Overtime Request"),
+		"manual_requests_total": frappe.db.count(DOCTYPE),
 	}
 
 	return {
