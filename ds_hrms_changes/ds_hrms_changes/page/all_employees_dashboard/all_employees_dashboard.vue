@@ -554,7 +554,6 @@ const overallKpis = computed(() => {
 	const k = data.value?.kpis || {};
 	const rows = data.value?.employees || [];
 	const totalBalance = Math.round(rows.reduce((sum, r) => sum + (r.leave?.total || 0), 0) * 10) / 10;
-	const withAllocation = rows.filter((r) => (r.leave?.total || 0) > 0).length;
 	return [
 		{
 			title: "Workforce",
@@ -566,12 +565,8 @@ const overallKpis = computed(() => {
 		{
 			title: "Leave",
 			items: [
-				{ label: "With leave allocation", icon: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8", value: withAllocation, hint: "employees having a balance", color: "#0f766e" },
 				{ label: "Total leave balance", icon: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2", value: totalBalance, hint: "days across the team", color: "#2563eb" },
 				{ label: "Avg leave balance", icon: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M12 12v6M9.5 15.5h5", value: k.avg_leave_balance ?? 0, hint: "days per employee", color: "#0f766e", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Approved" }) },
-				{ label: "Leave allocated", icon: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M9 16l2 2 4-4", value: k.total_leave_allocated ?? 0, hint: "days across the team", color: "#2563eb" },
-				{ label: "Leave taken", icon: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M8 15h8", value: k.total_leave_taken ?? 0, hint: "days used (overall)", color: "#b45309" },
-				{ label: "On leave next 7 days", icon: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M12 12v6M15 15l-3 3-3-3", value: k.on_leave_next_week ?? 0, hint: "approved applications", color: "#0891b2", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Approved" }) },
 			],
 		},
 		{
@@ -579,8 +574,6 @@ const overallKpis = computed(() => {
 			items: [
 				{ label: "Late entries (this month)", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2", value: k.late_entries_month ?? 0, hint: "attendance records", color: "#b45309", action: () => window.frappe?.set_route("List", "Attendance", { late_entry: 1 }) },
 				{ label: "Early exits (this month)", icon: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9", value: k.early_exits_month ?? 0, hint: "attendance records", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Attendance", { early_exit: 1 }) },
-				{ label: "Avg check-in (this month)", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2M8.5 12.5l2.5 2.5 5-5", value: k.avg_in_time_month || "—", hint: "average in time", color: "#0f766e" },
-				{ label: "Avg check-out (this month)", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M16 18l-4-4-4 4M12 9v7", value: k.avg_out_time_month || "—", hint: "average out time", color: "#2563eb" },
 			],
 		},
 		{
