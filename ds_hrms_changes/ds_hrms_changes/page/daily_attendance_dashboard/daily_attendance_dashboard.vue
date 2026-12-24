@@ -102,7 +102,7 @@
 								{{
 									pair.in_time && pair.out_time
 										? workedLabel(pair.worked_mins) + " worked"
-										: pair.in_time ? "Awaiting checkout" : "No check-in"
+										: pair.in_time ? "Pending checkout" : "No check-in"
 								}}
 							</div>
 						</div>

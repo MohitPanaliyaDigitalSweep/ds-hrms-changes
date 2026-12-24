@@ -151,10 +151,13 @@ def _checkins_by_employee(date: str) -> dict[str, dict]:
 					row["pairs"].append({"in_time": str(last_in), "out_time": ts, "worked_mins": duration})
 					last_in = None
 				last_out = moment
-		# First check-in and last checkout are the earliest IN and latest OUT
-		# punches of the day (the same punches shown in Today's Timeline).
-		row["first_paired_in"] = row.get("first_in")
-		row["last_paired_out"] = row.get("last_out")
+		# First check-in is the IN of the first real session (a superseded IN
+		# followed by another IN before any OUT is not a session). Last checkout
+		# is the latest OUT punch, shown only when the employee checked in.
+		row["first_paired_in"] = (
+			row["pairs"][0]["in_time"] if row["pairs"] else row.get("first_in")
+		)
+		row["last_paired_out"] = row.get("last_out") if row.get("first_in") else None
 	return result
 
 
@@ -588,6 +591,11 @@ def get_employee_time_tracking(employee: str, date: str | None = None) -> dict:
 					pairs.append({"in_time": str(last_in), "out_time": ts, "worked_mins": duration})
 					last_in = None
 				last_out_seen = moment
+		# A check-in with no matching checkout is still a real punched session.
+		if last_in is not None:
+			pairs.append({"in_time": str(last_in), "out_time": None, "worked_mins": 0, "pending": True})
+		first_valid_in = pairs[0]["in_time"] if pairs else None
+		last_checkout = last_out if first_in else None
 		status = (
 			att.status if att
 			else ("Present" if first_in else (holidays.get(day_str) or ("On Leave" if day_str in leaves else "Not Marked")))
@@ -601,8 +609,8 @@ def get_employee_time_tracking(employee: str, date: str | None = None) -> dict:
 			"date": day_str,
 			"status": status,
 			"leave_type": (att.leave_type if att and att.leave_type else None),
-			"first_in": first_in,
-			"last_out": last_out,
+			"first_in": first_valid_in or first_in,
+			"last_out": last_checkout,
 			"worked_mins": worked_mins,
 			"sessions": sessions,
 			"out_mins": out_mins,
