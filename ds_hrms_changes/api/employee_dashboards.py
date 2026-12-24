@@ -401,7 +401,9 @@ def _leave_summary(employee: str, date: str) -> dict:
 
 
 @frappe.whitelist()
-def get_all_employees_dashboard(date: str | None = None) -> dict:
+def get_all_employees_dashboard(
+	date: str | None = None, sheet_month_offset: int | str = 0
+) -> dict:
 	"""All active employees with today's state and leave balances."""
 	_require_hr()
 	date = str(getdate(date or nowdate()))
@@ -501,7 +503,9 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 	# Monthly attendance sheet for the selected date's month: per employee,
 	# per day status (Present / Leave / Half Day / Absent / Holiday / Weekly
 	# Off / Not Marked), from Attendance + approved leave + live IN punches.
-	month_first = getdate(date).replace(day=1)
+	base_month = getdate(date)
+	sheet_index = (base_month.month - 1) + frappe.utils.cint(sheet_month_offset or 0)
+	month_first = getdate(f"{base_month.year + sheet_index // 12}-{sheet_index % 12 + 1:02d}-01")
 	month_last = calendar.monthrange(month_first.year, month_first.month)[1]
 	month_end = month_first.replace(day=month_last)
 	month_attendance = {

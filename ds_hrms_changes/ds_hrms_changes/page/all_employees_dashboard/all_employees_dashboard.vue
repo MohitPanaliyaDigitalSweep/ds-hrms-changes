@@ -166,8 +166,14 @@
 
 				<section class="dsd-section">
 					<div class="dsd-section-head">
-						<h2 class="dsd-section-title">Monthly Attendance Sheet · {{ attendanceSheet.label }}</h2>
+						<h2 class="dsd-section-title">Monthly Attendance Sheet</h2>
 						<span class="dsd-section-sub">present · leave · half day</span>
+						<div class="ae-sheet-nav">
+							<button v-if="!sheetOffset" class="ae-reset-link" @click="stepSheetMonth(-sheetOffset)">This month</button>
+							<button class="ae-plain-arrow" title="Previous month" @click="stepSheetMonth(-1)">‹</button>
+							<b>{{ attendanceSheet.label }}</b>
+							<button class="ae-plain-arrow" title="Next month" @click="stepSheetMonth(1)">›</button>
+						</div>
 					</div>
 					<div class="ae-sheet-wrap">
 						<table class="ae-sheet">
@@ -356,6 +362,7 @@ const activeTab = ref("daily");
 const search = ref("");
 const department = ref("");
 const focusStatus = ref("");
+const sheetOffset = ref(0);
 const designation = ref("");
 const data = ref(null);
 const loading = ref(false);
@@ -392,6 +399,11 @@ function listUrl(doctype, filters) {
 		.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(typeof v === "object" ? JSON.stringify(v) : v)}`)
 		.join("&");
 	return `/desk/${slug}${qs ? "?" + qs : ""}`;
+}
+
+function stepSheetMonth(delta) {
+	sheetOffset.value += delta;
+	load();
 }
 
 function openDepartment(name) {
@@ -638,7 +650,9 @@ async function load() {
 	loading.value = true;
 	error.value = "";
 	try {
-		data.value = await window.frappe.xcall(`${API}.get_all_employees_dashboard`);
+		data.value = await window.frappe.xcall(`${API}.get_all_employees_dashboard`, {
+			sheet_month_offset: sheetOffset.value,
+		});
 	} catch (e) {
 		error.value = e?.message || "Could not load the dashboard";
 		data.value = null;
@@ -795,6 +809,39 @@ onMounted(load);
 	margin-right: 5px;
 	border: 1px solid #e5e7eb;
 	vertical-align: -2px;
+}
+.ae-sheet-nav {
+	margin-left: auto;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	white-space: nowrap;
+}
+.ae-sheet-nav b {
+	font-size: 12px;
+	color: #1e3a8a;
+	white-space: nowrap;
+}
+.ae-plain-arrow {
+	border: 0;
+	background: transparent;
+	color: #2563eb;
+	font-size: 20px;
+	font-weight: 700;
+	line-height: 1;
+	padding: 2px 5px;
+	cursor: pointer;
+	box-shadow: none;
+}
+.ae-plain-arrow:hover { color: #1d4ed8; background: transparent; }
+.ae-reset-link {
+	border: 0;
+	background: transparent;
+	color: #2563eb;
+	font-size: 11px;
+	font-weight: 600;
+	cursor: pointer;
+	padding: 2px 4px;
 }
 @media (max-width: 768px) {
 	.ae {
