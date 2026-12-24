@@ -153,6 +153,34 @@
 					</div>
 					<div class="dsd-muted" style="margin-top: 4px">{{ leaveUtilisation }}% of allocated leave used</div>
 				</section>
+
+				<section class="dsd-panel">
+					<h3 class="dsd-panel-title">
+						Employees by designation <span class="dsd-panel-hint">click to view employees</span>
+					</h3>
+					<div class="dsd-donut-row">
+						<div class="dsd-donut" :style="{ background: designationDonutStyle }">
+							<div class="dsd-donut-hole">
+								<b>{{ designationTotal }}</b><span>employees</span>
+							</div>
+						</div>
+						<div class="dsd-mix-legend">
+							<a
+								v-for="part in designationRows"
+								:key="part.name"
+								href="#"
+								class="dsd-mix-row clickable"
+								:title="'View ' + part.name + ' employees'"
+								@click.prevent="openDesignation(part.name)"
+							>
+								<i :style="{ background: part.color }"></i>
+								<span>{{ part.name }}</span>
+								<span class="dsd-muted">{{ part.pct }}%</span>
+								<b>{{ part.count }}</b>
+							</a>
+						</div>
+					</div>
+				</section>
 			</div>
 
 			</template>
@@ -253,6 +281,9 @@
 						<span v-if="focusStatus" class="dsd-badge dsd-badge-blue" style="cursor: pointer" title="Clear filter" @click="focusStatus = ''">
 							{{ focusStatus }} ×
 						</span>
+						<span v-if="designation" class="dsd-badge dsd-badge-blue" style="cursor: pointer" title="Clear designation filter" @click="designation = ''">
+							{{ designation }} ×
+						</span>
 					</span>
 				</div>
 
@@ -319,6 +350,7 @@ const activeTab = ref("daily");
 const search = ref("");
 const department = ref("");
 const focusStatus = ref("");
+const designation = ref("");
 const data = ref(null);
 const loading = ref(false);
 const error = ref("");
@@ -339,6 +371,8 @@ const cardRows = computed(() => {
 	const term = search.value.trim().toLowerCase();
 	return filtered.value.filter((emp) => {
 		if (focusStatus.value && emp.attendance_status !== focusStatus.value) return false;
+		if (designation.value === "Unspecified" && emp.designation) return false;
+		if (designation.value && designation.value !== "Unspecified" && emp.designation !== designation.value) return false;
 		if (!term) return true;
 		return [emp.employee_name, emp.name, emp.department, emp.designation, emp.shift]
 			.some((v) => String(v || "").toLowerCase().includes(term));
@@ -352,6 +386,11 @@ function listUrl(doctype, filters) {
 		.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(typeof v === "object" ? JSON.stringify(v) : v)}`)
 		.join("&");
 	return `/desk/${slug}${qs ? "?" + qs : ""}`;
+}
+
+function openDesignation(name) {
+	designation.value = name;
+	activeTab.value = "employee";
 }
 
 function focusOn(status) {
@@ -399,6 +438,36 @@ const departmentRows = computed(() => {
 		.sort((a, b) => b.count - a.count);
 });
 
+const designationRows = computed(() => {
+	const counts = {};
+	(data.value?.employees || []).forEach((emp) => {
+		const name = emp.designation || "Unspecified";
+		counts[name] = (counts[name] || 0) + 1;
+	});
+	const palette = ["#6366f1", "#10b981", "#f59e0b", "#3b82f6", "#ef4444", "#8b5cf6", "#06b6d4", "#f97316"];
+	const entries = Object.entries(counts)
+		.map(([name, count]) => ({ name, count }))
+		.sort((a, b) => b.count - a.count);
+	const total = Math.max(1, entries.reduce((sum, e) => sum + e.count, 0));
+	return entries.map((e, i) => ({
+		...e,
+		color: palette[i % palette.length],
+		pct: Math.round((e.count / total) * 100),
+	}));
+});
+const designationTotal = computed(() => designationRows.value.reduce((sum, e) => sum + e.count, 0));
+const designationDonutStyle = computed(() => {
+	const total = designationTotal.value || 1;
+	let start = 0;
+	const parts = designationRows.value.map((part) => {
+		const end = start + (part.count / total) * 100;
+		const slice = `${part.color} ${start}% ${end}%`;
+		start = end;
+		return slice;
+	});
+	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
+});
+
 const leaveUtilisation = computed(() => {
 	const k = data.value?.kpis || {};
 	const allocated = k.total_leave_allocated || 0;
@@ -411,17 +480,12 @@ const overallKpis = computed(() => {
 	const rows = data.value?.employees || [];
 	const totalBalance = Math.round(rows.reduce((sum, r) => sum + (r.leave?.total || 0), 0) * 10) / 10;
 	const withAllocation = rows.filter((r) => (r.leave?.total || 0) > 0).length;
-	const withShift = rows.filter((r) => r.shift).length;
-	const designations = new Set(rows.map((r) => r.designation).filter(Boolean)).size;
-	const leaveTypes = new Set(rows.flatMap((r) => Object.keys(r.leave?.by_type || {}))).size;
 	return [
 		{
 			title: "Workforce",
 			items: [
 				{ label: "Employees", value: k.total_employees ?? 0, hint: "active employees", color: "#374151", action: () => (department.value = "", focusStatus.value = "") },
 				{ label: "Departments", value: k.departments ?? 0, hint: "with active employees", color: "#1d4ed8", action: () => window.frappe?.set_route("List", "Department") },
-				{ label: "With shift assigned", value: withShift, hint: "employees on a shift", color: "#0891b2" },
-				{ label: "Designations", value: designations, hint: "distinct roles", color: "#7c3aed" },
 			],
 		},
 		{
@@ -433,15 +497,11 @@ const overallKpis = computed(() => {
 				{ label: "Leave allocated", value: k.total_leave_allocated ?? 0, hint: "days across the team", color: "#2563eb" },
 				{ label: "Leave taken", value: k.total_leave_taken ?? 0, hint: "days used (overall)", color: "#b45309" },
 				{ label: "On leave next 7 days", value: k.on_leave_next_week ?? 0, hint: "approved applications", color: "#0891b2", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Approved" }) },
-				{ label: "Leave types", value: leaveTypes, hint: "types with balances", color: "#374151" },
 			],
 		},
 		{
 			title: "Activity (overall)",
 			items: [
-				{ label: "Attendance marked this month", value: k.attendance_marked_month ?? 0, hint: "records this month", color: "#0f9d58", action: () => window.frappe?.set_route("List", "Attendance") },
-				{ label: "Present days this month", value: k.present_days_month ?? 0, hint: "present / WFH / half day", color: "#0f9d58", action: () => window.frappe?.set_route("List", "Attendance", { status: "Present" }) },
-				{ label: "Approved leave applications", value: k.approved_leave_applications ?? 0, hint: "all time", color: "#2563eb", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Approved" }) },
 				{ label: "Overtime requests", value: k.overtime_requests_total ?? 0, hint: "all requests", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Overtime Request") },
 				{ label: "Manual attendance requests", value: k.manual_requests_total ?? 0, hint: "all requests", color: "#b45309", action: () => window.frappe?.set_route("List", "Manual Attendance CheckIn Request") },
 			],
