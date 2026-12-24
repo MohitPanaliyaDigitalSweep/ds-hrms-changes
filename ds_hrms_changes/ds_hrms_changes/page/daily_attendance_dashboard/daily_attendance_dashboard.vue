@@ -237,7 +237,18 @@ import { computed, onMounted, ref } from "vue";
 
 const API = "ds_hrms_changes.api.employee_dashboards";
 const data = ref(null);
+const loading = ref(false);
+const error = ref("");
 const activeTab = ref("overview");
+const weekOffset = ref(0);
+const monthOffset = ref(0);
+function readEmployeeId() {
+	return (
+		new URLSearchParams(window.location.search).get("employee") ||
+		window.localStorage.getItem("daily_employee")
+	);
+}
+const employeeId = ref(readEmployeeId());
 const yearTrend = computed(() => {
 	const series = data.value?.analytics?.year?.series || [];
 	const max = Math.max(1, ...series.map((s) => s.worked_mins || 0));
