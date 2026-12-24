@@ -436,7 +436,30 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 		logs = checkins.get(emp.name, {})
 		holiday = _holiday_for(emp.name, date)
 		leave_type = (att and att.leave_type) or leaves_today.get(emp.name)
-		status = att.status if att else ("On Leave" if leave_type else (holiday or "Not Marked"))
+		shift_name = (att and att.shift) or _shift_for(emp.name, date)
+		# Live marked state from Employee Checkin punches (biometric), so an
+		# employee who has punched in counts as Present even before the
+		# Attendance record is created/marked by the scheduler.
+		first_in = logs.get("first_in")
+		if att:
+			status = att.status
+		elif leave_type:
+			status = "On Leave"
+		elif first_in:
+			status = "Present"
+		else:
+			status = holiday or "Not Marked"
+		# Live late marking: first IN punch vs shift start + grace period.
+		shift_limit = _shift_start_limit(shift_name, date) if first_in else None
+		if first_in and shift_limit:
+			try:
+				late_entry = datetime.fromisoformat(first_in) > shift_limit
+			except ValueError:
+				late_entry = False
+		elif first_in:
+			late_entry = bool(att and frappe.utils.cint(att.late_entry))
+		else:
+			late_entry = False
 		rows.append(
 			{
 				**emp,
@@ -453,12 +476,27 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 				"worked_mins": logs.get("worked_mins", 0),
 				"out_mins": logs.get("out_mins", 0),
 				"sessions": logs.get("sessions", 0),
-				"late_entry": bool(att and frappe.utils.cint(att.late_entry)),
+				"late_entry": late_entry,
 				"early_exit": bool(att and frappe.utils.cint(att.early_exit)),
-				"shift": (att and att.shift) or _shift_for(emp.name, date),
+				"shift": shift_name,
 				"leave": _leave_summary(emp.name, date),
 			}
 		)
+
+	active_names = {emp.name for emp in employees}
+	on_leave_next_week = [
+		{
+			"name": leave.name,
+			"employee": leave.employee,
+			"employee_name": leave.employee_name,
+			"leave_type": leave.leave_type,
+			"from_date": str(leave.from_date),
+			"to_date": str(leave.to_date),
+			"total_leave_days": leave.total_leave_days,
+		}
+		for leave in leaves_next_week
+		if leave.employee in active_names
+	]
 
 	kpis = {
 		"total_employees": len(rows),
@@ -477,10 +515,15 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 		) if rows else 0,
 		"total_leave_allocated": round(sum(row["leave"].get("allocated", 0) for row in rows), 1),
 		"total_leave_taken": round(sum(row["leave"].get("taken", 0) for row in rows), 1),
-		"on_leave_next_week": len(leaves_next_week),
+		"on_leave_next_week": len(on_leave_next_week),
 	}
 
-	return {"date": date, "employees": rows, "kpis": kpis}
+	return {
+		"date": date,
+		"employees": rows,
+		"kpis": kpis,
+		"on_leave_next_week_employees": on_leave_next_week,
+	}
 
 
 @frappe.whitelist()

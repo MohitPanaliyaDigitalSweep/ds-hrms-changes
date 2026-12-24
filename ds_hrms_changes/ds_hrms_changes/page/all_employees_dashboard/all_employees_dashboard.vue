@@ -83,6 +83,46 @@
 			</div>
 
 			<template v-if="activeTab === 'overall'">
+				<section class="dsd-section">
+					<div class="dsd-section-head">
+						<h2 class="dsd-section-title">Overall statistics</h2>
+						<span class="dsd-section-sub">click a card to open records</span>
+					</div>
+					<div class="dsd-kpis">
+						<div
+							v-for="kpi in overallKpis"
+							:key="kpi.label"
+							class="dsd-kpi"
+							:class="{ 'dsd-kpi-clickable': kpi.action }"
+							:title="kpi.action ? 'Click to view' : ''"
+							@click="kpi.action && kpi.action()"
+						>
+							<div class="dsd-kpi-label">{{ kpi.label }}</div>
+							<div class="dsd-kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
+							<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
+						</div>
+					</div>
+				</section>
+				<section class="dsd-section">
+					<div class="dsd-section-head">
+						<h2 class="dsd-section-title">Daily statistics · {{ formatDate(data.date) }}</h2>
+						<span class="dsd-section-sub">today's workforce state</span>
+					</div>
+					<div class="dsd-kpis">
+						<div
+							v-for="kpi in dailyKpis"
+							:key="kpi.label"
+							class="dsd-kpi"
+							:class="{ 'dsd-kpi-clickable': kpi.action }"
+							:title="kpi.action ? 'Click to view' : ''"
+							@click="kpi.action && kpi.action()"
+						>
+							<div class="dsd-kpi-label">{{ kpi.label }}</div>
+							<div class="dsd-kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
+							<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
+						</div>
+					</div>
+				</section>
 			<div class="ae-visual-grid">
 
 				<section class="dsd-panel">
@@ -134,26 +174,6 @@
 				</section>
 			</div>
 
-				<section class="dsd-section">
-					<div class="dsd-section-head">
-						<h2 class="dsd-section-title">Overall statistics</h2>
-						<span class="dsd-section-sub">click a card to open records</span>
-					</div>
-					<div class="dsd-kpis">
-						<div
-							v-for="kpi in overallKpis"
-							:key="kpi.label"
-							class="dsd-kpi"
-							:class="{ 'dsd-kpi-clickable': kpi.action }"
-							:title="kpi.action ? 'Click to view' : ''"
-							@click="kpi.action && kpi.action()"
-						>
-							<div class="dsd-kpi-label">{{ kpi.label }}</div>
-							<div class="dsd-kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
-							<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
-						</div>
-					</div>
-				</section>
 			</template>
 
 			<template v-else-if="activeTab === 'daily'">
@@ -186,25 +206,24 @@
 				</section>
 			</div>
 
-				<section class="dsd-section">
-					<div class="dsd-section-head">
-						<h2 class="dsd-section-title">Daily statistics · {{ formatDate(data.date) }}</h2>
-						<span class="dsd-section-sub">today's workforce state</span>
-					</div>
-					<div class="dsd-kpis">
+
+				<section class="dsd-panel" style="margin-top: 0.9rem">
+					<h3 class="dsd-panel-title">Employees on leave — next 7 days</h3>
+					<div v-if="leaveNextWeek.length" class="ae-leave-list">
 						<div
-							v-for="kpi in dailyKpis"
-							:key="kpi.label"
-							class="dsd-kpi"
-							:class="{ 'dsd-kpi-clickable': kpi.action }"
-							:title="kpi.action ? 'Click to view' : ''"
-							@click="kpi.action && kpi.action()"
+							v-for="lv in leaveNextWeek"
+							:key="lv.name"
+							class="ae-leave-row"
+							title="Open Employee Track Record"
+							@click="openDaily(lv.employee)"
 						>
-							<div class="dsd-kpi-label">{{ kpi.label }}</div>
-							<div class="dsd-kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
-							<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
+							<b>{{ shortName(lv.employee_name) }}</b>
+							<span class="dsd-badge dsd-badge-blue">{{ lv.leave_type }}</span>
+							<span class="dsd-muted">{{ formatDate(lv.from_date) }} – {{ formatDate(lv.to_date) }}</span>
+							<b>{{ lv.total_leave_days }}d</b>
 						</div>
 					</div>
+					<div v-else class="dsd-empty">No approved leave in the next 7 days.</div>
 				</section>
 			</template>
 
@@ -387,6 +406,14 @@ const overallKpis = computed(() => {
 	const k = data.value?.kpis || {};
 	return [
 		{ label: "Employees", value: k.total_employees ?? 0, hint: "active", color: "#374151", action: () => (department.value = "", focusStatus.value = "") },
+		{ label: "Present today", value: k.present ?? 0, hint: "live check-ins + WFH", color: "#0f9d58", action: () => focusOn("Present") },
+		{ label: "On leave today", value: k.on_leave ?? 0, hint: "approved leave", color: "#2563eb", action: () => focusOn("On Leave") },
+		{ label: "Absent today", value: k.absent ?? 0, hint: "marked absent", color: "#dc2626", action: () => focusOn("Absent") },
+		{ label: "Not marked today", value: k.not_marked ?? 0, hint: "no punch yet (live)", color: "#6b7280", action: () => focusOn("Not Marked") },
+		{ label: "Half day today", value: k.half_day ?? 0, hint: "marked half day", color: "#b7791f", action: () => focusOn("Half Day") },
+		{ label: "Late entries today", value: k.late_entries ?? 0, hint: "first punch vs shift start (live)", color: "#b45309", action: () => window.frappe?.set_route("List", "Employee Checkin", { log_type: "IN" }) },
+		{ label: "Early exits today", value: k.early_exits ?? 0, hint: "attendance flags", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Employee Checkin", { log_type: "OUT" }) },
+		{ label: "On leave next 7 days", value: k.on_leave_next_week ?? 0, hint: "approved applications", color: "#0891b2", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Approved" }) },
 		{ label: "Departments", value: k.departments ?? 0, hint: "with active employees", color: "#1d4ed8", action: () => window.frappe?.set_route("List", "Department") },
 		{ label: "Avg leave balance", value: k.avg_leave_balance ?? 0, hint: "days per employee", color: "#0f766e", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Approved" }) },
 		{ label: "Leave allocated", value: k.total_leave_allocated ?? 0, hint: "days across the team", color: "#2563eb" },
@@ -394,15 +421,17 @@ const overallKpis = computed(() => {
 	];
 });
 
+const leaveNextWeek = computed(() => data.value?.on_leave_next_week_employees || []);
+
 const dailyKpis = computed(() => {
 	const k = data.value?.kpis || {};
 	return [
-		{ label: "Present today", value: k.present ?? 0, hint: "including WFH", color: "#0f9d58", action: () => focusOn("Present") },
+		{ label: "Present today", value: k.present ?? 0, hint: "live check-ins + WFH", color: "#0f9d58", action: () => focusOn("Present") },
 		{ label: "On leave", value: k.on_leave ?? 0, hint: "today", color: "#2563eb", action: () => focusOn("On Leave") },
 		{ label: "Absent", value: k.absent ?? 0, hint: "marked", color: "#dc2626", action: () => focusOn("Absent") },
-		{ label: "Not marked", value: k.not_marked ?? 0, hint: "no attendance yet", color: "#6b7280", action: () => focusOn("Not Marked") },
+		{ label: "Not marked", value: k.not_marked ?? 0, hint: "no punch yet (live)", color: "#6b7280", action: () => focusOn("Not Marked") },
 		{ label: "Half day", value: k.half_day ?? 0, hint: "marked", color: "#b7791f", action: () => focusOn("Half Day") },
-		{ label: "Late entries", value: k.late_entries ?? 0, hint: "attendance flags", color: "#b45309", action: () => window.frappe?.set_route("List", "Employee Checkin", { log_type: "IN" }) },
+		{ label: "Late entries", value: k.late_entries ?? 0, hint: "first punch vs shift start (live)", color: "#b45309", action: () => window.frappe?.set_route("List", "Employee Checkin", { log_type: "IN" }) },
 		{ label: "Early exits", value: k.early_exits ?? 0, hint: "attendance flags", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Employee Checkin", { log_type: "OUT" }) },
 	];
 });
@@ -545,6 +574,22 @@ onMounted(load);
 	gap: 0.75rem;
 	margin-bottom: 1rem;
 }
+.ae-leave-list {
+	display: flex;
+	flex-direction: column;
+}
+.ae-leave-row {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	padding: 0.5rem 0.25rem;
+	border-bottom: 1px solid #eef2ff;
+	cursor: pointer;
+	font-size: 12px;
+}
+.ae-leave-row:last-child { border-bottom: 0; }
+.ae-leave-row:hover { background: #f8fbff; }
+.ae-leave-row .dsd-muted { flex: 1; }
 @media (max-width: 768px) {
 	.ae {
 		padding: 0.75rem;
