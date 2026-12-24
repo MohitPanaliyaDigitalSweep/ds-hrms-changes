@@ -748,10 +748,9 @@ onMounted(() => {
 }
 .dd-cal-head { align-items: center; }
 
-/* Week / month navigation: ‹ label › centered horizontally in the panel head */
+/* Week / month navigation: ‹ label › at the end of the card, vertically centered */
 .dd-timesheet .dd-panel-head,
 .dd-cal-head {
-	position: relative;
 	min-height: 38px;
 	align-items: center;
 }
@@ -762,21 +761,11 @@ onMounted(() => {
 	margin: 0;
 }
 .dd-week-nav {
-	position: absolute;
-	top: 50%;
-	left: 50%;
-	transform: translate(-50%, -50%);
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
+	margin-left: auto;
 	white-space: nowrap;
-}
-@media (max-width: 640px) {
-	.dd-week-nav {
-		position: static;
-		transform: none;
-		margin-left: auto;
-	}
 }
 .dd-week-label {
 	font-size: 11px;
