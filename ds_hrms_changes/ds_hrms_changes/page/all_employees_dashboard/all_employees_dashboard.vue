@@ -101,26 +101,6 @@
 						</div>
 					</div>
 				</section>
-				<section class="dsd-section">
-					<div class="dsd-section-head">
-						<h2 class="dsd-section-title">Daily statistics · {{ formatDate(data.date) }}</h2>
-						<span class="dsd-section-sub">today's workforce state</span>
-					</div>
-					<div class="dsd-kpis">
-						<div
-							v-for="kpi in dailyKpis"
-							:key="kpi.label"
-							class="dsd-kpi"
-							:class="{ 'dsd-kpi-clickable': kpi.action }"
-							:title="kpi.action ? 'Click to view' : ''"
-							@click="kpi.action && kpi.action()"
-						>
-							<div class="dsd-kpi-label">{{ kpi.label }}</div>
-							<div class="dsd-kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
-							<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
-						</div>
-					</div>
-				</section>
 			<div class="ae-visual-grid">
 
 				<section class="dsd-panel">
@@ -175,6 +155,26 @@
 			</template>
 
 			<template v-else-if="activeTab === 'daily'">
+				<section class="dsd-section">
+					<div class="dsd-section-head">
+						<h2 class="dsd-section-title">Daily statistics · {{ formatDate(data.date) }}</h2>
+						<span class="dsd-section-sub">today's workforce state</span>
+					</div>
+					<div class="dsd-kpis">
+						<div
+							v-for="kpi in dailyKpis"
+							:key="kpi.label"
+							class="dsd-kpi"
+							:class="{ 'dsd-kpi-clickable': kpi.action }"
+							:title="kpi.action ? 'Click to view' : ''"
+							@click="kpi.action && kpi.action()"
+						>
+							<div class="dsd-kpi-label">{{ kpi.label }}</div>
+							<div class="dsd-kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
+							<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
+						</div>
+					</div>
+				</section>
 			<div class="ae-visual-grid">
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">
