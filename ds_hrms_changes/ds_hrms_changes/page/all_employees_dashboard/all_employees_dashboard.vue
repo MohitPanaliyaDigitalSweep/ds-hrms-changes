@@ -54,21 +54,21 @@
 				<div class="dsd-tabs" role="tablist">
 					<button
 						class="dsd-tab"
-						:class="{ active: activeTab === 'overall' }"
-						role="tab"
-						:aria-selected="activeTab === 'overall'"
-						@click="activeTab = 'overall'"
-					>
-						Overall Analytics
-					</button>
-					<button
-						class="dsd-tab"
 						:class="{ active: activeTab === 'daily' }"
 						role="tab"
 						:aria-selected="activeTab === 'daily'"
 						@click="activeTab = 'daily'"
 					>
 						Today's Analytics
+					</button>
+					<button
+						class="dsd-tab"
+						:class="{ active: activeTab === 'overall' }"
+						role="tab"
+						:aria-selected="activeTab === 'overall'"
+						@click="activeTab = 'overall'"
+					>
+						Overall Analytics
 					</button>
 					<button
 						class="dsd-tab"
@@ -311,7 +311,7 @@
 import { computed, onMounted, ref } from "vue";
 
 const API = "ds_hrms_changes.api.employee_dashboards";
-const activeTab = ref("overall");
+const activeTab = ref("daily");
 const search = ref("");
 const department = ref("");
 const focusStatus = ref("");
