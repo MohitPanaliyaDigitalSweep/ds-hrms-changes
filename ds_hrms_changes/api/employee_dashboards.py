@@ -516,6 +516,9 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 		"total_leave_allocated": round(sum(row["leave"].get("allocated", 0) for row in rows), 1),
 		"total_leave_taken": round(sum(row["leave"].get("taken", 0) for row in rows), 1),
 		"on_leave_next_week": len(on_leave_next_week),
+		"pending_manual_requests": frappe.db.count(DOCTYPE, {"status": "Pending"}),
+		"pending_leave_requests": frappe.db.count("Leave Application", {"status": "Open"}),
+		"pending_overtime_requests": frappe.db.count("Overtime Request", {"hr_decision": "Pending"}),
 	}
 
 	return {

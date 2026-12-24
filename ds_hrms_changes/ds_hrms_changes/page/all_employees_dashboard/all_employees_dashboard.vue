@@ -175,7 +175,7 @@
 						</div>
 					</div>
 				</section>
-			<div class="ae-visual-grid">
+			<div class="ae-daily-chart-grid">
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">
 						Today's status mix <span class="dsd-panel-hint">click a row to drill down</span>
@@ -202,10 +202,9 @@
 						</div>
 					</div>
 				</section>
-			</div>
 
 
-				<section class="dsd-panel" style="margin-top: 0.9rem">
+				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">Employees on leave — next 7 days</h3>
 					<div v-if="leaveNextWeek.length" class="ae-leave-list">
 						<div
@@ -223,6 +222,7 @@
 					</div>
 					<div v-else class="dsd-empty">No approved leave in the next 7 days.</div>
 				</section>
+			</div>
 			</template>
 
 			<template v-else>
@@ -429,6 +429,9 @@ const dailyKpis = computed(() => {
 		{ label: "Half day", value: k.half_day ?? 0, hint: "marked", color: "#b7791f", action: () => focusOn("Half Day") },
 		{ label: "Late entries", value: k.late_entries ?? 0, hint: "first punch vs shift start (live)", color: "#b45309", action: () => window.frappe?.set_route("List", "Employee Checkin", { log_type: "IN" }) },
 		{ label: "Early exits", value: k.early_exits ?? 0, hint: "attendance flags", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Employee Checkin", { log_type: "OUT" }) },
+		{ label: "Manual requests pending", value: k.pending_manual_requests ?? 0, hint: "awaiting approval", color: "#b45309", action: () => window.frappe?.set_route("List", "Manual Attendance CheckIn Request", { status: "Pending" }) },
+		{ label: "Leave requests pending", value: k.pending_leave_requests ?? 0, hint: "awaiting approval", color: "#2563eb", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Open" }) },
+		{ label: "Overtime requests pending", value: k.pending_overtime_requests ?? 0, hint: "awaiting HR decision", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Overtime Request", { hr_decision: "Pending" }) },
 	];
 });
 
@@ -569,6 +572,16 @@ onMounted(load);
 	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
 	gap: 0.75rem;
 	margin-bottom: 1rem;
+}
+.ae-daily-chart-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.9rem;
+	margin-top: 0.9rem;
+	align-items: stretch;
+}
+@media (max-width: 900px) {
+	.ae-daily-chart-grid { grid-template-columns: 1fr; }
 }
 .ae-leave-list {
 	display: flex;
