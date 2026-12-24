@@ -248,7 +248,7 @@
 							</span>
 							<div class="ae-emp-ident">
 								<div class="ae-emp-name-row">
-									<b class="ae-emp-name">{{ emp.employee_name }}</b>
+									<b class="ae-emp-name" :title="emp.employee_name">{{ shortName(emp.employee_name) }}</b>
 									<span class="dsd-badge" :class="statusBadgeClass(emp.attendance_status)">{{ emp.attendance_status }}</span>
 								</div>
 								<div class="ae-emp-meta">
@@ -272,7 +272,7 @@
 
 						<div class="ae-emp-kpis">
 							<div class="ae-emp-kpi">
-								<span>Worked mins</span>
+								<span>Worked</span>
 								<b>{{ emp.worked_mins ?? 0 }}</b>
 							</div>
 							<div class="ae-emp-kpi">
@@ -442,6 +442,11 @@ function statusBadgeClass(status) {
 			"Not Marked": "dsd-badge-gray",
 		}[status] || "dsd-badge-gray"
 	);
+}
+
+function shortName(name) {
+	const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+	return parts.length > 2 ? `${parts[0]} ${parts[parts.length - 1]}` : parts.join(" ");
 }
 
 function initials(name) {
