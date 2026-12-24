@@ -227,13 +227,37 @@
 						<div class="ae-date-nav">
 							<button class="ae-reset-link" :class="{ 'ae-nav-hidden': selectedDate !== todayIso() }" @click="selectedDate = todayIso(); load()">Today</button>
 							<button class="ae-plain-arrow" title="Previous day" @click="shiftSelectedDate(-1)">‹</button>
-							<input
-								type="date"
-								class="dsd-input ae-date-input"
-								:value="selectedDate"
-								:max="todayIso()"
-								@change="(e) => { selectedDate = e.target.value; onDatePick(); }"
-							/>
+							<div class="ae-cal-wrap">
+								<button ref="dateBtn" class="dsd-btn ae-date-btn" title="Pick date" @click.stop="toggleDateCalendar">
+									◫ {{ formatDate(selectedDate) }}
+								</button>
+								<div
+									v-if="dateCalOpen"
+									class="ae-cal-pop"
+									:style="{ top: dateCalPos.top + 'px', left: dateCalPos.left + 'px' }"
+									@click.stop
+								>
+									<div class="ae-cal-head">
+										<button class="dsd-btn dsd-btn-ghost" title="Previous month" @click="stepCalMonth(-1)">‹</button>
+										<b>{{ calMonthLabel }}</b>
+										<button
+											class="dsd-btn dsd-btn-ghost"
+											title="Next month"
+											:disabled="calMonth >= todayIso().slice(0, 7)"
+											@click="stepCalMonth(1)"
+										>›</button>
+									</div>
+									<div class="ae-cal-weekdays">
+										<span v-for="wd in ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']" :key="wd">{{ wd }}</span>
+									</div>
+									<div class="ae-cal-grid">
+										<button v-for="cell in calCells" :key="cell.iso || 'x' + cell.offset" class="ae-cal-day" :class="{ empty: !cell.iso, selected: cell.iso === selectedDate, today: cell.iso === todayIso(), future: cell.iso && cell.iso > todayIso() }" :disabled="!cell.iso || cell.iso > todayIso()" @click="pickDate(cell.iso)">
+											{{ cell.day }}
+										</button>
+									</div>
+									<button class="dsd-btn dsd-btn-ghost" style="width: 100%; margin-top: 6px" @click="pickDate(todayIso())">Today</button>
+								</div>
+							</div>
 							<button class="ae-plain-arrow" title="Next day" :disabled="selectedDate >= todayIso()" @click="shiftSelectedDate(1)">›</button>
 						</div>
 					</div>
@@ -507,10 +531,69 @@ function shiftSelectedDate(delta) {
 	load();
 }
 
-function onDatePick() {
-	if (!selectedDate.value) selectedDate.value = todayIso();
-	if (selectedDate.value > todayIso()) selectedDate.value = todayIso();
+const dateBtn = ref(null);
+const dateCalOpen = ref(false);
+const dateCalPos = ref({ top: 0, left: 0 });
+function parseIso(iso) {
+	const [y, m, d] = String(iso).split("-").map(Number);
+	return new Date(y, m - 1, d);
+}
+function toIso(d) {
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+		d.getDate()
+	).padStart(2, "0")}`;
+}
+const calMonth = ref(todayIso().slice(0, 7)); // YYYY-MM
+const calMonthLabel = computed(() => {
+	const [y, m] = calMonth.value.split("-").map(Number);
+	return new Date(y, m - 1, 1).toLocaleDateString("en", { month: "long", year: "numeric" });
+});
+const calCells = computed(() => {
+	const [y, m] = calMonth.value.split("-").map(Number);
+	const first = new Date(y, m - 1, 1);
+	const lead = (first.getDay() + 6) % 7; // Monday-first offset
+	const daysInMonth = new Date(y, m, 0).getDate();
+	const cells = [];
+	for (let i = 0; i < lead; i++) cells.push({ iso: "", day: "", offset: i });
+	for (let d = 1; d <= daysInMonth; d++) {
+		cells.push({ iso: toIso(new Date(y, m - 1, d)), day: d, offset: lead + d });
+	}
+	return cells;
+});
+function toggleDateCalendar() {
+	if (dateCalOpen.value) {
+		dateCalOpen.value = false;
+		return;
+	}
+	if (selectedDate.value) calMonth.value = selectedDate.value.slice(0, 7);
+	const rect = dateBtn.value?.getBoundingClientRect();
+	if (rect) {
+		const width = 288;
+		dateCalPos.value = {
+			top: rect.bottom + 6,
+			left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
+		};
+	}
+	dateCalOpen.value = true;
+}
+function closeDateCalendar() {
+	dateCalOpen.value = false;
+}
+function stepCalMonth(delta) {
+	const [y, m] = calMonth.value.split("-").map(Number);
+	const idx = (y * 12 + (m - 1)) + delta;
+	const next = `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
+	if (next > todayIso().slice(0, 7)) return;
+	calMonth.value = next;
+}
+function pickDate(iso) {
+	if (!iso || iso > todayIso()) return;
+	selectedDate.value = iso;
+	dateCalOpen.value = false;
 	load();
+}
+function onDocumentClickForCal() {
+	if (dateCalOpen.value) closeDateCalendar();
 }
 
 function stepSheetMonth(delta) {
@@ -870,12 +953,14 @@ async function load(quiet = false) {
 let refreshTimer = null;
 onMounted(() => {
 	load();
+	document.addEventListener("click", onDocumentClickForCal);
 	refreshTimer = setInterval(() => {
 		if (selectedDate.value === todayIso()) load(true);
 	}, 60000);
 });
 onUnmounted(() => {
 	if (refreshTimer) clearInterval(refreshTimer);
+	document.removeEventListener("click", onDocumentClickForCal);
 });
 </script>
 
@@ -1154,6 +1239,53 @@ onUnmounted(() => {
 	font-size: 12px;
 	line-height: 1.4;
 }
+.ae-cal-wrap { position: relative; }
+.ae-date-btn { white-space: nowrap; }
+.ae-cal-pop {
+	position: fixed;
+	z-index: 1200;
+	width: 288px;
+	padding: 10px;
+	background: #fff;
+	border: 1px solid #dbeafe;
+	border-radius: 12px;
+	box-shadow: 0 12px 32px rgb(15 23 42 / 18%);
+}
+.ae-cal-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 8px;
+}
+.ae-cal-weekdays,
+.ae-cal-grid {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 4px;
+}
+.ae-cal-weekdays span {
+	text-align: center;
+	font-size: 10px;
+	font-weight: 700;
+	color: #64748b;
+	text-transform: uppercase;
+}
+.ae-cal-day {
+	border: 0;
+	background: transparent;
+	color: #1e293b;
+	font-size: 12px;
+	line-height: 1;
+	padding: 7px 0;
+	border-radius: 8px;
+	cursor: pointer;
+}
+.ae-cal-day:hover:not(:disabled) { background: #eff6ff; }
+.ae-cal-day.empty { visibility: hidden; cursor: default; }
+.ae-cal-day.selected { background: #2563eb; color: #fff; font-weight: 700; }
+.ae-cal-day.today:not(.selected) { box-shadow: inset 0 0 0 1px #2563eb; color: #1d4ed8; font-weight: 700; }
+.ae-cal-day.future,
+.ae-cal-day:disabled { color: #cbd5e1; cursor: default; }
 .ae-plain-arrow:disabled {
 	color: #cbd5e1;
 	cursor: default;
