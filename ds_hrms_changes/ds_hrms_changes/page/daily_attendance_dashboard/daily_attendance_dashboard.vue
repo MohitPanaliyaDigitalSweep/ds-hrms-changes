@@ -113,7 +113,7 @@
 					<div class="dd-panel-head">
 						<h3>Weekly Timesheet</h3>
 						<div class="dd-week-nav">
-							<button v-if="weekOffset" class="dd-reset-link" @click="stepWeek(-weekOffset)">This week</button>
+							<button v-if="!weekOffset" class="dd-reset-link" @click="stepWeek(-weekOffset)">This week</button>
 							<button class="dd-plain-arrow" title="Previous week" @click="stepWeek(-1)">‹</button>
 							<span class="dd-week-label">{{ weekRange }}</span>
 							<button class="dd-plain-arrow" title="Next week" @click="stepWeek(1)">›</button>
@@ -170,7 +170,7 @@
 					<div class="dd-panel-head dd-cal-head">
 					<h3>Monthly Overview</h3>
 					<div class="dd-week-nav">
-						<button v-if="monthOffset" class="dd-reset-link" @click="stepMonth(-monthOffset)">This month</button>
+						<button v-if="!monthOffset" class="dd-reset-link" @click="stepMonth(-monthOffset)">This month</button>
 						<button class="dd-plain-arrow" title="Previous month" @click="stepMonth(-1)">‹</button>
 						<span class="dd-week-label">{{ data.month.label }}</span>
 						<button class="dd-plain-arrow" title="Next month" @click="stepMonth(1)">›</button>
