@@ -104,7 +104,9 @@ def _shift_start_limit(shift: str, date: str) -> datetime | None:
 
 
 def _checkins_by_employee(date: str) -> dict[str, dict]:
-	"""Live punches for the date: first IN, last IN and last OUT per employee."""
+	"""Live punches for the date, with first/last times and paired durations."""
+	from datetime import datetime
+
 	logs = frappe.get_list(
 		"Employee Checkin",
 		filters=[["time", "between", [f"{date} 00:00:00", f"{date} 23:59:59"]]],
@@ -114,11 +116,37 @@ def _checkins_by_employee(date: str) -> dict[str, dict]:
 	)
 	result: dict[str, dict] = {}
 	for log in logs:
-		row = result.setdefault(log.employee, {})
+		row = result.setdefault(
+			log.employee,
+			{"sequence": [], "worked_mins": 0, "out_mins": 0, "sessions": 0},
+		)
 		log_type = (log.log_type or "").lower()
-		row[f"last_{log_type}"] = str(log.time)
-		row.setdefault(f"first_{log_type}", str(log.time))
+		ts = str(log.time)
+		row[f"last_{log_type}"] = ts
+		row.setdefault(f"first_{log_type}", ts)
 		row["punches"] = row.get("punches", 0) + 1
+		row["sequence"].append((log_type, ts))
+
+	for row in result.values():
+		seq = row.pop("sequence", [])
+		last_in = None
+		last_out = None
+		for log_type, ts in seq:
+			try:
+				moment = datetime.fromisoformat(ts)
+			except ValueError:
+				continue
+			if log_type == "in":
+				if last_out is not None:
+					row["out_mins"] += max(0, int((moment - last_out).total_seconds() // 60))
+					last_out = None
+				last_in = moment
+			elif log_type == "out":
+				if last_in is not None:
+					row["worked_mins"] += max(0, int((moment - last_in).total_seconds() // 60))
+					row["sessions"] += 1
+					last_in = None
+				last_out = moment
 	return result
 
 
@@ -404,6 +432,11 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 				"working_hours": att.working_hours if att else 0,
 				"check_in": logs.get("last_in"),
 				"check_out": logs.get("last_out"),
+				"first_check_in": logs.get("first_in"),
+				"last_check_out": logs.get("last_out"),
+				"worked_mins": logs.get("worked_mins", 0),
+				"out_mins": logs.get("out_mins", 0),
+				"sessions": logs.get("sessions", 0),
 				"late_entry": bool(att and frappe.utils.cint(att.late_entry)),
 				"early_exit": bool(att and frappe.utils.cint(att.early_exit)),
 				"shift": (att and att.shift) or _shift_for(emp.name, date),

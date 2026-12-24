@@ -209,88 +209,84 @@
 			</template>
 
 			<template v-else>
-			<!-- Employee table -->
-			<section class="dsd-section">
-				<div class="dsd-section-head">
+				<!-- Search + department filter above the cards -->
+				<div class="ae-card-controls">
+					<input
+						v-model="search"
+						type="search"
+						class="dsd-input ae-search"
+						placeholder="Search employees by name, ID, department or shift…"
+						aria-label="Search employees"
+					/>
+					<select v-model="department" class="dsd-select ae-dept-select" aria-label="Department">
+						<option v-for="opt in departmentOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+					</select>
+				</div>
+
+				<div class="dsd-section-head" style="margin-bottom: 0.75rem">
 					<h2 class="dsd-section-title">Employees</h2>
 					<span class="dsd-section-sub">
-						{{ filtered.length }} shown
+						{{ cardRows.length }} shown
 						<span v-if="focusStatus" class="dsd-badge dsd-badge-blue" style="cursor: pointer" title="Clear filter" @click="focusStatus = ''">
 							{{ focusStatus }} ×
 						</span>
 					</span>
 				</div>
-				<div class="dsd-panel dsd-table-wrap">
-					<table class="dsd-table">
-						<thead>
-							<tr>
-								<th>Employee</th>
-								<th>Designation</th>
-								<th>Department</th>
-								<th>Status</th>
-								<th>Reports to</th>
-								<th>Joined</th>
-								<th>Shift</th>
-								<th>Today's state</th>
-								<th>Att. in / out</th>
-								<th>Check-in log</th>
-								<th>Leave balance</th>
-							</tr>
-						</thead>
-						<tbody>
-							<tr
-								v-for="emp in filteredRows"
-								:key="emp.name"
-								class="dsd-row-clickable"
-								title="Open drone view"
-								@click="openDrone(emp.name)"
-							>
-								<td>
-									<div class="dsd-emp-cell">
-										<span class="dsd-avatar-sm">
-											<img v-if="emp.image" :src="emp.image" :alt="emp.employee_name" />
-											<span v-else>{{ initials(emp.employee_name) }}</span>
-										</span>
-										<span>
-											{{ emp.employee_name }}
-											<span class="dsd-muted">{{ emp.name }}</span>
-										</span>
-									</div>
-								</td>
-								<td>{{ emp.designation || "—" }}</td>
-								<td>
-									<a class="dsd-link" :href="listUrl('Employee', { department: emp.department })" @click.stop>
-										{{ emp.department || "—" }}
-									</a>
-								</td>
-								<td>
-									<span class="dsd-badge" :class="emp.status === 'Active' ? 'dsd-badge-green' : 'dsd-badge-gray'">{{ emp.status }}</span>
-								</td>
-								<td>{{ emp.reports_to || "—" }}</td>
-								<td>{{ formatDate(emp.date_of_joining) }}</td>
-								<td>
-									<a class="dsd-link" :href="listUrl('Shift Assignment', { shift_type: emp.shift })" @click.stop>
-										{{ emp.shift || "—" }}
-									</a>
-								</td>
-								<td>
+
+				<div class="ae-cards">
+					<article
+						v-for="emp in cardRows"
+						:key="emp.name"
+						class="ae-emp-card"
+						title="Open Employee Analytics"
+						@click="openDrone(emp.name)"
+					>
+						<div class="ae-emp-top">
+							<span class="ae-emp-photo">
+								<img v-if="emp.image" :src="emp.image" :alt="emp.employee_name" />
+								<span v-else>{{ initials(emp.employee_name) }}</span>
+							</span>
+							<div class="ae-emp-ident">
+								<div class="ae-emp-name-row">
+									<b class="ae-emp-name">{{ emp.employee_name }}</b>
 									<span class="dsd-badge" :class="statusBadgeClass(emp.attendance_status)">{{ emp.attendance_status }}</span>
-									<span v-if="emp.late_entry" class="dsd-flag dsd-flag-late">Late</span>
-									<span v-if="emp.early_exit" class="dsd-flag dsd-flag-early">Early</span>
-								</td>
-								<td>{{ shortTime(emp.in_time) }} / {{ shortTime(emp.out_time) }}</td>
-								<td>{{ shortTime(emp.check_in) }} / {{ shortTime(emp.check_out) }}</td>
-								<td :title="leaveTitle(emp.leave)">
-									<a class="dsd-link" :href="listUrl('Leave Application', { employee: emp.name })" @click.stop>
-										<b>{{ emp.leave?.total ?? 0 }}</b> days left
-									</a>
-									<span v-if="emp.leave_type" class="dsd-muted">{{ emp.leave_type }}</span>
-								</td>
-							</tr>
-						</tbody>
-					</table>
+								</div>
+								<div class="ae-emp-meta">
+									<span>{{ emp.department || "—" }}</span>
+									<span class="ae-emp-sep">·</span>
+									<span>{{ emp.shift || "No shift" }}</span>
+								</div>
+							</div>
+						</div>
+
+						<div class="ae-emp-times">
+							<div>
+								<span>First check-in</span>
+								<b>{{ shortTime(emp.first_check_in || emp.in_time) }}</b>
+							</div>
+							<div>
+								<span>Last check-out</span>
+								<b>{{ shortTime(emp.last_check_out || emp.out_time) }}</b>
+							</div>
+						</div>
+
+						<div class="ae-emp-kpis">
+							<div class="ae-emp-kpi">
+								<span>Worked mins</span>
+								<b>{{ emp.worked_mins ?? 0 }}</b>
+							</div>
+							<div class="ae-emp-kpi">
+								<span>Sessions</span>
+								<b>{{ emp.sessions ?? 0 }}</b>
+							</div>
+							<div class="ae-emp-kpi">
+								<span>Out time</span>
+								<b>{{ emp.out_mins ?? 0 }}m</b>
+							</div>
+						</div>
+					</article>
+					<div v-if="!cardRows.length" class="dsd-empty">No employees match the current filters.</div>
 				</div>
-			</section>
 			</template>
 		</template>
 
@@ -302,6 +298,7 @@ import { computed, onMounted, ref } from "vue";
 
 const API = "ds_hrms_changes.api.employee_dashboards";
 const activeTab = ref("overall");
+const search = ref("");
 const department = ref("");
 const focusStatus = ref("");
 const data = ref(null);
@@ -320,11 +317,15 @@ const filtered = computed(() => {
 	const dept = department.value;
 	return (data.value?.employees || []).filter((emp) => !dept || emp.department === dept);
 });
-const filteredRows = computed(() =>
-	focusStatus.value
-		? filtered.value.filter((emp) => emp.attendance_status === focusStatus.value)
-		: filtered.value
-);
+const cardRows = computed(() => {
+	const term = search.value.trim().toLowerCase();
+	return filtered.value.filter((emp) => {
+		if (focusStatus.value && emp.attendance_status !== focusStatus.value) return false;
+		if (!term) return true;
+		return [emp.employee_name, emp.name, emp.department, emp.designation, emp.shift]
+			.some((v) => String(v || "").toLowerCase().includes(term));
+	});
+});
 
 function listUrl(doctype, filters) {
 	const slug = String(doctype).toLowerCase().replace(/\s+/g, "-");
