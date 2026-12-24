@@ -112,8 +112,15 @@
 
 				<section class="dd-panel dd-timesheet">
 					<div class="dd-panel-head">
-						<h3>Weekly Timesheet</h3>
-						<span>{{ weekRange }}</span>
+						<div class="dd-nav-group">
+							<button class="dd-nav-btn" title="Previous week" @click="stepWeek(-1)">‹</button>
+							<h3>Weekly Timesheet</h3>
+							<button class="dd-nav-btn" title="Next week" @click="stepWeek(1)">›</button>
+						</div>
+						<span>
+							{{ weekRange }}
+							<button v-if="weekOffset" class="dd-reset-link" @click="stepWeek(-weekOffset)">This week</button>
+						</span>
 					</div>
 					<div class="dd-progress-wrap">
 						<div class="dd-progress-labels">
@@ -163,9 +170,30 @@
 				</div>
 
 				<section class="dd-panel dd-calendar-panel">
-					<div class="dd-panel-head">
-						<h3>{{ data.month.label }}</h3>
-						<span>Monthly overview</span>
+					<div class="dd-panel-head dd-cal-head">
+						<div class="dd-nav-group">
+							<button class="dd-nav-btn" title="Previous month" @click="stepMonth(-1)">‹</button>
+							<h3>Monthly Overview</h3>
+							<button class="dd-nav-btn" title="Next month" @click="stepMonth(1)">›</button>
+						</div>
+						<div class="dd-cal-selects">
+							<select
+								class="dd-cal-select"
+								aria-label="Month"
+								:value="data.month.month"
+								@change="setMonth(data.month.year, Number($event.target.value))"
+							>
+								<option v-for="(name, idx) in monthNames" :key="name" :value="idx + 1">{{ name }}</option>
+							</select>
+							<select
+								class="dd-cal-select"
+								aria-label="Year"
+								:value="data.month.year"
+								@change="setMonth(Number($event.target.value), data.month.month)"
+							>
+								<option v-for="yr in yearOptions" :key="yr" :value="yr">{{ yr }}</option>
+							</select>
+						</div>
 					</div>
 					<div class="dd-cal-weekdays">
 						<span v-for="(wd, i) in ['M', 'T', 'W', 'T', 'F', 'S', 'S']" :key="i">{{ wd }}</span>
@@ -252,6 +280,9 @@ import { computed, onMounted, ref } from "vue";
 const API = "ds_hrms_changes.api.employee_dashboards";
 const data = ref(null);
 const activeTab = ref("overview");
+const weekOffset = ref(0);
+const monthOffset = ref(0);
+const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const loading = ref(false);
 const error = ref("");
 
@@ -313,10 +344,34 @@ const weekBars = computed(() => {
 });
 
 const weekRange = computed(() => {
-	const week = data.value?.week || [];
-	if (!week.length) return "";
-	return `${Number(week[0].date.slice(8, 10))} – ${Number(week[6].date.slice(8, 10))} ${monthShort(week[0].date)}`;
+	const start = data.value?.week_start;
+	const end = data.value?.week_end;
+	if (!start || !end) return "";
+	const [sy, sm, sd] = start.split("-").map(Number);
+	const [ey, em, ed] = end.split("-").map(Number);
+	return sy === ey && sm === em
+		? `${sd} – ${ed} ${monthShort(start)} ${sy}`
+		: `${sd} ${monthShort(start)} – ${ed} ${monthShort(end)} ${ey}`;
 });
+
+const yearOptions = computed(() => {
+	const year = data.value?.month?.year || new Date().getFullYear();
+	return Array.from({ length: 7 }, (_, i) => year - 3 + i);
+});
+
+function stepWeek(delta) {
+	weekOffset.value += delta;
+	load();
+}
+function stepMonth(delta) {
+	monthOffset.value += delta;
+	load();
+}
+function setMonth(year, month) {
+	const base = new Date();
+	monthOffset.value = (year - base.getFullYear()) * 12 + (month - (base.getMonth() + 1));
+	load();
+}
 
 function monthShort(value) {
 	const [y, m] = String(value).split("-").map(Number);
@@ -395,6 +450,8 @@ async function load() {
 	try {
 		data.value = await window.frappe.xcall(`${API}.get_employee_time_tracking`, {
 			employee: employeeId.value,
+			week_offset: weekOffset.value,
+			month_offset: monthOffset.value,
 		});
 	} catch (e) {
 		error.value = e?.message || "Could not load the dashboard";
@@ -813,4 +870,42 @@ onMounted(() => {
 .dd-mix-legend b { color: #1e3a8a; font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) {
 	.dd-analytics-grid { grid-template-columns: 1fr; }
+}
+
+.dd-nav-group { display: flex; align-items: center; gap: 6px; }
+.dd-nav-btn {
+	width: 24px;
+	height: 24px;
+	border: 1px solid #dbeafe;
+	border-radius: 6px;
+	background: #eff6ff;
+	color: #2563eb;
+	font-size: 15px;
+	line-height: 1;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+.dd-nav-btn:hover { background: #dbeafe; }
+.dd-reset-link {
+	border: 0;
+	background: transparent;
+	color: #2563eb;
+	font-size: 10px;
+	font-weight: 600;
+	cursor: pointer;
+	margin-left: 6px;
+}
+.dd-cal-selects { display: flex; align-items: center; gap: 5px; }
+.dd-cal-select {
+	height: 24px;
+	border: 1px solid #dbeafe;
+	border-radius: 6px;
+	background: #eff6ff;
+	color: #1e3a8a;
+	font-size: 10px;
+	font-weight: 600;
+	padding: 0 4px;
+	cursor: pointer;
 }

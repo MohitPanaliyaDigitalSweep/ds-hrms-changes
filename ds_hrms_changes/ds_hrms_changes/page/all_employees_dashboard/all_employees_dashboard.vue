@@ -238,7 +238,7 @@
 						v-for="emp in cardRows"
 						:key="emp.name"
 						class="ae-emp-card"
-						title="Open Daily Attendance Dashboard"
+						title="Open Employee Track Record"
 						@click="openDaily(emp.name)"
 					>
 						<div class="ae-emp-top">

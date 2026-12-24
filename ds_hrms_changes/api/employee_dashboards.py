@@ -499,17 +499,27 @@ def update_request_status(name: str, action: str) -> dict:
 	return {"status": frappe.db.get_value(DOCTYPE, name, "status")}
 
 @frappe.whitelist()
-def get_employee_time_tracking(employee: str, date: str | None = None) -> dict:
+def get_employee_time_tracking(
+	employee: str,
+	date: str | None = None,
+	week_offset: int | str = 0,
+	month_offset: int | str = 0,
+) -> dict:
 	"""Individual employee view: daily summary, weekly timesheet and monthly calendar."""
 	_require_hr()
 	if not frappe.db.exists("Employee", employee):
 		frappe.throw(_("Employee not found"))
 	date = str(getdate(date or nowdate()))
 	d = getdate(date)
-	week_start = d - timedelta(days=d.weekday())
-	month_last = calendar.monthrange(d.year, d.month)[1]
-	range_end = str(max(week_start + timedelta(days=6), d.replace(day=month_last)))
-	range_start = str(week_start)
+	week_start = d - timedelta(days=d.weekday()) + timedelta(weeks=frappe.utils.cint(week_offset))
+	month_index = (d.month - 1) + frappe.utils.cint(month_offset)
+	month_year = d.year + month_index // 12
+	month_num = month_index % 12 + 1
+	month_first = getdate(f"{month_year}-{month_num:02d}-01")
+	month_last = calendar.monthrange(month_year, month_num)[1]
+	month_end = month_first.replace(day=month_last)
+	range_start = str(min(week_start, month_first))
+	range_end = str(max(week_start + timedelta(days=6), month_end))
 
 	emp = frappe.get_doc("Employee", employee)
 	attendance = {
@@ -627,9 +637,9 @@ def get_employee_time_tracking(employee: str, date: str | None = None) -> dict:
 		"present_days": sum(1 for row in week if row["status"] in ("Present", "Work From Home", "Half Day") or row["first_in"]),
 		"target_mins": 480 * 5,
 	}
-	month_cells = [{"empty": True} for _ in range((d.replace(day=1).weekday()))]
+	month_cells = [{"empty": True} for _ in range(month_first.weekday())]
 	for day_num in range(1, month_last + 1):
-		cell = summarize(str(d.replace(day=day_num)))
+		cell = summarize(str(month_first.replace(day=day_num)))
 		cell["day"] = day_num
 		month_cells.append(cell)
 
@@ -645,9 +655,13 @@ def get_employee_time_tracking(employee: str, date: str | None = None) -> dict:
 		},
 		"day": day,
 		"week": week,
+		"week_start": str(week_start),
+		"week_end": str(week_start + timedelta(days=6)),
 		"week_totals": week_totals,
 		"month": {
-			"label": d.strftime("%B %Y"),
+			"label": month_first.strftime("%B %Y"),
+			"year": month_year,
+			"month": month_num,
 			"cells": month_cells,
 		},
 	}
