@@ -33,11 +33,11 @@
 				<!-- KPIs inside the Employee Time Tracking card -->
 			<section class="dd-summary">
 				<div class="dd-stat">
-					<span>Check in</span>
+					<span>First Check-in</span>
 					<b>{{ shortTime(data.day.first_in) }}</b>
 				</div>
 				<div class="dd-stat">
-					<span>Check out</span>
+					<span>Last Check-out</span>
 					<b>{{ shortTime(data.day.last_out) }}</b>
 				</div>
 				<div class="dd-stat dd-stat-accent">

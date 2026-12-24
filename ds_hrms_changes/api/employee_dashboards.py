@@ -142,8 +142,6 @@ def _checkins_by_employee(date: str) -> dict[str, dict]:
 				if last_out is not None:
 					row["out_mins"] += max(0, int((moment - last_out).total_seconds() // 60))
 					last_out = None
-				if last_in is not None:
-					row["pairs"].append({"in_time": str(last_in), "out_time": None, "worked_mins": 0})
 				last_in = moment
 			elif log_type == "out":
 				if last_in is not None:
@@ -152,11 +150,7 @@ def _checkins_by_employee(date: str) -> dict[str, dict]:
 					row["sessions"] += 1
 					row["pairs"].append({"in_time": str(last_in), "out_time": ts, "worked_mins": duration})
 					last_in = None
-				else:
-					row["pairs"].append({"in_time": None, "out_time": ts, "worked_mins": 0})
 				last_out = moment
-		if last_in is not None:
-			row["pairs"].append({"in_time": str(last_in), "out_time": None, "worked_mins": 0})
 		# First check-in and last checkout are the earliest IN and latest OUT
 		# punches of the day (the same punches shown in Today's Timeline).
 		row["first_paired_in"] = row.get("first_in")
@@ -585,8 +579,6 @@ def get_employee_time_tracking(employee: str, date: str | None = None) -> dict:
 				if last_out_seen is not None:
 					out_mins += max(0, int((moment - last_out_seen).total_seconds() // 60))
 					last_out_seen = None
-				if last_in is not None:
-					pairs.append({"in_time": str(last_in), "out_time": None, "worked_mins": 0})
 				last_in = moment
 			elif kind == "out":
 				if last_in is not None:
@@ -595,11 +587,7 @@ def get_employee_time_tracking(employee: str, date: str | None = None) -> dict:
 					sessions += 1
 					pairs.append({"in_time": str(last_in), "out_time": ts, "worked_mins": duration})
 					last_in = None
-				else:
-					pairs.append({"in_time": None, "out_time": ts, "worked_mins": 0})
 				last_out_seen = moment
-		if last_in is not None:
-			pairs.append({"in_time": str(last_in), "out_time": None, "worked_mins": 0})
 		status = (
 			att.status if att
 			else ("Present" if first_in else (holidays.get(day_str) or ("On Leave" if day_str in leaves else "Not Marked")))
