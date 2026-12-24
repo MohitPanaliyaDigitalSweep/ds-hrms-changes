@@ -523,6 +523,15 @@ const overallKpis = computed(() => {
 			],
 		},
 		{
+			title: "Timing",
+			items: [
+				{ label: "Late entries (this month)", value: k.late_entries_month ?? 0, hint: "attendance records", color: "#b45309", action: () => window.frappe?.set_route("List", "Attendance", { late_entry: 1 }) },
+				{ label: "Early exits (this month)", value: k.early_exits_month ?? 0, hint: "attendance records", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Attendance", { early_exit: 1 }) },
+				{ label: "Avg check-in (this month)", value: k.avg_in_time_month || "—", hint: "average in time", color: "#0f766e" },
+				{ label: "Avg check-out (this month)", value: k.avg_out_time_month || "—", hint: "average out time", color: "#2563eb" },
+			],
+		},
+		{
 			title: "Activity (overall)",
 			items: [
 				{ label: "Overtime requests", value: k.overtime_requests_total ?? 0, hint: "all requests", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Overtime Request") },

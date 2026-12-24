@@ -590,6 +590,29 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 		"rows": sheet_rows,
 	}
 
+	# Overall timing aggregates for the month (from Attendance records).
+	month_timing_rows = frappe.get_list(
+		"Attendance",
+		filters={
+			"docstatus": 1,
+			"attendance_date": ["between", [str(month_first), date]],
+		},
+		fields=["in_time", "out_time", "late_entry", "early_exit"],
+		limit_page_length=0,
+	)
+
+	def _avg_hhmm(values) -> str | None:
+		seconds = []
+		for value in values:
+			try:
+				seconds.append(value.hour * 3600 + value.minute * 60 + value.second)
+			except Exception:
+				continue
+		if not seconds:
+			return None
+		avg = round(sum(seconds) / len(seconds))
+		return f"{avg // 3600:02d}:{(avg % 3600) // 60:02d}"
+
 	kpis = {
 		"total_employees": len(rows),
 		"present": sum(
@@ -629,6 +652,10 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 		"approved_leave_applications": frappe.db.count("Leave Application", {"status": "Approved"}),
 		"overtime_requests_total": frappe.db.count("Overtime Request"),
 		"manual_requests_total": frappe.db.count(DOCTYPE),
+		"late_entries_month": sum(frappe.utils.cint(r.late_entry) for r in month_timing_rows),
+		"early_exits_month": sum(frappe.utils.cint(r.early_exit) for r in month_timing_rows),
+		"avg_in_time_month": _avg_hhmm(r.in_time for r in month_timing_rows if r.in_time),
+		"avg_out_time_month": _avg_hhmm(r.out_time for r in month_timing_rows if r.out_time),
 	}
 
 	return {
