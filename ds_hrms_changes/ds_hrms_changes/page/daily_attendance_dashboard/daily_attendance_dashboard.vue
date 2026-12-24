@@ -2,6 +2,7 @@
 	<div class="dd">
 		<header class="dd-header">
 			<h1 class="dd-title">Daily Attendance</h1>
+			<span v-if="data" class="dd-date-pill">{{ formatDate(data.date) }}</span>
 		</header>
 
 		<div v-if="loading && !data" class="dsd-spinner-wrap">
@@ -9,63 +10,135 @@
 			<span>Loading the day…</span>
 		</div>
 		<div v-else-if="error" class="dd-state dd-error">{{ error }}</div>
-		<div v-else-if="!bannerEmployee" class="dd-state dd-error">No employee selected.</div>
+		<div v-else-if="!data" class="dd-state dd-error">No employee selected.</div>
 
-		<!-- Individual employee daily attendance banner -->
-		<section v-else class="dd-banner">
-			<div class="dd-banner-art" aria-hidden="true"></div>
-
-			<div class="dd-banner-top">
-				<div class="dd-banner-photo">
-					<img
-						v-if="bannerEmployee.image"
-						:src="bannerEmployee.image"
-						:alt="bannerEmployee.employee_name"
-					/>
-					<span v-else>{{ initials(bannerEmployee.employee_name) }}</span>
+		<template v-else>
+			<!-- Blue profile tile + employee identity -->
+			<section class="dd-profile">
+				<div class="dd-profile-tile">
+					<img v-if="data.profile.image" :src="data.profile.image" :alt="data.profile.employee_name" />
+					<span v-else>{{ initials(data.profile.employee_name) }}</span>
 				</div>
-				<div class="dd-banner-info">
-					<div class="dsd-hero-eyebrow">DAILY ATTENDANCE</div>
-					<h2 class="dsd-hero-name">{{ bannerEmployee.employee_name }}</h2>
-					<div class="dsd-hero-role">
-						{{ formatDate(data.date) }}
-						<span v-if="bannerEmployee.designation"> · {{ bannerEmployee.designation }}</span>
-						<span v-if="bannerEmployee.department"> · {{ bannerEmployee.department }}</span>
-					</div>
-					<div class="dd-banner-flags">
-						<span class="dd-banner-status" :class="statusClass(bannerEmployee.status)">
-							{{ bannerEmployee.status }}
-						</span>
-						<span v-if="bannerEmployee.is_late" class="dd-banner-flag dd-late">Late arrival</span>
-						<span v-if="bannerEmployee.early_exit" class="dd-banner-flag dd-early">Early exit</span>
-						<span v-if="bannerEmployee.leave_type" class="dd-banner-flag">{{ bannerEmployee.leave_type }}</span>
+				<div class="dd-profile-info">
+					<div class="dd-profile-eyebrow">EMPLOYEE TIME TRACKING</div>
+					<h2 class="dd-profile-name">{{ data.profile.employee_name }}</h2>
+					<div class="dd-profile-meta">
+						<span v-if="data.profile.designation">{{ data.profile.designation }}</span>
+						<span v-if="data.profile.department"> · {{ data.profile.department }}</span>
+						<span v-if="data.profile.shift"> · {{ data.profile.shift }}</span>
 					</div>
 				</div>
-			</div>
+				<div class="dd-profile-badges">
+					<span class="dd-status" :class="statusClass(data.day.status)">{{ data.day.status }}</span>
+					<span v-if="data.day.late" class="dd-flag dd-flag-late">Late</span>
+					<span v-if="data.day.early" class="dd-flag dd-flag-early">Early</span>
+				</div>
+			</section>
 
-			<div class="dd-banner-kpis">
-				<div class="dd-banner-kpi">
+			<!-- Compact summary cards: hours and attendance metrics -->
+			<section class="dd-summary">
+				<div class="dd-stat">
 					<span>Check in</span>
-					<b>{{ shortTime(bannerEmployee.first_check_in || bannerEmployee.in_time) }}</b>
+					<b>{{ shortTime(data.day.first_in) }}</b>
 				</div>
-				<div class="dd-banner-kpi">
+				<div class="dd-stat">
 					<span>Check out</span>
-					<b>{{ shortTime(bannerEmployee.last_check_out || bannerEmployee.out_time) }}</b>
+					<b>{{ shortTime(data.day.last_out) }}</b>
 				</div>
-				<div class="dd-banner-kpi">
+				<div class="dd-stat dd-stat-accent">
 					<span>Worked</span>
-					<b>{{ bannerEmployee.worked_mins ?? 0 }}m</b>
+					<b>{{ workedLabel(data.day.worked_mins) }}</b>
 				</div>
-				<div class="dd-banner-kpi">
+				<div class="dd-stat">
 					<span>Sessions</span>
-					<b>{{ bannerEmployee.sessions ?? 0 }}</b>
+					<b>{{ data.day.sessions ?? 0 }}</b>
 				</div>
-				<div class="dd-banner-kpi">
+				<div class="dd-stat">
 					<span>Out time</span>
-					<b>{{ bannerEmployee.out_mins ?? 0 }}m</b>
+					<b>{{ data.day.out_mins ?? 0 }}m</b>
 				</div>
+				<div class="dd-stat">
+					<span>Week total</span>
+					<b>{{ workedLabel(data.week_totals.worked_mins) }}</b>
+				</div>
+			</section>
+
+			<!-- Weekly timesheet (left) + monthly calendar (right) -->
+			<div class="dd-main-grid">
+				<section class="dd-panel dd-timesheet">
+					<div class="dd-panel-head">
+						<h3>Weekly Timesheet</h3>
+						<span>{{ weekRange }}</span>
+					</div>
+					<div class="dd-progress-wrap">
+						<div class="dd-progress-labels">
+							<span>Weekly progress · {{ workedLabel(data.week_totals.worked_mins) }} / {{ workedLabel(data.week_totals.target_mins) }}</span>
+							<b>{{ weekPct }}%</b>
+						</div>
+						<div class="dd-progress-track">
+							<i :style="{ width: weekPct + '%' }"></i>
+						</div>
+					</div>
+					<table class="dd-table">
+						<thead>
+							<tr>
+								<th>Day</th>
+								<th>Check in</th>
+								<th>Check out</th>
+								<th>Worked</th>
+								<th>Sessions</th>
+								<th>Out time</th>
+								<th>Status</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr
+								v-for="row in data.week"
+								:key="row.date"
+								:class="{ 'dd-today-row': row.is_today }"
+							>
+								<td>
+									<b>{{ dayName(row.date) }}</b>
+									<span class="dd-day-num">{{ Number(row.date.slice(8, 10)) }}</span>
+								</td>
+								<td>{{ shortTime(row.first_in) }}</td>
+								<td>{{ shortTime(row.last_out) }}</td>
+								<td>{{ row.worked_mins ? workedLabel(row.worked_mins) : "—" }}</td>
+								<td>{{ row.sessions || "—" }}</td>
+								<td>{{ row.out_mins ? row.out_mins + "m" : "—" }}</td>
+								<td>
+									<span class="dd-mini-status" :class="statusClass(row.status)">{{ row.status }}</span>
+									<span v-if="row.late" class="dd-dot dd-dot-late" title="Late arrival"></span>
+									<span v-if="row.early" class="dd-dot dd-dot-early" title="Early exit"></span>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</section>
+
+				<section class="dd-panel dd-calendar-panel">
+					<div class="dd-panel-head">
+						<h3>{{ data.month.label }}</h3>
+						<span>Monthly overview</span>
+					</div>
+					<div class="dd-cal-weekdays">
+						<span v-for="(wd, i) in ['M', 'T', 'W', 'T', 'F', 'S', 'S']" :key="i">{{ wd }}</span>
+					</div>
+					<div class="dd-cal-grid">
+						<div v-for="(cell, i) in data.month.cells" :key="i" :class="['dd-cal-cell', cellClass(cell)]">
+							<span v-if="cell.day">{{ cell.day }}</span>
+						</div>
+					</div>
+					<div class="dd-cal-legend">
+						<span><i style="background: #10b981"></i>Present</span>
+						<span><i style="background: #3b82f6"></i>Leave</span>
+						<span><i style="background: #f59e0b"></i>Half / Late</span>
+						<span><i style="background: #ef4444"></i>Absent</span>
+						<span><i style="background: #8b5cf6"></i>Early</span>
+					</div>
+				</section>
 			</div>
-		</section>
+		</template>
 	</div>
 </template>
 
@@ -77,32 +150,67 @@ const data = ref(null);
 const loading = ref(false);
 const error = ref("");
 
-const bannerEmployee = computed(() => {
-	const empId =
+const employeeId = computed(
+	() =>
 		new URLSearchParams(window.location.search).get("employee") ||
-		window.localStorage.getItem("daily_employee");
-	const employees = data.value?.employees || [];
-	return (empId && employees.find((e) => e.name === empId)) || null;
+		window.localStorage.getItem("daily_employee")
+);
+
+const weekPct = computed(() => {
+	const t = data.value?.week_totals || {};
+	if (!t.target_mins) return 0;
+	return Math.min(100, Math.round(((t.worked_mins || 0) / t.target_mins) * 100));
 });
+
+const weekRange = computed(() => {
+	const week = data.value?.week || [];
+	if (!week.length) return "";
+	return `${Number(week[0].date.slice(8, 10))} – ${Number(week[6].date.slice(8, 10))} ${monthShort(week[0].date)}`;
+});
+
+function monthShort(value) {
+	const [y, m] = String(value).split("-").map(Number);
+	return new Date(y, m - 1, 1).toLocaleDateString("en", { month: "short" });
+}
 
 function formatDate(value) {
 	if (!value) return "—";
 	const [y, m, d] = String(value).split(" ")[0].split("-").map(Number);
-	return `${d} ${new Date(y, m - 1, 1).toLocaleDateString("en", { month: "short" })} ${y}`;
+	return `${d} ${monthShort(value)} ${y}`;
+}
+
+function dayName(value) {
+	const [y, m, d] = String(value).split("-").map(Number);
+	return new Date(y, m - 1, d).toLocaleDateString("en", { weekday: "short" });
 }
 
 function shortTime(value) {
 	return value ? String(value).slice(11, 16) : "—";
 }
 
+function workedLabel(mins) {
+	const m = Number(mins || 0);
+	return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+}
+
 function statusClass(status) {
 	return {
-		Present: "dd-status-present",
-		"Work From Home": "dd-status-present",
-		"Half Day": "dd-status-half",
-		"On Leave": "dd-status-leave",
-		Absent: "dd-status-absent",
-	}[status] || "dd-status-none";
+		Present: "st-present",
+		"Work From Home": "st-present",
+		"Half Day": "st-half",
+		"On Leave": "st-leave",
+		Absent: "st-absent",
+		Holiday: "st-none",
+		"Weekly Off": "st-none",
+		"Not Marked": "st-none",
+	}[status] || "st-none";
+}
+
+function cellClass(cell) {
+	if (cell.empty) return "dd-cell-empty";
+	const classes = [`dd-cell-${statusClass(cell.status)}`];
+	if (cell.is_today) classes.push("dd-cell-today");
+	return classes;
 }
 
 function initials(name) {
@@ -116,10 +224,16 @@ function initials(name) {
 }
 
 async function load() {
+	if (!employeeId.value) {
+		error.value = "No employee selected.";
+		return;
+	}
 	loading.value = true;
 	error.value = "";
 	try {
-		data.value = await window.frappe.xcall(`${API}.get_daily_dashboard`);
+		data.value = await window.frappe.xcall(`${API}.get_employee_time_tracking`, {
+			employee: employeeId.value,
+		});
 	} catch (e) {
 		error.value = e?.message || "Could not load the dashboard";
 		data.value = null;
@@ -141,7 +255,8 @@ onMounted(load);
 	overscroll-behavior: contain;
 	-webkit-overflow-scrolling: touch;
 	padding: 1.25rem;
-	color: var(--ink-gray-8, #1f2937);
+	background: #f4f8ff;
+	color: #1e3a8a;
 	font-size: 13px;
 }
 .dd-header {
@@ -153,123 +268,255 @@ onMounted(load);
 	justify-content: space-between;
 	gap: 1rem;
 	margin: -1.25rem 0 1.25rem;
-	padding: 1.25rem 0 0.75rem;
-	background: var(--surface-modal, #fff);
-	box-shadow: 0 1px 0 var(--outline-gray-3, #e5e7eb);
+	padding: 1.25rem 0 0.85rem;
+	background: #fff;
+	border-bottom: 1px solid #dbe8ff;
 }
-.dd-title { font-size: 20px; font-weight: 700; margin: 0; }
+.dd-title { font-size: 20px; font-weight: 700; margin: 0; color: #1e3a8a; }
+.dd-date-pill {
+	padding: 4px 12px;
+	border-radius: 999px;
+	background: #eff6ff;
+	color: #2563eb;
+	font-size: 11px;
+	font-weight: 600;
+}
 .dd-state { padding: 3rem; text-align: center; }
 .dd-error { color: #b91c1c; }
 
-.dd-banner {
-	position: relative;
-	border-radius: 16px;
-	overflow: hidden;
-	padding: 1.5rem;
-	background: linear-gradient(115deg, #0d9488, #2563eb 65%, #6366f1);
-	color: #fff;
-	box-shadow: 0 10px 28px rgb(15 23 42 / 12%);
-}
-.dd-banner-art {
-	position: absolute;
-	inset: 0;
-	pointer-events: none;
-	background:
-		radial-gradient(circle at 88% 12%, rgb(255 255 255 / 22%) 0 16%, transparent 16.5%),
-		radial-gradient(circle at 76% 95%, rgb(255 255 255 / 12%) 0 22%, transparent 22.5%);
-}
-.dd-banner-top {
-	position: relative;
+/* Blue profile tile + identity */
+.dd-profile {
 	display: flex;
 	align-items: center;
-	gap: 1.15rem;
-	padding-bottom: 1.25rem;
-	border-bottom: 1px solid rgb(255 255 255 / 22%);
+	gap: 1rem;
+	padding: 1rem 1.2rem;
+	margin-bottom: 0.9rem;
+	border: 1px solid #dbe8ff;
+	border-radius: 14px;
+	background: #fff;
+	box-shadow: 0 2px 10px rgb(37 99 235 / 6%);
 }
-.dd-banner-photo {
-	width: 78px;
-	height: 78px;
-	border-radius: 50%;
-	border: 3px solid rgb(255 255 255 / 80%);
+.dd-profile-tile {
+	width: 68px;
+	height: 68px;
+	border-radius: 12px;
 	overflow: hidden;
 	flex: 0 0 auto;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	background: rgb(255 255 255 / 20%);
+	background: linear-gradient(135deg, #2563eb, #38bdf8);
+	color: #fff;
 	font-size: 22px;
 	font-weight: 700;
+	box-shadow: 0 4px 12px rgb(37 99 235 / 20%);
 }
-.dd-banner-photo img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
+.dd-profile-tile img { width: 100%; height: 100%; object-fit: cover; }
+.dd-profile-info { flex: 1; min-width: 0; }
+.dd-profile-eyebrow {
+	font-size: 9px;
+	font-weight: 700;
+	letter-spacing: 0.1em;
+	color: #3b82f6;
 }
-.dd-banner-info { min-width: 0; }
-.dd-banner-info .dsd-hero-eyebrow { color: rgb(255 255 255 / 80%); }
-.dd-banner-info .dsd-hero-name { color: #fff; }
-.dd-banner-info .dsd-hero-role { color: rgb(255 255 255 / 88%); }
-.dd-banner-flags {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-	margin-top: 0.65rem;
-}
-.dd-banner-status,
-.dd-banner-flag {
+.dd-profile-name { margin: 3px 0 2px; font-size: 19px; font-weight: 700; }
+.dd-profile-meta { font-size: 11px; color: #64748b; }
+.dd-profile-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.dd-status, .dd-flag, .dd-mini-status {
 	display: inline-flex;
 	align-items: center;
-	padding: 2px 9px;
+	padding: 3px 9px;
 	border-radius: 999px;
 	font-size: 10px;
 	font-weight: 600;
-	background: rgb(255 255 255 / 20%);
-	color: #fff;
+	white-space: nowrap;
 }
-.dd-status-present { background: rgb(220 252 231 / 92%) !important; color: #166534 !important; }
-.dd-status-half { background: rgb(254 243 199 / 92%) !important; color: #92400e !important; }
-.dd-status-leave { background: rgb(219 234 254 / 92%) !important; color: #1e40af !important; }
-.dd-status-absent { background: rgb(254 226 226 / 92%) !important; color: #991b1b !important; }
-.dd-late { background: rgb(254 243 199 / 92%) !important; color: #92400e !important; }
-.dd-early { background: rgb(237 233 254 / 92%) !important; color: #5b21b6 !important; }
+.st-present { background: #dcfce7; color: #166534; }
+.st-half { background: #fef3c7; color: #92400e; }
+.st-leave { background: #dbeafe; color: #1e40af; }
+.st-absent { background: #fee2e2; color: #991b1b; }
+.st-none { background: #f1f5f9; color: #64748b; }
+.dd-flag-late { background: #fef3c7; color: #92400e; }
+.dd-flag-early { background: #ede9fe; color: #5b21b6; }
 
-.dd-banner-kpis {
-	position: relative;
+/* Compact summary cards */
+.dd-summary {
 	display: grid;
-	grid-template-columns: repeat(5, minmax(0, 1fr));
-	gap: 0.65rem;
-	margin-top: 1.15rem;
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+	gap: 0.6rem;
+	margin-bottom: 1rem;
 }
-.dd-banner-kpi {
-	border: 1px solid rgb(255 255 255 / 25%);
+.dd-stat {
+	border: 1px solid #dbe8ff;
 	border-radius: 10px;
-	padding: 0.7rem 0.85rem;
-	background: rgb(255 255 255 / 14%);
-	backdrop-filter: blur(6px);
+	padding: 0.65rem 0.8rem;
+	background: #fff;
+	box-shadow: 0 2px 8px rgb(37 99 235 / 4%);
 }
-.dd-banner-kpi span {
+.dd-stat-accent { background: #eff6ff; border-color: #bfdbfe; }
+.dd-stat span {
 	display: block;
 	font-size: 9px;
-	letter-spacing: 0.06em;
+	letter-spacing: 0.05em;
 	text-transform: uppercase;
-	color: rgb(255 255 255 / 82%);
+	color: #64748b;
 }
-.dd-banner-kpi b {
+.dd-stat b {
 	display: block;
 	margin-top: 4px;
-	font-size: 19px;
+	font-size: 16px;
+	color: #1e3a8a;
 	font-variant-numeric: tabular-nums;
 }
+.dd-stat-accent b { color: #2563eb; }
 
-@media (max-width: 900px) {
-	.dd-banner-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Main two-column grid */
+.dd-main-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+	gap: 0.9rem;
+	align-items: start;
+}
+.dd-panel {
+	border: 1px solid #dbe8ff;
+	border-radius: 14px;
+	background: #fff;
+	padding: 1rem 1.1rem;
+	box-shadow: 0 2px 10px rgb(37 99 235 / 5%);
+}
+.dd-panel-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.5rem;
+	margin-bottom: 0.85rem;
+}
+.dd-panel-head h3 { margin: 0; font-size: 14px; font-weight: 700; color: #1e3a8a; }
+.dd-panel-head span { font-size: 10px; color: #64748b; }
+
+/* Long blue horizontal progress bar */
+.dd-progress-wrap { margin-bottom: 0.9rem; }
+.dd-progress-labels {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-size: 10px;
+	color: #64748b;
+	margin-bottom: 5px;
+}
+.dd-progress-labels b { color: #2563eb; font-variant-numeric: tabular-nums; }
+.dd-progress-track {
+	height: 10px;
+	border-radius: 999px;
+	background: #e0edff;
+	overflow: hidden;
+}
+.dd-progress-track i {
+	display: block;
+	height: 100%;
+	border-radius: 999px;
+	background: linear-gradient(90deg, #2563eb, #38bdf8);
+	transition: width 250ms ease;
+}
+
+/* Weekly timesheet table */
+.dd-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.dd-table th {
+	text-align: left;
+	padding: 7px 6px;
+	font-size: 9px;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	color: #64748b;
+	border-bottom: 1px solid #e2ecff;
+}
+.dd-table td {
+	padding: 7px 6px;
+	border-bottom: 1px solid #f1f6ff;
+	color: #334155;
+	font-variant-numeric: tabular-nums;
+}
+.dd-table tr:last-child td { border-bottom: 0; }
+.dd-today-row td { background: #eff6ff; }
+.dd-day-num { margin-left: 5px; color: #94a3b8; font-size: 10px; }
+.dd-mini-status { padding: 2px 7px; font-size: 9px; }
+.dd-dot {
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	margin-left: 4px;
+}
+.dd-dot-late { background: #f59e0b; }
+.dd-dot-early { background: #8b5cf6; }
+
+/* Monthly calendar overview */
+.dd-cal-weekdays, .dd-cal-grid {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 4px;
+}
+.dd-cal-weekdays {
+	margin-bottom: 5px;
+	font-size: 9px;
+	font-weight: 700;
+	text-align: center;
+	color: #94a3b8;
+}
+.dd-cal-cell {
+	aspect-ratio: 1;
+	border-radius: 7px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 10px;
+	font-weight: 600;
+	position: relative;
+	background: #f8fbff;
+	color: #64748b;
+}
+.dd-cal-cell.dd-cell-empty { background: transparent; }
+.dd-cell-st-present { background: #d1fae5; color: #065f46; }
+.dd-cell-st-leave { background: #dbeafe; color: #1e40af; }
+.dd-cell-st-half { background: #fef3c7; color: #92400e; }
+.dd-cell-st-absent { background: #fee2e2; color: #991b1b; }
+.dd-cell-st-none { background: #f1f5f9; color: #64748b; }
+.dd-cell-today { outline: 2px solid #2563eb; outline-offset: -2px; }
+.dd-cal-cell::after {
+	content: "";
+	position: absolute;
+	bottom: 3px;
+	right: 3px;
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+}
+.dd-cal-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	margin-top: 0.85rem;
+	padding-top: 0.7rem;
+	border-top: 1px solid #e2ecff;
+	font-size: 9px;
+	color: #64748b;
+}
+.dd-cal-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.dd-cal-legend i { width: 7px; height: 7px; border-radius: 2px; }
+
+@media (max-width: 1100px) {
+	.dd-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	.dd-main-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 768px) {
 	.dd { padding: 0.75rem; }
 	.dd-header { margin: -0.75rem 0 1rem; padding-top: 0.75rem; }
-	.dd-banner { padding: 1rem; }
-	.dd-banner-top { gap: 0.85rem; }
-	.dd-banner-photo { width: 58px; height: 58px; font-size: 17px; }
-	.dd-banner-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.dd-profile { flex-wrap: wrap; }
+	.dd-profile-badges { width: 100%; }
+	.dd-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.dd-panel { padding: 0.85rem; }
+	.dd-table { font-size: 10px; }
+	.dd-table th, .dd-table td { padding: 6px 4px; }
 }
 </style>

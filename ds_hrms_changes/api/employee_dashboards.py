@@ -2,6 +2,7 @@
 # License: MIT. See LICENSE
 """Backing data for the Daily Attendance and All Employees dashboards."""
 
+import calendar
 from datetime import datetime, timedelta
 
 import frappe
@@ -486,3 +487,150 @@ def update_request_status(name: str, action: str) -> dict:
 	else:
 		frappe.throw(_("Unknown action"))
 	return {"status": frappe.db.get_value(DOCTYPE, name, "status")}
+
+@frappe.whitelist()
+def get_employee_time_tracking(employee: str, date: str | None = None) -> dict:
+	"""Individual employee view: daily summary, weekly timesheet and monthly calendar."""
+	_require_hr()
+	if not frappe.db.exists("Employee", employee):
+		frappe.throw(_("Employee not found"))
+	date = str(getdate(date or nowdate()))
+	d = getdate(date)
+	week_start = d - timedelta(days=d.weekday())
+	month_last = calendar.monthrange(d.year, d.month)[1]
+	range_end = str(max(week_start + timedelta(days=6), d.replace(day=month_last)))
+	range_start = str(week_start)
+
+	emp = frappe.get_doc("Employee", employee)
+	attendance = {
+		str(row.attendance_date): row
+		for row in frappe.get_list(
+			"Attendance",
+			filters={
+				"employee": employee,
+				"attendance_date": ["between", [range_start, range_end]],
+				"docstatus": 1,
+			},
+			fields=[
+				"attendance_date", "status", "in_time", "out_time",
+				"late_entry", "early_exit", "leave_type", "working_hours",
+			],
+			limit_page_length=0,
+		)
+	}
+	checkins: dict[str, list] = {}
+	for log in frappe.get_list(
+		"Employee Checkin",
+		filters={
+			"employee": employee,
+			"time": ["between", [f"{range_start} 00:00:00", f"{range_end} 23:59:59"]],
+		},
+		fields=["time", "log_type"],
+		order_by="time asc",
+		limit_page_length=0,
+	):
+		key = str(getdate(log.time))
+		checkins.setdefault(key, []).append(((log.log_type or "").lower(), str(log.time)))
+
+	leaves: set[str] = set()
+	for leave in _approved_leaves(range_start, range_end):
+		if leave.employee != employee:
+			continue
+		cur = getdate(leave.from_date)
+		end = getdate(leave.to_date)
+		while cur <= end:
+			leaves.add(str(cur))
+			cur = add_days(cur, 1)
+
+	holidays: dict[str, str] = {}
+	try:
+		for row in get_holiday_dates_between_range(
+			employee, range_start, range_end, as_dict=True, raise_exception_for_holiday_list=False
+		) or []:
+			holidays[str(getdate(row.holiday_date))] = (
+				"Weekly Off" if frappe.utils.cint(row.weekly_off) else "Holiday"
+			)
+	except Exception:
+		pass
+
+	today = str(nowdate())
+
+	def summarize(day_str: str) -> dict:
+		att = attendance.get(day_str)
+		seq = checkins.get(day_str, [])
+		first_in = next((ts for kind, ts in seq if kind == "in"), None)
+		last_out = next((ts for kind, ts in reversed(seq) if kind == "out"), None)
+		worked_mins = sessions = out_mins = 0
+		last_in = last_out_seen = None
+		for kind, ts in seq:
+			try:
+				moment = datetime.fromisoformat(ts)
+			except ValueError:
+				continue
+			if kind == "in":
+				if last_out_seen is not None:
+					out_mins += max(0, int((moment - last_out_seen).total_seconds() // 60))
+					last_out_seen = None
+				last_in = moment
+			elif kind == "out":
+				if last_in is not None:
+					worked_mins += max(0, int((moment - last_in).total_seconds() // 60))
+					sessions += 1
+					last_in = None
+				last_out_seen = moment
+		status = (
+			att.status if att
+			else ("Present" if first_in else (holidays.get(day_str) or ("On Leave" if day_str in leaves else "Not Marked")))
+		)
+		late_live = False
+		if first_in:
+			limit = _shift_start_limit(emp.default_shift, day_str)
+			if limit and datetime.fromisoformat(first_in) > limit:
+				late_live = True
+		return {
+			"date": day_str,
+			"status": status,
+			"leave_type": (att.leave_type if att and att.leave_type else None),
+			"first_in": first_in,
+			"last_out": last_out,
+			"worked_mins": worked_mins,
+			"sessions": sessions,
+			"out_mins": out_mins,
+			"late": bool((att and frappe.utils.cint(att.late_entry)) or late_live),
+			"early": bool(att and frappe.utils.cint(att.early_exit)),
+			"is_today": day_str == today,
+		}
+
+	day = summarize(date)
+	week = [summarize(str(week_start + timedelta(days=i))) for i in range(7)]
+	week_totals = {
+		"worked_mins": sum(row["worked_mins"] for row in week),
+		"sessions": sum(row["sessions"] for row in week),
+		"out_mins": sum(row["out_mins"] for row in week),
+		"present_days": sum(1 for row in week if row["status"] in ("Present", "Work From Home", "Half Day") or row["first_in"]),
+		"target_mins": 480 * 5,
+	}
+	month_cells = [{"empty": True} for _ in range((d.replace(day=1).weekday()))]
+	for day_num in range(1, month_last + 1):
+		cell = summarize(str(d.replace(day=day_num)))
+		cell["day"] = day_num
+		month_cells.append(cell)
+
+	return {
+		"date": date,
+		"profile": {
+			"name": emp.name,
+			"employee_name": emp.employee_name,
+			"image": emp.image,
+			"designation": emp.designation,
+			"department": emp.department,
+			"shift": emp.default_shift,
+		},
+		"day": day,
+		"week": week,
+		"week_totals": week_totals,
+		"month": {
+			"label": d.strftime("%B %Y"),
+			"cells": month_cells,
+		},
+	}
