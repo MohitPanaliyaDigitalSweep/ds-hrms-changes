@@ -456,7 +456,8 @@ function initials(name) {
 
 function openDaily(employee) {
 	window.localStorage.setItem("daily_employee", employee);
-	window.frappe?.set_route("daily-attendance-dashboard", { employee });
+	// Full navigation avoids a cached desk island showing the previous employee.
+	window.location.href = `/desk/daily-attendance-dashboard?employee=${encodeURIComponent(employee)}`;
 }
 
 async function load() {

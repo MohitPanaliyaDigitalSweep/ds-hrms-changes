@@ -83,8 +83,29 @@
 			</div>
 
 			<template v-if="activeTab === 'overview'">
-			<!-- Weekly timesheet (left) + monthly calendar (right) -->
+			<!-- Left column: Today's Timeline + Weekly Timesheet | Right column: Monthly Calendar -->
 			<div class="dd-main-grid">
+				<div class="dd-left-col">
+				<section class="dd-panel dd-timeline">
+					<div class="dd-panel-head">
+						<h3>Today's Timeline</h3>
+						<span>{{ data.day.pairs?.length || 0 }} sessions</span>
+					</div>
+					<div v-if="data.day.pairs?.length" class="dd-timeline-list">
+						<div v-for="(pair, index) in data.day.pairs" :key="index" class="dd-pair">
+							<div class="dd-pair-head">
+								<span class="dd-pair-in">IN {{ shortTime(pair.in_time) }}</span>
+								<span class="dd-pair-arrow">→</span>
+								<span class="dd-pair-out">OUT {{ shortTime(pair.out_time) }}</span>
+							</div>
+							<div class="dd-pair-duration">
+								{{ pair.out_time ? workedLabel(pair.worked_mins) + " worked" : "Still checked in" }}
+							</div>
+						</div>
+					</div>
+					<div v-else class="dd-empty-inline">No check-in / check-out punches today.</div>
+				</section>
+
 				<section class="dd-panel dd-timesheet">
 					<div class="dd-panel-head">
 						<h3>Weekly Timesheet</h3>
@@ -135,6 +156,7 @@
 						</tbody>
 					</table>
 				</section>
+				</div>
 
 				<section class="dd-panel dd-calendar-panel">
 					<div class="dd-panel-head">
@@ -145,16 +167,24 @@
 						<span v-for="(wd, i) in ['M', 'T', 'W', 'T', 'F', 'S', 'S']" :key="i">{{ wd }}</span>
 					</div>
 					<div class="dd-cal-grid">
-						<div v-for="(cell, i) in data.month.cells" :key="i" :class="['dd-cal-cell', cellClass(cell)]">
+						<div
+							v-for="(cell, i) in data.month.cells"
+							:key="i"
+							:class="['dd-cal-cell', cellClass(cell)]"
+							:title="cellTooltip(cell)"
+						>
 							<span v-if="cell.day">{{ cell.day }}</span>
+							<i v-if="cell.late" class="dd-cal-flag dd-cal-late" title="Late arrival"></i>
+							<i v-if="cell.early" class="dd-cal-flag dd-cal-early" title="Early exit"></i>
 						</div>
 					</div>
 					<div class="dd-cal-legend">
 						<span><i style="background: #10b981"></i>Present</span>
-						<span><i style="background: #3b82f6"></i>Leave</span>
-						<span><i style="background: #f59e0b"></i>Half / Late</span>
+						<span><i style="background: #3b82f6"></i>On leave</span>
+						<span><i style="background: #fde68a"></i>Half day</span>
 						<span><i style="background: #ef4444"></i>Absent</span>
-						<span><i style="background: #8b5cf6"></i>Early</span>
+						<span><i style="background: #f59e0b"></i>Late arrival</span>
+						<span><i style="background: #8b5cf6"></i>Early exit</span>
 					</div>
 				</section>
 			</div>
@@ -221,11 +251,13 @@ const activeTab = ref("overview");
 const loading = ref(false);
 const error = ref("");
 
-const employeeId = computed(
-	() =>
+function readEmployeeId() {
+	return (
 		new URLSearchParams(window.location.search).get("employee") ||
 		window.localStorage.getItem("daily_employee")
-);
+	);
+}
+const employeeId = ref(readEmployeeId());
 
 const weekPct = computed(() => {
 	const t = data.value?.week_totals || {};
@@ -320,6 +352,17 @@ function statusClass(status) {
 	}[status] || "st-none";
 }
 
+function cellTooltip(cell) {
+	if (cell.empty) return "";
+	const [y, m, d] = String(cell.date).split("-").map(Number);
+	const date = `${d} ${monthShort(cell.date)} ${y}`;
+	const parts = [date, cell.status];
+	if (cell.late) parts.push("Late arrival");
+	if (cell.early) parts.push("Early exit");
+	if (cell.leave_type) parts.push(cell.leave_type);
+	return parts.join(" · ");
+}
+
 function cellClass(cell) {
 	if (cell.empty) return "dd-cell-empty";
 	const classes = [`dd-cell-${statusClass(cell.status)}`];
@@ -338,6 +381,7 @@ function initials(name) {
 }
 
 async function load() {
+	employeeId.value = readEmployeeId();
 	if (!employeeId.value) {
 		error.value = "No employee selected.";
 		return;
@@ -356,7 +400,11 @@ async function load() {
 	}
 }
 
-onMounted(load);
+onMounted(() => {
+	load();
+	window.addEventListener("popstate", load);
+	window.addEventListener("hashchange", load);
+});
 </script>
 
 <style src="../dashboard-ui.css"></style>
@@ -597,15 +645,42 @@ onMounted(load);
 .dd-cell-st-absent { background: #fee2e2; color: #991b1b; }
 .dd-cell-st-none { background: #f1f5f9; color: #64748b; }
 .dd-cell-today { outline: 2px solid #2563eb; outline-offset: -2px; }
-.dd-cal-cell::after {
-	content: "";
+.dd-cal-flag {
 	position: absolute;
-	bottom: 3px;
-	right: 3px;
-	width: 5px;
-	height: 5px;
+	width: 6px;
+	height: 6px;
 	border-radius: 50%;
+	z-index: 1;
 }
+.dd-cal-late { top: 2px; right: 2px; background: #f59e0b; box-shadow: 0 0 0 1px #fff; }
+.dd-cal-early { bottom: 2px; left: 2px; background: #8b5cf6; box-shadow: 0 0 0 1px #fff; }
+
+.dd-left-col { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.dd-timeline-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.6rem; }
+.dd-pair {
+	border: 1px solid #dbeafe;
+	border-radius: 10px;
+	padding: 0.6rem 0.75rem;
+	background: #f8fbff;
+}
+.dd-pair-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 11px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.dd-pair-in { color: #166534; }
+.dd-pair-out { color: #991b1b; }
+.dd-pair-arrow { color: #94a3b8; }
+.dd-pair-duration {
+	margin-top: 4px;
+	font-size: 10px;
+	font-weight: 700;
+	color: #2563eb;
+}
+.dd-empty-inline { padding: 1rem 0; text-align: center; font-size: 11px; color: #64748b; }
 .dd-cal-legend {
 	display: flex;
 	flex-wrap: wrap;

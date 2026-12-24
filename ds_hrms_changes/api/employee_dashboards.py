@@ -562,6 +562,7 @@ def get_employee_time_tracking(employee: str, date: str | None = None) -> dict:
 		last_out = next((ts for kind, ts in reversed(seq) if kind == "out"), None)
 		worked_mins = sessions = out_mins = 0
 		last_in = last_out_seen = None
+		pairs = []
 		for kind, ts in seq:
 			try:
 				moment = datetime.fromisoformat(ts)
@@ -574,10 +575,14 @@ def get_employee_time_tracking(employee: str, date: str | None = None) -> dict:
 				last_in = moment
 			elif kind == "out":
 				if last_in is not None:
-					worked_mins += max(0, int((moment - last_in).total_seconds() // 60))
+					duration = max(0, int((moment - last_in).total_seconds() // 60))
+					worked_mins += duration
 					sessions += 1
+					pairs.append({"in_time": str(last_in), "out_time": ts, "worked_mins": duration})
 					last_in = None
 				last_out_seen = moment
+		if last_in is not None:
+			pairs.append({"in_time": str(last_in), "out_time": None, "worked_mins": 0})
 		status = (
 			att.status if att
 			else ("Present" if first_in else (holidays.get(day_str) or ("On Leave" if day_str in leaves else "Not Marked")))
@@ -596,6 +601,7 @@ def get_employee_time_tracking(employee: str, date: str | None = None) -> dict:
 			"worked_mins": worked_mins,
 			"sessions": sessions,
 			"out_mins": out_mins,
+			"pairs": pairs,
 			"late": bool((att and frappe.utils.cint(att.late_entry)) or late_live),
 			"early": bool(att and frappe.utils.cint(att.early_exit)),
 			"is_today": day_str == today,
