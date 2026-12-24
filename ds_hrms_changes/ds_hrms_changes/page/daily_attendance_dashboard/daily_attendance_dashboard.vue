@@ -657,19 +657,21 @@ onMounted(() => {
 
 .dd-left-col { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
 .dd-timeline-list { display: flex; flex-wrap: wrap; gap: 0.45rem; }
-.dd-pair-item { flex: 0 0 auto; min-width: 84px; }
+.dd-pair-item { flex: 0 0 auto; }
 .dd-pair {
 	display: flex;
-	flex-direction: column;
+	flex-direction: row;
 	align-items: center;
-	gap: 0;
+	justify-content: center;
+	gap: 7px;
 	border: 1px solid #bfdbfe;
 	border-radius: 8px;
-	padding: 0.3rem 0.65rem;
+	padding: 0.32rem 0.7rem;
 	background: #f8fbff;
 	font-size: 11px;
 	font-weight: 600;
 	line-height: 1.25;
+	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
 }
 .dd-pair-in { color: #166534; }

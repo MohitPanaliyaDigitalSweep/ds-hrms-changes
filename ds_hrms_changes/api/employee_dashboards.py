@@ -132,6 +132,7 @@ def _checkins_by_employee(date: str) -> dict[str, dict]:
 		seq = row.pop("sequence", [])
 		last_in = None
 		last_out = None
+		row["pairs"] = []
 		for log_type, ts in seq:
 			try:
 				moment = datetime.fromisoformat(ts)
@@ -144,10 +145,20 @@ def _checkins_by_employee(date: str) -> dict[str, dict]:
 				last_in = moment
 			elif log_type == "out":
 				if last_in is not None:
-					row["worked_mins"] += max(0, int((moment - last_in).total_seconds() // 60))
+					duration = max(0, int((moment - last_in).total_seconds() // 60))
+					row["worked_mins"] += duration
 					row["sessions"] += 1
+					row["pairs"].append({"in_time": str(last_in), "out_time": ts, "worked_mins": duration})
 					last_in = None
 				last_out = moment
+		if last_in is not None:
+			row["pairs"].append({"in_time": str(last_in), "out_time": None, "worked_mins": 0})
+		# The card's first check-in / last checkout follow the same IN→OUT
+		# pairs as Today's Timeline, ignoring stray unpaired punches.
+		pairs = row["pairs"]
+		row["first_paired_in"] = pairs[0]["in_time"] if pairs else row.get("first_in")
+		completed = [p for p in pairs if p["out_time"]]
+		row["last_paired_out"] = completed[-1]["out_time"] if completed else row.get("last_out")
 	return result
 
 
@@ -298,8 +309,8 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 				"early_exit": bool(att and frappe.utils.cint(att.early_exit)),
 				"check_in": check_in,
 				"check_out": check_out,
-				"first_check_in": logs.get("first_in"),
-				"last_check_out": logs.get("last_out"),
+				"first_check_in": logs.get("first_paired_in"),
+				"last_check_out": logs.get("last_paired_out"),
 				"worked_mins": logs.get("worked_mins", 0),
 				"out_mins": logs.get("out_mins", 0),
 				"sessions": logs.get("sessions", 0),
@@ -438,8 +449,8 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 				"working_hours": att.working_hours if att else 0,
 				"check_in": logs.get("last_in"),
 				"check_out": logs.get("last_out"),
-				"first_check_in": logs.get("first_in"),
-				"last_check_out": logs.get("last_out"),
+				"first_check_in": logs.get("first_paired_in"),
+				"last_check_out": logs.get("last_paired_out"),
 				"worked_mins": logs.get("worked_mins", 0),
 				"out_mins": logs.get("out_mins", 0),
 				"sessions": logs.get("sessions", 0),
