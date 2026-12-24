@@ -656,28 +656,29 @@ onMounted(() => {
 .dd-cal-early { bottom: 2px; left: 2px; background: #8b5cf6; box-shadow: 0 0 0 1px #fff; }
 
 .dd-left-col { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
-.dd-timeline-list { display: flex; flex-wrap: wrap; gap: 0.7rem; }
-.dd-pair-item { flex: 0 0 auto; min-width: 112px; }
+.dd-timeline-list { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.dd-pair-item { flex: 0 0 auto; min-width: 84px; }
 .dd-pair {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 2px;
+	gap: 0;
 	border: 1px solid #bfdbfe;
-	border-radius: 10px;
-	padding: 0.55rem 0.9rem;
+	border-radius: 8px;
+	padding: 0.3rem 0.65rem;
 	background: #f8fbff;
-	font-size: 12px;
+	font-size: 11px;
 	font-weight: 600;
+	line-height: 1.25;
 	font-variant-numeric: tabular-nums;
 }
 .dd-pair-in { color: #166534; }
 .dd-pair-out { color: #991b1b; }
-.dd-pair-arrow { color: #94a3b8; line-height: 1; }
+.dd-pair-arrow { color: #94a3b8; font-size: 10px; line-height: 1.1; }
 .dd-pair-duration {
-	margin-top: 5px;
+	margin-top: 3px;
 	text-align: center;
-	font-size: 10px;
+	font-size: 9px;
 	font-weight: 700;
 	color: #2563eb;
 }
