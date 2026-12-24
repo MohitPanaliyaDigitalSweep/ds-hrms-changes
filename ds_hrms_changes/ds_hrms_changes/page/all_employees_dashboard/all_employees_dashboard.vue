@@ -220,8 +220,22 @@
 			<template v-else-if="activeTab === 'daily'">
 				<section class="dsd-section">
 					<div class="dsd-section-head">
-						<h2 class="dsd-section-title">Daily statistics · {{ formatDate(data.date) }}</h2>
-						<span class="dsd-section-sub">today's workforce state</span>
+						<h2 class="dsd-section-title">
+							Daily statistics · {{ selectedDate <= todayIso() ? formatDate(selectedDate) : formatDate(data.date) }}
+						</h2>
+						<span class="dsd-section-sub">{{ selectedDate === todayIso() ? "today's workforce state" : "selected day's workforce state" }}</span>
+						<div class="ae-date-nav">
+							<button class="ae-reset-link" :class="{ 'ae-nav-hidden': selectedDate !== todayIso() }" @click="selectedDate = todayIso(); load()">Today</button>
+							<button class="ae-plain-arrow" title="Previous day" @click="shiftSelectedDate(-1)">‹</button>
+							<input
+								type="date"
+								class="dsd-input ae-date-input"
+								:value="selectedDate"
+								:max="todayIso()"
+								@change="(e) => { selectedDate = e.target.value; onDatePick(); }"
+							/>
+							<button class="ae-plain-arrow" title="Next day" :disabled="selectedDate >= todayIso()" @click="shiftSelectedDate(1)">›</button>
+						</div>
 					</div>
 					<div class="dsd-kpi-groups ae-uniform-groups">
 					<div v-for="group in dailyKpis" :key="group.title" class="dsd-kpi-group">
@@ -264,7 +278,7 @@
 			<div class="ae-daily-chart-grid">
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">
-						Today's status mix <span class="dsd-panel-hint">click a row to drill down</span>
+						{{ selectedDate === todayIso() ? "Today's" : "Selected day's" }} status mix <span class="dsd-panel-hint">click a row to drill down</span>
 					</h3>
 					<div class="dsd-donut-row">
 						<div class="dsd-donut" :style="{ background: allDonutStyle }">
@@ -312,7 +326,7 @@
 
 				<section class="dsd-panel" style="margin-top: 0.9rem">
 					<h3 class="dsd-panel-title">
-						Today's timeline <span class="dsd-panel-hint">live check-ins &amp; check-outs</span>
+						{{ selectedDate === todayIso() ? "Today's" : "Selected day's" }} timeline <span class="dsd-panel-hint">{{ selectedDate === todayIso() ? "live check-ins &amp; check-outs" : "check-ins &amp; check-outs" }}</span>
 					</h3>
 					<div v-if="timelineChart.length" class="ae-tl-chart">
 						<div v-for="row in timelineChart" :key="row.employee" class="ae-tl-row">
@@ -340,7 +354,7 @@
 							<span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>24:00</span>
 						</div>
 					</div>
-					<div v-else class="dsd-empty">No check-ins or check-outs recorded today.</div>
+					<div v-else class="dsd-empty">No check-ins or check-outs recorded for the selected date.</div>
 				</section>
 			</template>
 
@@ -436,6 +450,13 @@ const search = ref("");
 const department = ref("");
 const focusStatus = ref("");
 const sheetOffset = ref(0);
+function todayIso() {
+	const d = new Date();
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+		d.getDate()
+	).padStart(2, "0")}`;
+}
+const selectedDate = ref(todayIso());
 const designation = ref("");
 const data = ref(null);
 const loading = ref(false);
@@ -472,6 +493,24 @@ function listUrl(doctype, filters) {
 		.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(typeof v === "object" ? JSON.stringify(v) : v)}`)
 		.join("&");
 	return `/desk/${slug}${qs ? "?" + qs : ""}`;
+}
+
+function shiftSelectedDate(delta) {
+	const d = new Date(`${selectedDate.value}T00:00:00`);
+	if (isNaN(d)) return;
+	d.setDate(d.getDate() + delta);
+	const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+		d.getDate()
+	).padStart(2, "0")}`;
+	if (iso > todayIso()) return;
+	selectedDate.value = iso;
+	load();
+}
+
+function onDatePick() {
+	if (!selectedDate.value) selectedDate.value = todayIso();
+	if (selectedDate.value > todayIso()) selectedDate.value = todayIso();
+	load();
 }
 
 function stepSheetMonth(delta) {
@@ -815,6 +854,7 @@ async function load(quiet = false) {
 	if (!quiet) error.value = "";
 	try {
 		data.value = await window.frappe.xcall(`${API}.get_all_employees_dashboard`, {
+			date: selectedDate.value || undefined,
 			sheet_month_offset: sheetOffset.value,
 		});
 	} catch (e) {
@@ -830,7 +870,9 @@ async function load(quiet = false) {
 let refreshTimer = null;
 onMounted(() => {
 	load();
-	refreshTimer = setInterval(() => load(true), 60000);
+	refreshTimer = setInterval(() => {
+		if (selectedDate.value === todayIso()) load(true);
+	}, 60000);
 });
 onUnmounted(() => {
 	if (refreshTimer) clearInterval(refreshTimer);
@@ -1100,6 +1142,23 @@ onUnmounted(() => {
 	text-align: center;
 }
 .ae-nav-hidden { visibility: hidden; }
+.ae-date-nav {
+	margin-left: auto;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	white-space: nowrap;
+}
+.ae-date-input {
+	padding: 4px 8px;
+	font-size: 12px;
+	line-height: 1.4;
+}
+.ae-plain-arrow:disabled {
+	color: #cbd5e1;
+	cursor: default;
+	pointer-events: none;
+}
 @media (max-width: 768px) {
 	.ae {
 		padding: 0.75rem;

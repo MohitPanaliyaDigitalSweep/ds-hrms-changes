@@ -404,9 +404,11 @@ def _leave_summary(employee: str, date: str) -> dict:
 def get_all_employees_dashboard(
 	date: str | None = None, sheet_month_offset: int | str = 0
 ) -> dict:
-	"""All active employees with today's state and leave balances."""
+	"""All active employees with the selected date's state and leave balances."""
 	_require_hr()
 	date = str(getdate(date or nowdate()))
+	if getdate(date) > getdate(nowdate()):
+		frappe.throw(_("Date cannot be in the future"))
 	employees = _active_employees()
 	attendance = {
 		row.employee: row
