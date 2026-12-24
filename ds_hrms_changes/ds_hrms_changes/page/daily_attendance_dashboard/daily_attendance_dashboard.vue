@@ -208,97 +208,22 @@
 			</template>
 
 			<template v-else>
-				<div class="dd-analytics-head">
-					<div class="dd-period-switch" role="tablist">
-						<button
-							v-for="opt in periodOptions"
-							:key="opt.value"
-							:class="{ active: analyticsPeriod === opt.value }"
-							@click="analyticsPeriod = opt.value"
-						>
-							{{ opt.label }}
-						</button>
-					</div>
-					<span class="dd-analytics-range">{{ analytics?.label }}</span>
-				</div>
-
-				<div class="dd-analytics-grid">
-					<section class="dd-panel">
-						<div class="dd-panel-head">
-							<h3>Worked hours trend</h3>
-							<span>{{ periodTitle }}</span>
-						</div>
-						<div class="dd-line-wrap">
-							<svg :viewBox="`0 0 ${chartWidth} 100`" preserveAspectRatio="none" role="img" aria-label="Worked hours trend">
-								<line
-									v-for="gy in [20, 40, 60, 80]"
-									:key="gy"
-									x1="0"
-									:x2="chartWidth"
-									:y1="gy"
-									:y2="gy"
-									stroke="#e2ecff"
-									stroke-width="0.6"
-									vector-effect="non-scaling-stroke"
-								/>
-								<polygon :points="trendAreaPoints" fill="rgb(37 99 235 / 10%)" />
-								<polyline
-									:points="trendLinePoints"
-									fill="none"
-									stroke="#2563eb"
-									stroke-width="2"
-									stroke-linejoin="round"
-									stroke-linecap="round"
-									vector-effect="non-scaling-stroke"
-								/>
-							</svg>
-							<div class="dd-trend-dots">
-								<span
-									v-for="(pt, idx) in trendPoints"
-									:key="idx"
-									class="dd-trend-dot"
-									:style="{ left: pt.x + '%', top: pt.y + '%' }"
-									:title="`${pt.label}: ${workedLabel(pt.worked_mins)}`"
-								></span>
-							</div>
-						</div>
-						<div class="dd-trend-labels">
-							<span v-for="pt in trendPoints" :key="pt.label">{{ pt.label }}</span>
-						</div>
-					</section>
-
-					<section class="dd-panel">
-						<div class="dd-panel-head">
-							<h3>Attendance mix</h3>
-							<span>{{ analytics?.label }}</span>
-						</div>
-						<div class="dd-mix-row">
-							<div class="dd-mix-donut" :style="{ background: analyticsDonutStyle }">
-								<div class="dd-mix-hole"><b>{{ analyticsMixTotal }}</b><span>days</span></div>
-							</div>
-							<div class="dd-mix-legend">
-								<div v-for="part in analyticsMix" :key="part.label">
-									<i :style="{ background: part.color }"></i>
-									<span>{{ part.label }}</span>
-									<b>{{ part.value }}</b>
-								</div>
-							</div>
-						</div>
-					</section>
-				</div>
-
-				<section class="dd-panel dd-weekly-totals" style="margin-top: 0.9rem">
+				<section class="dd-panel dd-year-chart">
 					<div class="dd-panel-head">
-						<h3>Performance summary</h3>
-						<span>{{ analytics?.label }}</span>
+						<h3>Monthly Trend · {{ data.month.year }}</h3>
+						<span>worked hours across the year</span>
 					</div>
-					<div class="dd-summary dd-summary-inside">
-						<div class="dd-stat dd-stat-accent"><span>Worked</span><b>{{ workedLabel(analytics?.worked_mins) }}</b></div>
-						<div class="dd-stat"><span>Sessions</span><b>{{ analytics?.sessions ?? 0 }}</b></div>
-						<div class="dd-stat"><span>Out time</span><b>{{ analytics?.out_mins ?? 0 }}m</b></div>
-						<div class="dd-stat"><span>Present days</span><b>{{ analytics?.present_days ?? 0 }}</b></div>
-						<div class="dd-stat"><span>Late arrivals</span><b>{{ analytics?.late_days ?? 0 }}</b></div>
-						<div class="dd-stat"><span>Early exits</span><b>{{ analytics?.early_days ?? 0 }}</b></div>
+					<div class="dd-year-bars">
+						<div
+							v-for="pt in yearTrend"
+							:key="pt.label"
+							class="dd-year-col"
+							:title="pt.title"
+						>
+							<b class="dd-year-val">{{ pt.worked_mins ? workedLabel(pt.worked_mins) : "" }}</b>
+							<div class="dd-year-track"><i :style="{ height: pt.pct + '%' }"></i></div>
+							<span>{{ pt.label }}</span>
+						</div>
 					</div>
 				</section>
 			</template>
@@ -313,115 +238,15 @@ import { computed, onMounted, ref } from "vue";
 const API = "ds_hrms_changes.api.employee_dashboards";
 const data = ref(null);
 const activeTab = ref("overview");
-const analyticsPeriod = ref("month");
-const periodOptions = [
-	{ label: "Monthly", value: "month" },
-	{ label: "Quarterly", value: "quarter" },
-	{ label: "Yearly", value: "year" },
-];
-const weekOffset = ref(0);
-const monthOffset = ref(0);
-
-const loading = ref(false);
-const error = ref("");
-
-function readEmployeeId() {
-	return (
-		new URLSearchParams(window.location.search).get("employee") ||
-		window.localStorage.getItem("daily_employee")
-	);
-}
-const employeeId = ref(readEmployeeId());
-
-const weekPct = computed(() => {
-	const t = data.value?.week_totals || {};
-	if (!t.target_mins) return 0;
-	return Math.min(100, Math.round(((t.worked_mins || 0) / t.target_mins) * 100));
-});
-
-const MONTH_MIX_COLORS = {
-	Present: "#10b981",
-	"Work From Home": "#10b981",
-	"On Leave": "#3b82f6",
-	"Half Day": "#f59e0b",
-	Absent: "#ef4444",
-	Holiday: "#94a3b8",
-	"Weekly Off": "#cbd5e1",
-	"Not Marked": "#cbd5e1",
-};
-const monthMix = computed(() => {
-	const counts = {};
-	(data.value?.month?.cells || []).forEach((c) => {
-		if (c.empty) return;
-		const key = c.status || "Not Marked";
-		counts[key] = (counts[key] || 0) + 1;
-	});
-	return Object.entries(counts)
-		.sort((a, b) => b[1] - a[1])
-		.map(([label, value]) => ({ label, value, color: MONTH_MIX_COLORS[label] || "#cbd5e1" }));
-});
-const monthMixTotal = computed(() => monthMix.value.reduce((sum, p) => sum + p.value, 0));
-const monthDonutStyle = computed(() => {
-	const total = monthMixTotal.value || 1;
-	let start = 0;
-	const parts = monthMix.value.map((part) => {
-		const end = start + (part.value / total) * 100;
-		const slice = `${part.color} ${start}% ${end}%`;
-		start = end;
-		return slice;
-	});
-	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
-});
-const MIX_COLORS = {
-	Present: "#10b981",
-	"Work From Home": "#10b981",
-	"On Leave": "#3b82f6",
-	"Half Day": "#f59e0b",
-	Absent: "#ef4444",
-	Other: "#94a3b8",
-};
-const analytics = computed(() => data.value?.analytics?.[analyticsPeriod.value] || null);
-const periodTitle = computed(() => ({
-	month: "Weeks this month",
-	quarter: "Months this quarter",
-	year: "Months this year",
-})[analyticsPeriod.value]);
-const chartWidth = computed(() => Math.max(12, analytics.value?.series?.length || 1) * 10);
-const trendPoints = computed(() => {
-	const series = analytics.value?.series || [];
-	const width = chartWidth.value;
+const yearTrend = computed(() => {
+	const series = data.value?.analytics?.year?.series || [];
 	const max = Math.max(1, ...series.map((s) => s.worked_mins || 0));
-	return series.map((s, i) => ({
+	return series.map((s) => ({
 		label: s.label,
 		worked_mins: s.worked_mins || 0,
-		x: ((i * 10 + 5) / width) * 100,
-		y: 100 - Math.round(((s.worked_mins || 0) / max) * 82),
+		pct: Math.round(((s.worked_mins || 0) / max) * 100),
+		title: `${s.label}: ${workedLabel(s.worked_mins)}`,
 	}));
-});
-const trendLinePoints = computed(() =>
-	trendPoints.value.map((p, i) => `${i * 10 + 5},${p.y}`).join(" ")
-);
-const trendAreaPoints = computed(() => {
-	const line = trendLinePoints.value;
-	return line ? `5,100 ${line} ${chartWidth.value - 5},100` : "";
-});
-const analyticsMix = computed(() =>
-	(analytics.value?.mix || []).map((part) => ({
-		...part,
-		color: MIX_COLORS[part.label] || "#94a3b8",
-	}))
-);
-const analyticsMixTotal = computed(() => analyticsMix.value.reduce((s, p) => s + p.value, 0));
-const analyticsDonutStyle = computed(() => {
-	const total = analyticsMixTotal.value || 1;
-	let start = 0;
-	const parts = analyticsMix.value.map((part) => {
-		const end = start + (part.value / total) * 100;
-		const slice = `${part.color} ${start}% ${end}%`;
-		start = end;
-		return slice;
-	});
-	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
 });
 
 const weekBars = computed(() => {
@@ -1034,4 +859,63 @@ onMounted(() => {
 	font-weight: 700;
 	line-height: 1;
 	box-shadow: 0 2px 5px rgb(37 99 235 / 14%);
+}
+
+/* Full-year monthly trend bar chart */
+.dd-year-chart { padding: 1.25rem; }
+.dd-year-bars {
+	display: grid;
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+	gap: 8px;
+	align-items: end;
+	height: 250px;
+	margin-top: 1rem;
+	padding-bottom: 4px;
+	background-image: repeating-linear-gradient(
+		to top,
+		transparent 0,
+		transparent 49px,
+		#eff6ff 49px,
+		#eff6ff 50px
+	);
+}
+.dd-year-col {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	height: 100%;
+	gap: 6px;
+	min-width: 0;
+}
+.dd-year-val {
+	font-size: 9px;
+	color: #2563eb;
+	white-space: nowrap;
+	min-height: 12px;
+	font-variant-numeric: tabular-nums;
+}
+.dd-year-track {
+	flex: 1;
+	width: 100%;
+	max-width: 42px;
+	display: flex;
+	align-items: flex-end;
+	border-radius: 8px 8px 0 0;
+	background: #eff6ff;
+	overflow: hidden;
+}
+.dd-year-track i {
+	display: block;
+	width: 100%;
+	min-height: 3px;
+	border-radius: 8px 8px 0 0;
+	background: linear-gradient(180deg, #38bdf8, #2563eb);
+	transition: height 250ms ease;
+}
+.dd-year-col:hover .dd-year-track i { background: linear-gradient(180deg, #60a5fa, #1d4ed8); }
+.dd-year-col > span { font-size: 10px; font-weight: 600; color: #64748b; }
+@media (max-width: 768px) {
+	.dd-year-bars { gap: 4px; height: 190px; }
+	.dd-year-val { display: none; }
+	.dd-year-col > span { font-size: 8px; }
 }
