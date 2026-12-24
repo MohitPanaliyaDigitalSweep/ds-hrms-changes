@@ -667,12 +667,31 @@ def get_all_employees_dashboard(
 		"avg_out_time_month": _avg_hhmm(r.out_time for r in month_timing_rows if r.out_time),
 	}
 
+	name_by_employee = {emp.name: emp.employee_name for emp in employees}
+	today_timeline = [
+		{
+			"employee": log.employee,
+			"employee_name": name_by_employee.get(log.employee, log.employee),
+			"log_type": (log.log_type or "").upper(),
+			"time": str(log.time),
+		}
+		for log in frappe.get_list(
+			"Employee Checkin",
+			filters=[["time", "between", [f"{date} 00:00:00", f"{date} 23:59:59"]]],
+			fields=["employee", "log_type", "time"],
+			order_by="time asc",
+			limit_page_length=0,
+		)
+		if log.employee in active_names
+	]
+
 	return {
 		"date": date,
 		"employees": rows,
 		"kpis": kpis,
 		"on_leave_next_week_employees": on_leave_next_week,
 		"attendance_sheet": attendance_sheet,
+		"today_timeline": today_timeline,
 	}
 
 

@@ -86,7 +86,7 @@
 						<h2 class="dsd-section-title">Overall statistics</h2>
 						<span class="dsd-section-sub">click a card to open records</span>
 					</div>
-					<div class="dsd-kpi-groups">
+					<div class="dsd-kpi-groups ae-uniform-groups">
 					<div v-for="group in overallKpis" :key="group.title" class="dsd-kpi-group">
 						<h4 class="dsd-kpi-group-title">{{ group.title }}</h4>
 						<div class="dsd-kpis">
@@ -309,6 +309,28 @@
 					<div v-else class="dsd-empty">No approved leave in the next 7 days.</div>
 				</section>
 			</div>
+
+				<section class="dsd-panel" style="margin-top: 0.9rem">
+					<h3 class="dsd-panel-title">
+						Today's timeline <span class="dsd-panel-hint">live check-ins &amp; check-outs</span>
+					</h3>
+					<div v-if="todayTimeline.length" class="ae-timeline">
+						<div
+							v-for="(ev, i) in todayTimeline"
+							:key="i"
+							class="ae-timeline-item"
+							:title="`${shortName(ev.employee_name)} ${ev.log_type === 'IN' ? 'checked in' : 'checked out'} at ${shortTime(ev.time)}`"
+						>
+							<span class="ae-timeline-dot" :class="ev.log_type === 'IN' ? 'in' : 'out'"></span>
+							<b>{{ shortTime(ev.time) }}</b>
+							<span class="ae-timeline-name">{{ shortName(ev.employee_name) }}</span>
+							<span class="dsd-badge" :class="ev.log_type === 'IN' ? 'dsd-badge-green' : 'dsd-badge-red'">
+								{{ ev.log_type === "IN" ? "Checked in" : "Checked out" }}
+							</span>
+						</div>
+					</div>
+					<div v-else class="dsd-empty">No check-ins or check-outs recorded today.</div>
+				</section>
 			</template>
 
 			<template v-else>
@@ -395,7 +417,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 
 const API = "ds_hrms_changes.api.employee_dashboards";
 const activeTab = ref("daily");
@@ -589,6 +611,7 @@ const overallKpis = computed(() => {
 const attendanceSheet = computed(() => data.value?.attendance_sheet || { label: "", days: [], rows: [] });
 
 const leaveNextWeek = computed(() => data.value?.on_leave_next_week_employees || []);
+const todayTimeline = computed(() => data.value?.today_timeline || []);
 
 const dailyKpis = computed(() => {
 	const k = data.value?.kpis || {};
@@ -679,22 +702,31 @@ function openDaily(employee) {
 	window.location.href = `/desk/daily-attendance-dashboard?employee=${encodeURIComponent(employee)}`;
 }
 
-async function load() {
-	loading.value = true;
-	error.value = "";
+async function load(quiet = false) {
+	if (!quiet) loading.value = true;
+	if (!quiet) error.value = "";
 	try {
 		data.value = await window.frappe.xcall(`${API}.get_all_employees_dashboard`, {
 			sheet_month_offset: sheetOffset.value,
 		});
 	} catch (e) {
-		error.value = e?.message || "Could not load the dashboard";
-		data.value = null;
+		if (!quiet) {
+			error.value = e?.message || "Could not load the dashboard";
+			data.value = null;
+		}
 	} finally {
-		loading.value = false;
+		if (!quiet) loading.value = false;
 	}
 }
 
-onMounted(load);
+let refreshTimer = null;
+onMounted(() => {
+	load();
+	refreshTimer = setInterval(() => load(true), 60000);
+});
+onUnmounted(() => {
+	if (refreshTimer) clearInterval(refreshTimer);
+});
 </script>
 
 <style src="../dashboard-ui.css"></style>
@@ -771,6 +803,47 @@ onMounted(load);
 @media (max-width: 900px) {
 	.ae-daily-chart-grid { grid-template-columns: 1fr; }
 }
+.ae-uniform-groups { align-items: stretch; }
+.ae-uniform-groups .dsd-kpi-group { display: flex; flex-direction: column; }
+.ae-uniform-groups .dsd-kpis { flex: 1; align-items: stretch; }
+.ae-uniform-groups .dsd-kpi {
+	height: 100%;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+}
+.ae-uniform-groups .dsd-kpi-hint { margin-top: auto; }
+.ae-timeline {
+	position: relative;
+	margin-left: 8px;
+	padding-left: 22px;
+	border-left: 2px solid #dbeafe;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	max-height: 340px;
+	overflow-y: auto;
+}
+.ae-timeline-item {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 12px;
+}
+.ae-timeline-dot {
+	position: absolute;
+	left: -29px;
+	top: 2px;
+	width: 12px;
+	height: 12px;
+	border-radius: 50%;
+	border: 2px solid #fff;
+	box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+}
+.ae-timeline-dot.in { background: #10b981; }
+.ae-timeline-dot.out { background: #ef4444; }
+.ae-timeline-name { flex: 1; color: #334155; }
 .ae-leave-list {
 	display: flex;
 	flex-direction: column;
