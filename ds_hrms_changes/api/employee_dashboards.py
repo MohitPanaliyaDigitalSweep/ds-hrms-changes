@@ -509,21 +509,21 @@ def get_all_employees_dashboard(
 	month_last = calendar.monthrange(month_first.year, month_first.month)[1]
 	month_end = month_first.replace(day=month_last)
 	month_attendance = {
-		(row.employee, str(row.attendance_date)): row.status
+		(row.employee, str(row.attendance_date)): (row.status, row.leave_type)
 		for row in frappe.get_list(
 			"Attendance",
 			filters={
 				"docstatus": 1,
 				"attendance_date": ["between", [str(month_first), str(month_end)]],
 			},
-			fields=["employee", "attendance_date", "status"],
+			fields=["employee", "attendance_date", "status", "leave_type"],
 			limit_page_length=0,
 		)
 	}
 	month_leaves: dict[str, list] = {}
 	for leave in _approved_leaves(str(month_first), str(month_end)):
 		month_leaves.setdefault(leave.employee, []).append(
-			(getdate(leave.from_date), getdate(leave.to_date))
+			(getdate(leave.from_date), getdate(leave.to_date), leave.leave_type)
 		)
 	month_in_days: dict[str, set] = {}
 	for log in frappe.get_list(
@@ -538,19 +538,24 @@ def get_all_employees_dashboard(
 		month_in_days.setdefault(log.employee, set()).add(str(getdate(log.time)))
 
 	def _sheet_cell(employee_name: str, day_date, holiday_map: dict):
-		status = month_attendance.get((employee_name, str(day_date)))
-		if status:
+		att = month_attendance.get((employee_name, str(day_date)))
+		if att:
+			status, att_leave_type = att
 			if status in ("Present", "Work From Home"):
 				return "Present", "P", "present"
 			if status == "Half Day":
 				return "Half Day", "HD", "half"
 			if status == "On Leave":
+				if att_leave_type and "comp" in att_leave_type.lower():
+					return "Comp Off", "CO", "compoff"
 				return "Leave", "L", "leave"
 			if status == "Absent":
 				return "Absent", "A", "absent"
 			return status, status[:1].upper(), "absent"
-		for leave_from, leave_to in month_leaves.get(employee_name, []):
+		for leave_from, leave_to, leave_type in month_leaves.get(employee_name, []):
 			if leave_from <= day_date <= leave_to:
+				if leave_type and "comp" in leave_type.lower():
+					return "Comp Off", "CO", "compoff"
 				return "Leave", "L", "leave"
 		if str(day_date) in month_in_days.get(employee_name, set()):
 			return "Present", "P", "present"

@@ -188,6 +188,7 @@
 					<div class="ae-sheet-legend">
 						<span><i class="ae-cell-present"></i>Present</span>
 						<span><i class="ae-cell-leave"></i>Leave</span>
+						<span><i class="ae-cell-compoff"></i>Comp Off</span>
 						<span><i class="ae-cell-half"></i>Half day</span>
 						<span><i class="ae-cell-absent"></i>Absent</span>
 						<span><i class="ae-cell-off"></i>Holiday / Weekly off</span>
@@ -789,6 +790,7 @@ onMounted(load);
 .ae-cell-present { background: #dcfce7; color: #166534; font-weight: 600; }
 .ae-cell-leave { background: #fee2e2; color: #991b1b; font-weight: 600; }
 .ae-cell-half { background: #fef9c3; color: #854d0e; font-weight: 600; }
+.ae-cell-compoff { background: #ede9fe; color: #5b21b6; font-weight: 600; }
 .ae-cell-absent { background: #f1f5f9; color: #64748b; }
 .ae-cell-off { background: #f8fafc; color: #94a3b8; }
 .ae-cell-none { background: #fff; color: #cbd5e1; }
