@@ -2269,14 +2269,38 @@ input[type="date"],
 	margin-top: 3px;
 	display: flex;
 	align-items: center;
-	gap: 5px;
+	justify-content: space-between;
+	gap: 6px;
 	font-size: 10px;
 	color: var(--ink-gray-6, #6b7280);
+	min-width: 0;
+}
+.ae-emp-dept {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.ae-emp-sep { opacity: 0.6; }
+.ae-emp-shift {
+	flex: 0 0 auto;
+	max-width: 50%;
+	border: 1px solid var(--outline-gray-3, #e5e7eb);
+	border-radius: 999px;
+	padding: 1px 7px;
+	font-size: 9px;
+	font-weight: 600;
+	background: var(--surface-gray-2, #f8fafc);
+	color: var(--ink-gray-7, #374151);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	cursor: pointer;
+	transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+.ae-emp-shift:hover {
+	border-color: #2563eb;
+	background: #eff6ff;
+	color: #1d4ed8;
+}
 .ae-emp-times {
 	display: flex;
 	gap: 0.5rem;
