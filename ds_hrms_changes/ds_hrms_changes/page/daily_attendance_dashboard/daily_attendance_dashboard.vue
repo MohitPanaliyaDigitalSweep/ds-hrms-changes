@@ -15,8 +15,7 @@
 					<span v-else>{{ initials(data.profile.employee_name) }}</span>
 				</div>
 				<div class="dd-profile-info">
-					<div class="dd-profile-eyebrow">EMPLOYEE TIME TRACKING</div>
-					<h2 class="dd-profile-name">{{ data.profile.employee_name }}</h2>
+						<h2 class="dd-profile-name">{{ data.profile.employee_name }}</h2>
 					<div class="dd-profile-meta">
 						<span v-if="data.profile.designation">{{ data.profile.designation }}</span>
 						<span v-if="data.profile.department"> · {{ data.profile.department }}</span>
@@ -114,11 +113,9 @@
 					<div class="dd-panel-head">
 						<h3>Weekly Timesheet</h3>
 						<div class="dd-week-nav">
-							<span>
-								{{ weekRange }}
-								<button v-if="weekOffset" class="dd-reset-link" @click="stepWeek(-weekOffset)">This week</button>
-							</span>
-							<div class="dd-nav-group">
+							<button v-if="weekOffset" class="dd-reset-link" @click="stepWeek(-weekOffset)">This week</button>
+							<span class="dd-week-label">{{ weekRange }}</span>
+							<div class="dd-week-arrows">
 								<button class="dd-nav-btn" title="Previous week" @click="stepWeek(-1)">‹</button>
 								<button class="dd-nav-btn" title="Next week" @click="stepWeek(1)">›</button>
 							</div>
@@ -215,31 +212,76 @@
 			</template>
 
 			<template v-else>
+				<div class="dd-analytics-head">
+					<div class="dd-period-switch" role="tablist">
+						<button
+							v-for="opt in periodOptions"
+							:key="opt.value"
+							:class="{ active: analyticsPeriod === opt.value }"
+							@click="analyticsPeriod = opt.value"
+						>
+							{{ opt.label }}
+						</button>
+					</div>
+					<span class="dd-analytics-range">{{ analytics?.label }}</span>
+				</div>
+
 				<div class="dd-analytics-grid">
 					<section class="dd-panel">
 						<div class="dd-panel-head">
-							<h3>Weekly worked hours</h3>
-							<span>minutes per day</span>
+							<h3>Worked hours trend</h3>
+							<span>{{ periodTitle }}</span>
 						</div>
-						<div class="dd-bars">
-							<div v-for="row in weekBars" :key="row.date" class="dd-bar-col" :title="row.title">
-								<div class="dd-bar-track"><i :style="{ height: row.pct + '%' }"></i></div>
-								<span>{{ dayName(row.date).slice(0, 3) }}</span>
+						<div class="dd-line-wrap">
+							<svg :viewBox="`0 0 ${chartWidth} 100`" preserveAspectRatio="none" role="img" aria-label="Worked hours trend">
+								<line
+									v-for="gy in [20, 40, 60, 80]"
+									:key="gy"
+									x1="0"
+									:x2="chartWidth"
+									:y1="gy"
+									:y2="gy"
+									stroke="#e2ecff"
+									stroke-width="0.6"
+									vector-effect="non-scaling-stroke"
+								/>
+								<polygon :points="trendAreaPoints" fill="rgb(37 99 235 / 10%)" />
+								<polyline
+									:points="trendLinePoints"
+									fill="none"
+									stroke="#2563eb"
+									stroke-width="2"
+									stroke-linejoin="round"
+									stroke-linecap="round"
+									vector-effect="non-scaling-stroke"
+								/>
+							</svg>
+							<div class="dd-trend-dots">
+								<span
+									v-for="(pt, idx) in trendPoints"
+									:key="idx"
+									class="dd-trend-dot"
+									:style="{ left: pt.x + '%', top: pt.y + '%' }"
+									:title="`${pt.label}: ${workedLabel(pt.worked_mins)}`"
+								></span>
 							</div>
+						</div>
+						<div class="dd-trend-labels">
+							<span v-for="pt in trendPoints" :key="pt.label">{{ pt.label }}</span>
 						</div>
 					</section>
 
 					<section class="dd-panel">
 						<div class="dd-panel-head">
-							<h3>Monthly attendance mix</h3>
-							<span>{{ data.month.label }}</span>
+							<h3>Attendance mix</h3>
+							<span>{{ analytics?.label }}</span>
 						</div>
 						<div class="dd-mix-row">
-							<div class="dd-mix-donut" :style="{ background: monthDonutStyle }">
-								<div class="dd-mix-hole"><b>{{ monthMixTotal }}</b><span>days</span></div>
+							<div class="dd-mix-donut" :style="{ background: analyticsDonutStyle }">
+								<div class="dd-mix-hole"><b>{{ analyticsMixTotal }}</b><span>days</span></div>
 							</div>
 							<div class="dd-mix-legend">
-								<div v-for="part in monthMix" :key="part.label">
+								<div v-for="part in analyticsMix" :key="part.label">
 									<i :style="{ background: part.color }"></i>
 									<span>{{ part.label }}</span>
 									<b>{{ part.value }}</b>
@@ -251,14 +293,16 @@
 
 				<section class="dd-panel dd-weekly-totals" style="margin-top: 0.9rem">
 					<div class="dd-panel-head">
-						<h3>Weekly summary</h3>
-						<span>{{ weekRange }}</span>
+						<h3>Performance summary</h3>
+						<span>{{ analytics?.label }}</span>
 					</div>
 					<div class="dd-summary dd-summary-inside">
-						<div class="dd-stat dd-stat-accent"><span>Worked</span><b>{{ workedLabel(data.week_totals.worked_mins) }}</b></div>
-						<div class="dd-stat"><span>Sessions</span><b>{{ data.week_totals.sessions ?? 0 }}</b></div>
-						<div class="dd-stat"><span>Out time</span><b>{{ data.week_totals.out_mins ?? 0 }}m</b></div>
-						<div class="dd-stat"><span>Present days</span><b>{{ data.week_totals.present_days ?? 0 }}</b></div>
+						<div class="dd-stat dd-stat-accent"><span>Worked</span><b>{{ workedLabel(analytics?.worked_mins) }}</b></div>
+						<div class="dd-stat"><span>Sessions</span><b>{{ analytics?.sessions ?? 0 }}</b></div>
+						<div class="dd-stat"><span>Out time</span><b>{{ analytics?.out_mins ?? 0 }}m</b></div>
+						<div class="dd-stat"><span>Present days</span><b>{{ analytics?.present_days ?? 0 }}</b></div>
+						<div class="dd-stat"><span>Late arrivals</span><b>{{ analytics?.late_days ?? 0 }}</b></div>
+						<div class="dd-stat"><span>Early exits</span><b>{{ analytics?.early_days ?? 0 }}</b></div>
 					</div>
 				</section>
 			</template>
@@ -297,6 +341,12 @@ import { computed, onMounted, ref } from "vue";
 const API = "ds_hrms_changes.api.employee_dashboards";
 const data = ref(null);
 const activeTab = ref("overview");
+const analyticsPeriod = ref("month");
+const periodOptions = [
+	{ label: "Monthly", value: "month" },
+	{ label: "Quarterly", value: "quarter" },
+	{ label: "Yearly", value: "year" },
+];
 const weekOffset = ref(0);
 const monthOffset = ref(0);
 const monthShortNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -354,6 +404,58 @@ const monthDonutStyle = computed(() => {
 	});
 	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
 });
+const MIX_COLORS = {
+	Present: "#10b981",
+	"Work From Home": "#10b981",
+	"On Leave": "#3b82f6",
+	"Half Day": "#f59e0b",
+	Absent: "#ef4444",
+	Other: "#94a3b8",
+};
+const analytics = computed(() => data.value?.analytics?.[analyticsPeriod.value] || null);
+const periodTitle = computed(() => ({
+	month: "Weeks this month",
+	quarter: "Months this quarter",
+	year: "Months this year",
+})[analyticsPeriod.value]);
+const chartWidth = computed(() => Math.max(12, analytics.value?.series?.length || 1) * 10);
+const trendPoints = computed(() => {
+	const series = analytics.value?.series || [];
+	const width = chartWidth.value;
+	const max = Math.max(1, ...series.map((s) => s.worked_mins || 0));
+	return series.map((s, i) => ({
+		label: s.label,
+		worked_mins: s.worked_mins || 0,
+		x: ((i * 10 + 5) / width) * 100,
+		y: 100 - Math.round(((s.worked_mins || 0) / max) * 82),
+	}));
+});
+const trendLinePoints = computed(() =>
+	trendPoints.value.map((p, i) => `${i * 10 + 5},${p.y}`).join(" ")
+);
+const trendAreaPoints = computed(() => {
+	const line = trendLinePoints.value;
+	return line ? `5,100 ${line} ${chartWidth.value - 5},100` : "";
+});
+const analyticsMix = computed(() =>
+	(analytics.value?.mix || []).map((part) => ({
+		...part,
+		color: MIX_COLORS[part.label] || "#94a3b8",
+	}))
+);
+const analyticsMixTotal = computed(() => analyticsMix.value.reduce((s, p) => s + p.value, 0));
+const analyticsDonutStyle = computed(() => {
+	const total = analyticsMixTotal.value || 1;
+	let start = 0;
+	const parts = analyticsMix.value.map((part) => {
+		const end = start + (part.value / total) * 100;
+		const slice = `${part.color} ${start}% ${end}%`;
+		start = end;
+		return slice;
+	});
+	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
+});
+
 const weekBars = computed(() => {
 	const rows = data.value?.week || [];
 	const max = Math.max(1, ...rows.map((r) => r.worked_mins || 0));
@@ -927,20 +1029,28 @@ onMounted(() => {
 
 .dd-nav-group { display: flex; align-items: center; gap: 6px; }
 .dd-nav-btn {
-	width: 24px;
-	height: 24px;
-	border: 1px solid #dbeafe;
-	border-radius: 6px;
-	background: #eff6ff;
-	color: #2563eb;
-	font-size: 15px;
+	width: 26px;
+	height: 26px;
+	border: 1px solid #bfdbfe;
+	border-radius: 8px;
+	background: linear-gradient(180deg, #ffffff, #eff6ff);
+	color: #1d4ed8;
+	font-size: 16px;
+	font-weight: 700;
 	line-height: 1;
 	cursor: pointer;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+	box-shadow: 0 1px 3px rgb(37 99 235 / 10%);
+	transition: background 120ms ease, transform 120ms ease, border-color 120ms ease;
 }
-.dd-nav-btn:hover { background: #dbeafe; }
+.dd-nav-btn:hover {
+	background: #dbeafe;
+	border-color: #93c5fd;
+	transform: translateY(-1px);
+}
+.dd-nav-btn:active { transform: translateY(0); }
 .dd-reset-link {
 	border: 0;
 	background: transparent;
@@ -1015,6 +1125,54 @@ onMounted(() => {
 .dd-week-nav {
 	display: flex;
 	align-items: center;
-	gap: 0.7rem;
+	gap: 6px;
 }
-.dd-week-nav .dd-nav-group { gap: 3px; }
+.dd-week-label {
+	font-size: 11px;
+	font-weight: 600;
+	color: #334155;
+	white-space: nowrap;
+}
+.dd-week-arrows { display: inline-flex; gap: 4px; }
+
+.dd-analytics-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	margin-bottom: 0.9rem;
+	flex-wrap: wrap;
+}
+.dd-period-switch {
+	display: inline-flex;
+	gap: 3px;
+	padding: 3px;
+	border-radius: 9px;
+	background: #e8f1ff;
+}
+.dd-period-switch button {
+	border: 0;
+	border-radius: 7px;
+	padding: 5px 12px;
+	font-size: 11px;
+	font-weight: 600;
+	background: transparent;
+	color: #64748b;
+	cursor: pointer;
+}
+.dd-period-switch button.active { background: #fff; color: #1d4ed8; box-shadow: 0 1px 4px rgb(37 99 235 / 12%); }
+.dd-analytics-range { font-size: 11px; font-weight: 600; color: #3b82f6; }
+.dd-line-wrap { position: relative; height: 150px; margin-top: 0.5rem; }
+.dd-line-wrap svg { width: 100%; height: 100%; overflow: visible; }
+.dd-trend-dots { position: absolute; inset: 0; }
+.dd-trend-dot {
+	position: absolute;
+	width: 7px;
+	height: 7px;
+	margin: -3.5px 0 0 -3.5px;
+	border-radius: 50%;
+	background: #fff;
+	border: 2px solid #2563eb;
+}
+.dd-trend-labels { display: flex; gap: 3px; margin-top: 6px; }
+.dd-trend-labels span { flex: 1; text-align: center; font-size: 9px; color: #64748b; }

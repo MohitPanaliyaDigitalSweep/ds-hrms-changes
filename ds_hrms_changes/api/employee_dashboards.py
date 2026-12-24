@@ -518,8 +518,11 @@ def get_employee_time_tracking(
 	month_first = getdate(f"{month_year}-{month_num:02d}-01")
 	month_last = calendar.monthrange(month_year, month_num)[1]
 	month_end = month_first.replace(day=month_last)
-	range_start = str(min(week_start, month_first))
-	range_end = str(max(week_start + timedelta(days=6), month_end))
+	# Load the full years touched so charts can be aggregated monthly,
+	# quarterly and yearly without extra round trips.
+	years = sorted({d.year, month_year, week_start.year, (week_start + timedelta(days=6)).year})
+	range_start = f"{years[0]}-01-01"
+	range_end = f"{years[-1]}-12-31"
 
 	emp = frappe.get_doc("Employee", employee)
 	attendance = {
@@ -574,6 +577,16 @@ def get_employee_time_tracking(
 		pass
 
 	today = str(nowdate())
+	shift_limits: dict[str, int | None] = {}
+
+	def shift_limit_seconds(day_str: str) -> int | None:
+		key = emp.default_shift
+		if key not in shift_limits:
+			limit = _shift_start_limit(key, day_str)
+			shift_limits[key] = (
+				limit.hour * 3600 + limit.minute * 60 + limit.second if limit else None
+			)
+		return shift_limits[key]
 
 	def summarize(day_str: str) -> dict:
 		att = attendance.get(day_str)
@@ -612,9 +625,11 @@ def get_employee_time_tracking(
 		)
 		late_live = False
 		if first_in:
-			limit = _shift_start_limit(emp.default_shift, day_str)
-			if limit and datetime.fromisoformat(first_in) > limit:
-				late_live = True
+			limit = shift_limit_seconds(day_str)
+			if limit is not None:
+				in_time = datetime.fromisoformat(first_in)
+				if in_time.hour * 3600 + in_time.minute * 60 + in_time.second > limit:
+					late_live = True
 		return {
 			"date": day_str,
 			"status": status,
@@ -630,8 +645,77 @@ def get_employee_time_tracking(
 			"is_today": day_str == today,
 		}
 
-	day = summarize(date)
-	week = [summarize(str(week_start + timedelta(days=i))) for i in range(7)]
+	all_days = {
+		str(getdate(range_start) + timedelta(days=i)): summarize(str(getdate(range_start) + timedelta(days=i)))
+		for i in range((getdate(range_end) - getdate(range_start)).days + 1)
+	}
+	day = all_days[date]
+	week = [all_days[str(week_start + timedelta(days=i))] for i in range(7)]
+
+	def aggregate(label: str, start, end, buckets: list) -> dict:
+		days = [all_days[str(start + timedelta(days=i))] for i in range((end - start).days + 1)]
+		counts: dict[str, int] = {}
+		for row in days:
+			counts[row["status"]] = counts.get(row["status"], 0) + 1
+		mix = [
+			{"label": key, "value": value}
+			for key, value in sorted(counts.items(), key=lambda item: -item[1])
+			if key not in ("Holiday", "Weekly Off", "Not Marked")
+		]
+		other = sum(1 for row in days if row["status"] in ("Holiday", "Weekly Off", "Not Marked"))
+		if other:
+			mix.append({"label": "Other", "value": other})
+		series = [
+			{
+				"label": b_label,
+				"worked_mins": sum(r["worked_mins"] for r in days if b_start <= getdate(r["date"]) <= b_end),
+				"sessions": sum(r["sessions"] for r in days if b_start <= getdate(r["date"]) <= b_end),
+			}
+			for b_label, b_start, b_end in buckets
+		]
+		return {
+			"label": label,
+			"worked_mins": sum(r["worked_mins"] for r in days),
+			"sessions": sum(r["sessions"] for r in days),
+			"out_mins": sum(r["out_mins"] for r in days),
+			"present_days": sum(1 for r in days if r["status"] in ("Present", "Work From Home", "Half Day") or r["first_in"]),
+			"late_days": sum(1 for r in days if r["late"]),
+			"early_days": sum(1 for r in days if r["early"]),
+			"mix": mix,
+			"series": series,
+		}
+
+	month_buckets = []
+	b_start = month_first
+	week_no = 1
+	while b_start <= month_end:
+		b_end = min(b_start + timedelta(days=6), month_end)
+		month_buckets.append((f"W{week_no}", b_start, b_end))
+		b_start = b_end + timedelta(days=1)
+		week_no += 1
+	quarter_start = month_first.replace(month=((month_first.month - 1) // 3) * 3 + 1, day=1)
+	q_last_month = quarter_start.month + 2
+	quarter_end = getdate(
+		f"{quarter_start.year}-{q_last_month:02d}-{calendar.monthrange(quarter_start.year, q_last_month)[1]:02d}"
+	)
+	quarter_buckets = []
+	for offset in range(3):
+		qm = quarter_start.month + offset
+		qy = quarter_start.year + (qm - 1) // 12
+		qm = (qm - 1) % 12 + 1
+		q_start = getdate(f"{qy}-{qm:02d}-01")
+		q_end = q_start.replace(day=calendar.monthrange(qy, qm)[1])
+		quarter_buckets.append((q_start.strftime("%b"), q_start, q_end))
+	year_buckets = []
+	for m in range(1, 13):
+		y_start = getdate(f"{month_year}-{m:02d}-01")
+		y_end = y_start.replace(day=calendar.monthrange(month_year, m)[1])
+		year_buckets.append((y_start.strftime("%b"), y_start, y_end))
+	analytics = {
+		"month": aggregate(month_first.strftime("%B %Y"), month_first, month_end, month_buckets),
+		"quarter": aggregate(f"Q{((month_first.month - 1) // 3) + 1} {quarter_start.year}", quarter_start, quarter_end, quarter_buckets),
+		"year": aggregate(str(month_year), getdate(f"{month_year}-01-01"), getdate(f"{month_year}-12-31"), year_buckets),
+	}
 	week_totals = {
 		"worked_mins": sum(row["worked_mins"] for row in week),
 		"sessions": sum(row["sessions"] for row in week),
@@ -641,7 +725,7 @@ def get_employee_time_tracking(
 	}
 	month_cells = [{"empty": True} for _ in range(month_first.weekday())]
 	for day_num in range(1, month_last + 1):
-		cell = summarize(str(month_first.replace(day=day_num)))
+		cell = all_days[str(month_first.replace(day=day_num))]
 		cell["day"] = day_num
 		month_cells.append(cell)
 
@@ -666,4 +750,5 @@ def get_employee_time_tracking(
 			"month": month_num,
 			"cells": month_cells,
 		},
+		"analytics": analytics,
 	}

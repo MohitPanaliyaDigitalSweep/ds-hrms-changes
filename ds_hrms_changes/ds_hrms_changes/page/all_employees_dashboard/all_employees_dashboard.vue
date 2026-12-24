@@ -268,7 +268,7 @@
 						<div class="ae-emp-kpis">
 							<div class="ae-emp-kpi">
 								<span>Worked</span>
-								<b>{{ emp.worked_mins ?? 0 }}</b>
+								<b>{{ workedLabel(emp.worked_mins) }}</b>
 							</div>
 							<div class="ae-emp-kpi">
 								<span>Sessions</span>
@@ -276,7 +276,7 @@
 							</div>
 							<div class="ae-emp-kpi">
 								<span>Out time</span>
-								<b>{{ emp.out_mins ?? 0 }}m</b>
+								<b>{{ workedLabel(emp.out_mins) }}</b>
 							</div>
 						</div>
 					</article>
@@ -411,6 +411,11 @@ function formatDate(value) {
 	if (!value) return "—";
 	const [y, m, d] = String(value).split(" ")[0].split("-").map(Number);
 	return `${d} ${new Date(y, m - 1, 1).toLocaleDateString("en", { month: "short" })} ${y}`;
+}
+
+function workedLabel(mins) {
+	const m = Number(mins || 0);
+	return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
 }
 
 function shortTime(value) {
