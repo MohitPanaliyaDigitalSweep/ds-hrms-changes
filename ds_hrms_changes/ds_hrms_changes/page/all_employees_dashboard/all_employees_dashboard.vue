@@ -472,7 +472,14 @@
 					<a class="ae-track-open" :href="trackSrc" target="_blank">Open full page ↗</a>
 					<button class="ae-track-close" title="Close" @click="closeTrack">×</button>
 				</div>
-				<iframe v-if="trackSrc" :key="trackEmployee + '|' + trackDate" class="ae-track-frame" :src="trackSrc" title="Employee Track Record"></iframe>
+				<div class="ae-track-body">
+					<EmployeeTrackRecord
+						v-if="trackOpen && trackEmployee"
+						:key="trackEmployee + '|' + trackDate"
+						:employee="trackEmployee"
+						:date="trackDate"
+					/>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -480,6 +487,7 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from "vue";
+import EmployeeTrackRecord from "./EmployeeTrackRecord.vue";
 
 const API = "ds_hrms_changes.api.employee_dashboards";
 const activeTab = ref("daily");
@@ -943,8 +951,8 @@ const trackOpen = ref(false);
 const trackEmployee = ref("");
 const trackDate = ref(todayIso());
 const trackSrc = computed(() =>
-	trackOpen.value && trackEmployee.value
-		? `/desk/daily-attendance-dashboard?employee=${encodeURIComponent(trackEmployee.value)}&date=${encodeURIComponent(trackDate.value)}`
+	trackEmployee.value
+		? `/desk/daily-attendance-dashboard?employee=${encodeURIComponent(trackEmployee.value)}&date=${encodeURIComponent(trackDate.value || todayIso())}`
 		: ""
 );
 
@@ -1134,11 +1142,13 @@ onUnmounted(() => {
 	cursor: pointer;
 	padding: 2px 6px;
 }
-.ae-track-frame {
+.ae-track-body {
 	flex: 1;
-	width: 100%;
-	border: 0;
-	background: #f4f8ff;
+	min-height: 0;
+	overflow-y: auto;
+}
+.ae-track-body .dd {
+	height: 100%;
 }
 .ae-tl-row {
 	display: flex;
