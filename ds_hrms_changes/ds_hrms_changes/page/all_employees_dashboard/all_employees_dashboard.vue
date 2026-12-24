@@ -314,19 +314,30 @@
 					<h3 class="dsd-panel-title">
 						Today's timeline <span class="dsd-panel-hint">live check-ins &amp; check-outs</span>
 					</h3>
-					<div v-if="todayTimeline.length" class="ae-timeline">
-						<div
-							v-for="(ev, i) in todayTimeline"
-							:key="i"
-							class="ae-timeline-item"
-							:title="`${shortName(ev.employee_name)} ${ev.log_type === 'IN' ? 'checked in' : 'checked out'} at ${shortTime(ev.time)}`"
-						>
-							<span class="ae-timeline-dot" :class="ev.log_type === 'IN' ? 'in' : 'out'"></span>
-							<b>{{ shortTime(ev.time) }}</b>
-							<span class="ae-timeline-name">{{ shortName(ev.employee_name) }}</span>
-							<span class="dsd-badge" :class="ev.log_type === 'IN' ? 'dsd-badge-green' : 'dsd-badge-red'">
-								{{ ev.log_type === "IN" ? "Checked in" : "Checked out" }}
-							</span>
+					<div v-if="timelineChart.length" class="ae-tl-chart">
+						<div v-for="row in timelineChart" :key="row.employee" class="ae-tl-row">
+							<span class="ae-tl-name" :title="row.employee_name">{{ shortName(row.employee_name) }}</span>
+							<div class="ae-tl-track">
+								<i
+									v-for="(seg, i) in row.segments"
+									:key="'s' + i"
+									class="ae-tl-seg"
+									:class="{ open: seg.open }"
+									:style="{ left: seg.fromPct + '%', width: seg.widthPct + '%' }"
+									:title="seg.title"
+								></i>
+								<b
+									v-for="(p, i) in row.punches"
+									:key="'p' + i"
+									class="ae-tl-dot"
+									:class="p.type === 'IN' ? 'in' : 'out'"
+									:style="{ left: p.pct + '%' }"
+									:title="p.title"
+								></b>
+							</div>
+						</div>
+						<div class="ae-tl-axis">
+							<span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>24:00</span>
 						</div>
 					</div>
 					<div v-else class="dsd-empty">No check-ins or check-outs recorded today.</div>
@@ -612,6 +623,74 @@ const attendanceSheet = computed(() => data.value?.attendance_sheet || { label: 
 
 const leaveNextWeek = computed(() => data.value?.on_leave_next_week_employees || []);
 const todayTimeline = computed(() => data.value?.today_timeline || []);
+const timelineChart = computed(() => {
+	const toMins = (value) => {
+		const d = new Date(String(value).replace(" ", "T"));
+		return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+	};
+	const pct = (mins) => (mins / 1440) * 100;
+	const byEmployee = new Map();
+	(todayTimeline.value || []).forEach((ev) => {
+		if (!byEmployee.has(ev.employee)) {
+			byEmployee.set(ev.employee, {
+				employee: ev.employee,
+				employee_name: ev.employee_name,
+				events: [],
+			});
+		}
+		byEmployee.get(ev.employee).events.push(ev);
+	});
+	const isToday = data.value?.date === new Date().toISOString().slice(0, 10);
+	const now = new Date();
+	const nowMins = now.getHours() * 60 + now.getMinutes();
+	const lastMins = todayTimeline.value.length
+		? Math.max(...todayTimeline.value.map((ev) => toMins(ev.time)))
+		: 0;
+	const openEnd = Math.min(1440, Math.max(lastMins, isToday ? nowMins : 0));
+	return [...byEmployee.values()]
+		.map((emp) => {
+			const segments = [];
+			let start = null;
+			let startRaw = null;
+			emp.events.forEach((ev) => {
+				if (ev.log_type === "IN") {
+					start = toMins(ev.time);
+					startRaw = ev.time;
+				} else if (ev.log_type === "OUT" && start != null) {
+					const end = toMins(ev.time);
+					segments.push({
+						fromPct: pct(start),
+						widthPct: Math.max(0.6, pct(end) - pct(start)),
+						open: false,
+						title: `${shortTime(startRaw)} – ${shortTime(ev.time)}`,
+					});
+					start = null;
+					startRaw = null;
+				}
+			});
+			if (start != null) {
+				segments.push({
+					fromPct: pct(start),
+					widthPct: Math.max(0.6, pct(openEnd) - pct(start)),
+					open: true,
+					title: `${shortTime(startRaw)} – still in`,
+				});
+			}
+			return {
+				employee: emp.employee,
+				employee_name: emp.employee_name,
+				segments,
+				punches: emp.events.map((ev) => ({
+					time: ev.time,
+					type: ev.log_type,
+					pct: pct(toMins(ev.time)),
+					title: `${shortTime(ev.time)} ${ev.log_type === "IN" ? "Checked in" : "Checked out"}`,
+				})),
+				first: emp.events.length ? toMins(emp.events[0].time) : 0,
+			};
+		})
+		.sort((a, b) => a.first - b.first);
+});
 
 const dailyKpis = computed(() => {
 	const k = data.value?.kpis || {};
@@ -813,37 +892,73 @@ onUnmounted(() => {
 	flex-direction: column;
 }
 .ae-uniform-groups .dsd-kpi-hint { margin-top: auto; }
-.ae-timeline {
-	position: relative;
-	margin-left: 8px;
-	padding-left: 22px;
-	border-left: 2px solid #dbeafe;
+.ae-tl-chart {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
-	max-height: 340px;
+	gap: 7px;
+	max-height: 360px;
 	overflow-y: auto;
+	padding-right: 4px;
 }
-.ae-timeline-item {
-	position: relative;
+.ae-tl-row {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: 8px;
+}
+.ae-tl-name {
+	width: 150px;
+	flex: none;
 	font-size: 12px;
+	font-weight: 600;
+	color: #1e3a8a;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
-.ae-timeline-dot {
+.ae-tl-track {
+	position: relative;
+	flex: 1;
+	height: 26px;
+	border: 1px solid #eef2ff;
+	border-radius: 7px;
+	background: repeating-linear-gradient(
+		to right,
+		#f8fbff 0,
+		#f8fbff calc(12.5% - 1px),
+		#e5e7eb calc(12.5% - 1px),
+		#e5e7eb 12.5%
+	);
+}
+.ae-tl-seg {
 	position: absolute;
-	left: -29px;
-	top: 2px;
-	width: 12px;
-	height: 12px;
-	border-radius: 50%;
-	border: 2px solid #fff;
-	box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+	top: 5px;
+	height: 14px;
+	border-radius: 8px;
+	background: #10b981;
 }
-.ae-timeline-dot.in { background: #10b981; }
-.ae-timeline-dot.out { background: #ef4444; }
-.ae-timeline-name { flex: 1; color: #334155; }
+.ae-tl-seg.open {
+	background: repeating-linear-gradient(45deg, #a7f3d0 0 6px, #d1fae5 6px 12px);
+	border: 1px dashed #059669;
+}
+.ae-tl-dot {
+	position: absolute;
+	top: 50%;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	transform: translate(-50%, -50%);
+	border: 2px solid #fff;
+	box-shadow: 0 1px 3px rgb(0 0 0 / 22%);
+}
+.ae-tl-dot.in { background: #059669; }
+.ae-tl-dot.out { background: #dc2626; }
+.ae-tl-axis {
+	display: flex;
+	justify-content: space-between;
+	margin-left: 158px;
+	font-size: 10px;
+	color: #94a3b8;
+}
 .ae-leave-list {
 	display: flex;
 	flex-direction: column;
