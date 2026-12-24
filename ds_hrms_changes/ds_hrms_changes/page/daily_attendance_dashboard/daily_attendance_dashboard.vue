@@ -777,13 +777,13 @@ onMounted(() => {
 }
 .dd-week-arrows { display: inline-flex; gap: 5px; margin-left: 3px; align-items: center; }
 .dd-week-arrows .dd-nav-btn {
-	width: 30px;
-	height: 28px;
+	width: 26px;
+	height: 26px;
 	border: 1px solid #93c5fd;
-	border-radius: 8px;
+	border-radius: 7px;
 	background: linear-gradient(180deg, #ffffff, #dbeafe);
 	color: #1d4ed8;
-	font-size: 18px;
+	font-size: 16px;
 	font-weight: 700;
 	line-height: 1;
 	box-shadow: 0 2px 5px rgb(37 99 235 / 14%);
