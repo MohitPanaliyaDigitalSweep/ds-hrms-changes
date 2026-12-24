@@ -261,6 +261,16 @@ function readEmployeeId() {
 		window.localStorage.getItem("daily_employee")
 	);
 }
+function readDateParam() {
+	const params = new URLSearchParams(window.location.search);
+	const value = params.get("date");
+	if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+	const today = new Date();
+	const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(
+		today.getDate()
+	).padStart(2, "0")}`;
+	return value <= todayIso ? value : undefined;
+}
 const employeeId = ref(readEmployeeId());
 const yearTrend = computed(() => {
 	const series = data.value?.analytics?.year?.series || [];
@@ -385,6 +395,7 @@ async function load() {
 	try {
 		data.value = await window.frappe.xcall(`${API}.get_employee_time_tracking`, {
 			employee: employeeId.value,
+			date: readDateParam(),
 			week_offset: weekOffset.value,
 			month_offset: monthOffset.value,
 		});

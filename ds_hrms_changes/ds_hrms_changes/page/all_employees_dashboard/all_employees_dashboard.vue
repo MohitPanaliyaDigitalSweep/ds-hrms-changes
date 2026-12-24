@@ -9,6 +9,42 @@
 				
 			</div>
 			<div class="dsd-filters">
+						<div class="ae-date-nav">
+							<button class="ae-reset-link" :class="{ 'ae-nav-hidden': selectedDate !== todayIso() }" @click="selectedDate = todayIso(); load()">Today</button>
+							<button class="ae-plain-arrow" title="Previous day" @click="shiftSelectedDate(-1)">‹</button>
+							<div class="ae-cal-wrap">
+								<button ref="dateBtn" class="dsd-btn ae-date-btn" title="Pick date" @click.stop="toggleDateCalendar">
+									◫ {{ formatDate(selectedDate) }}
+								</button>
+								<div
+									v-if="dateCalOpen"
+									class="ae-cal-pop"
+									:style="{ top: dateCalPos.top + 'px', left: dateCalPos.left + 'px' }"
+									@click.stop
+								>
+									<div class="ae-cal-head">
+										<button class="dsd-btn dsd-btn-ghost" title="Previous month" @click="stepCalMonth(-1)">‹</button>
+										<b>{{ calMonthLabel }}</b>
+										<button
+											class="dsd-btn dsd-btn-ghost"
+											title="Next month"
+											:disabled="calMonth >= todayIso().slice(0, 7)"
+											@click="stepCalMonth(1)"
+										>›</button>
+									</div>
+									<div class="ae-cal-weekdays">
+										<span v-for="wd in ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']" :key="wd">{{ wd }}</span>
+									</div>
+									<div class="ae-cal-grid">
+										<button v-for="cell in calCells" :key="cell.iso || 'x' + cell.offset" class="ae-cal-day" :class="{ empty: !cell.iso, selected: cell.iso === selectedDate, today: cell.iso === todayIso(), future: cell.iso && cell.iso > todayIso() }" :disabled="!cell.iso || cell.iso > todayIso()" @click="pickDate(cell.iso)">
+											{{ cell.day }}
+										</button>
+									</div>
+									<button class="dsd-btn dsd-btn-ghost" style="width: 100%; margin-top: 6px" @click="pickDate(todayIso())">Today</button>
+								</div>
+							</div>
+							<button class="ae-plain-arrow" title="Next day" :disabled="selectedDate >= todayIso()" @click="shiftSelectedDate(1)">›</button>
+						</div>
 				<label class="dsd-label" for="ae-department">Department</label>
 				<select id="ae-department" v-model="department" class="dsd-select">
 					<option v-for="opt in departmentOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
@@ -224,42 +260,6 @@
 							Daily statistics · {{ selectedDate <= todayIso() ? formatDate(selectedDate) : formatDate(data.date) }}
 						</h2>
 						<span class="dsd-section-sub">{{ selectedDate === todayIso() ? "today's workforce state" : "selected day's workforce state" }}</span>
-						<div class="ae-date-nav">
-							<button class="ae-reset-link" :class="{ 'ae-nav-hidden': selectedDate !== todayIso() }" @click="selectedDate = todayIso(); load()">Today</button>
-							<button class="ae-plain-arrow" title="Previous day" @click="shiftSelectedDate(-1)">‹</button>
-							<div class="ae-cal-wrap">
-								<button ref="dateBtn" class="dsd-btn ae-date-btn" title="Pick date" @click.stop="toggleDateCalendar">
-									◫ {{ formatDate(selectedDate) }}
-								</button>
-								<div
-									v-if="dateCalOpen"
-									class="ae-cal-pop"
-									:style="{ top: dateCalPos.top + 'px', left: dateCalPos.left + 'px' }"
-									@click.stop
-								>
-									<div class="ae-cal-head">
-										<button class="dsd-btn dsd-btn-ghost" title="Previous month" @click="stepCalMonth(-1)">‹</button>
-										<b>{{ calMonthLabel }}</b>
-										<button
-											class="dsd-btn dsd-btn-ghost"
-											title="Next month"
-											:disabled="calMonth >= todayIso().slice(0, 7)"
-											@click="stepCalMonth(1)"
-										>›</button>
-									</div>
-									<div class="ae-cal-weekdays">
-										<span v-for="wd in ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']" :key="wd">{{ wd }}</span>
-									</div>
-									<div class="ae-cal-grid">
-										<button v-for="cell in calCells" :key="cell.iso || 'x' + cell.offset" class="ae-cal-day" :class="{ empty: !cell.iso, selected: cell.iso === selectedDate, today: cell.iso === todayIso(), future: cell.iso && cell.iso > todayIso() }" :disabled="!cell.iso || cell.iso > todayIso()" @click="pickDate(cell.iso)">
-											{{ cell.day }}
-										</button>
-									</div>
-									<button class="dsd-btn dsd-btn-ghost" style="width: 100%; margin-top: 6px" @click="pickDate(todayIso())">Today</button>
-								</div>
-							</div>
-							<button class="ae-plain-arrow" title="Next day" :disabled="selectedDate >= todayIso()" @click="shiftSelectedDate(1)">›</button>
-						</div>
 					</div>
 					<div class="dsd-kpi-groups ae-uniform-groups">
 					<div v-for="group in dailyKpis" :key="group.title" class="dsd-kpi-group">
@@ -350,9 +350,13 @@
 
 				<section class="dsd-panel" style="margin-top: 0.9rem">
 					<h3 class="dsd-panel-title">
-						{{ selectedDate === todayIso() ? "Today's" : "Selected day's" }} timeline <span class="dsd-panel-hint">{{ selectedDate === todayIso() ? "live check-ins &amp; check-outs" : "check-ins &amp; check-outs" }}</span>
+						{{ selectedDate === todayIso() ? "Today's" : "Selected day's" }} timeline
 					</h3>
 					<div v-if="timelineChart.length" class="ae-tl-chart">
+						<div class="ae-tl-axis">
+							<span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>24:00</span>
+						</div>
+						<div class="ae-tl-rows">
 						<div v-for="row in timelineChart" :key="row.employee" class="ae-tl-row">
 							<span class="ae-tl-name" :title="row.employee_name">{{ shortName(row.employee_name) }}</span>
 							<div class="ae-tl-track">
@@ -374,8 +378,6 @@
 								></b>
 							</div>
 						</div>
-						<div class="ae-tl-axis">
-							<span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>24:00</span>
 						</div>
 					</div>
 					<div v-else class="dsd-empty">No check-ins or check-outs recorded for the selected date.</div>
@@ -462,6 +464,17 @@
 			</template>
 		</template>
 
+		<div v-if="trackOpen" class="ae-track-overlay" @click.self="closeTrack">
+			<div class="ae-track-modal">
+				<div class="ae-track-head">
+					<b>Employee Track Record · {{ formatDate(trackDate) }}</b>
+					<span class="dsd-muted">{{ trackEmployee }}</span>
+					<a class="ae-track-open" :href="trackSrc" target="_blank">Open full page ↗</a>
+					<button class="ae-track-close" title="Close" @click="closeTrack">×</button>
+				</div>
+				<iframe v-if="trackSrc" :key="trackEmployee + '|' + trackDate" class="ae-track-frame" :src="trackSrc" title="Employee Track Record"></iframe>
+			</div>
+		</div>
 	</div>
 </template>
 
@@ -926,10 +939,25 @@ function initials(name) {
 		.toUpperCase();
 }
 
+const trackOpen = ref(false);
+const trackEmployee = ref("");
+const trackDate = ref(todayIso());
+const trackSrc = computed(() =>
+	trackOpen.value && trackEmployee.value
+		? `/desk/daily-attendance-dashboard?employee=${encodeURIComponent(trackEmployee.value)}&date=${encodeURIComponent(trackDate.value)}`
+		: ""
+);
+
 function openDaily(employee) {
 	window.localStorage.setItem("daily_employee", employee);
-	// Full navigation avoids a cached desk island showing the previous employee.
-	window.location.href = `/desk/daily-attendance-dashboard?employee=${encodeURIComponent(employee)}`;
+	trackEmployee.value = employee;
+	trackDate.value = selectedDate.value || todayIso();
+	trackOpen.value = true;
+}
+
+function closeTrack() {
+	trackOpen.value = false;
+	trackEmployee.value = "";
 }
 
 async function load(quiet = false) {
@@ -1051,10 +1079,66 @@ onUnmounted(() => {
 .ae-tl-chart {
 	display: flex;
 	flex-direction: column;
+}
+.ae-tl-rows {
+	display: flex;
+	flex-direction: column;
 	gap: 7px;
-	max-height: 360px;
+	max-height: 320px;
 	overflow-y: auto;
 	padding-right: 4px;
+	margin-top: 4px;
+}
+.ae-track-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 1300;
+	background: rgb(15 23 42 / 55%);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+}
+.ae-track-modal {
+	width: min(1180px, 100%);
+	height: min(860px, 94vh);
+	display: flex;
+	flex-direction: column;
+	background: #fff;
+	border-radius: 14px;
+	overflow: hidden;
+	box-shadow: 0 24px 64px rgb(15 23 42 / 35%);
+}
+.ae-track-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 14px;
+	border-bottom: 1px solid #dbeafe;
+	background: #f8fbff;
+}
+.ae-track-open {
+	margin-left: auto;
+	font-size: 12px;
+	font-weight: 600;
+	color: #2563eb;
+	text-decoration: none;
+	white-space: nowrap;
+}
+.ae-track-close {
+	border: 0;
+	background: transparent;
+	color: #334155;
+	font-size: 22px;
+	line-height: 1;
+	cursor: pointer;
+	padding: 2px 6px;
+}
+.ae-track-frame {
+	flex: 1;
+	width: 100%;
+	border: 0;
+	background: #f4f8ff;
 }
 .ae-tl-row {
 	display: flex;
