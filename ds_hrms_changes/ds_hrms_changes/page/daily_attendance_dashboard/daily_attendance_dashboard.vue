@@ -94,12 +94,16 @@
 					<div v-if="data.day.pairs?.length" class="dd-timeline-list">
 						<div v-for="(pair, index) in data.day.pairs" :key="index" class="dd-pair-item">
 							<div class="dd-pair">
-								<span class="dd-pair-in">IN {{ shortTime(pair.in_time) }}</span>
-								<span class="dd-pair-arrow">→</span>
-								<span class="dd-pair-out">OUT {{ shortTime(pair.out_time) }}</span>
+								<span class="dd-pair-pill dd-pair-in">IN {{ shortTime(pair.in_time) }}</span>
+								<span class="dd-pair-arrows"><i>→</i><i>←</i></span>
+								<span class="dd-pair-pill dd-pair-out">OUT {{ shortTime(pair.out_time) }}</span>
 							</div>
 							<div class="dd-pair-duration">
-								{{ pair.out_time ? workedLabel(pair.worked_mins) + " worked" : "Still checked in" }}
+								{{
+									pair.in_time && pair.out_time
+										? workedLabel(pair.worked_mins) + " worked"
+										: pair.in_time ? "Awaiting checkout" : "No check-in"
+								}}
 							</div>
 						</div>
 					</div>
@@ -660,23 +664,33 @@ onMounted(() => {
 .dd-pair-item { flex: 0 0 auto; }
 .dd-pair {
 	display: flex;
-	flex-direction: row;
 	align-items: center;
-	justify-content: center;
-	gap: 7px;
+	gap: 6px;
+	font-variant-numeric: tabular-nums;
+}
+.dd-pair-pill {
+	display: inline-block;
 	border: 1px solid #bfdbfe;
 	border-radius: 8px;
-	padding: 0.32rem 0.7rem;
+	padding: 0.28rem 0.55rem;
 	background: #f8fbff;
 	font-size: 11px;
 	font-weight: 600;
-	line-height: 1.25;
+	line-height: 1.2;
 	white-space: nowrap;
-	font-variant-numeric: tabular-nums;
 }
-.dd-pair-in { color: #166534; }
-.dd-pair-out { color: #991b1b; }
-.dd-pair-arrow { color: #94a3b8; font-size: 10px; line-height: 1.1; }
+.dd-pair-in { color: #166534; border-color: #bbf7d0; background: #f0fdf4; }
+.dd-pair-out { color: #991b1b; border-color: #fecaca; background: #fef2f2; }
+.dd-pair-arrows {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	line-height: 0.95;
+	font-size: 10px;
+	font-weight: 700;
+	color: #3b82f6;
+	font-style: normal;
+}
 .dd-pair-duration {
 	margin-top: 3px;
 	text-align: center;
