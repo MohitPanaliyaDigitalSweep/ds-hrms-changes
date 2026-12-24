@@ -3,6 +3,50 @@
 		<header class="dd-header">
 			<h1 class="dd-title">Daily Attendance</h1>
 		</header>
+
+		<div v-if="loading && !data" class="dsd-spinner-wrap">
+			<div class="dsd-spinner"></div>
+			<span>Loading the day…</span>
+		</div>
+		<div v-else-if="error" class="dd-state dd-error">{{ error }}</div>
+
+		<template v-else-if="data">
+			<!-- Profile banner -->
+			<section class="dd-banner">
+				<div class="dd-banner-art" aria-hidden="true"></div>
+				<div class="dd-banner-photo">
+					<img
+						v-if="bannerEmployee?.image"
+						:src="bannerEmployee.image"
+						:alt="bannerEmployee.employee_name"
+					/>
+					<span v-else>{{ initials(bannerEmployee?.employee_name) }}</span>
+				</div>
+				<div class="dd-banner-info">
+					<div class="dsd-hero-eyebrow">DAILY ATTENDANCE</div>
+					<h2 class="dsd-hero-name">{{ bannerEmployee?.employee_name || "All Employees" }}</h2>
+					<div class="dsd-hero-role">
+						{{ formatDate(data.date) }} · attendance snapshot across {{ data.kpis?.total_employees ?? 0 }} employees
+					</div>
+				</div>
+			</section>
+
+			<!-- Daily attendance KPIs -->
+			<section class="dd-kpi-grid">
+				<div
+					v-for="kpi in dailyKpis"
+					:key="kpi.label"
+					class="dsd-kpi dd-kpi"
+				>
+					<div class="dsd-kpi-label">
+						<span class="dd-kpi-dot" :style="{ background: kpi.color }"></span>
+						{{ kpi.label }}
+					</div>
+					<div class="dsd-kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
+					<div class="dsd-kpi-hint">{{ kpi.hint }}</div>
+				</div>
+			</section>
+		</template>
 	</div>
 </template>
 
@@ -10,192 +54,38 @@
 import { computed, onMounted, ref } from "vue";
 
 const API = "ds_hrms_changes.api.employee_dashboards";
-const date = ref(new Date().toISOString().slice(0, 10));
 const data = ref(null);
 const loading = ref(false);
 const error = ref("");
 
-const filteredEmployees = computed(() => data.value?.employees || []);
-
-const dayParts = computed(() => {
-	const value = new Date(`${data.value?.date || new Date().toISOString().slice(0, 10)}T00:00:00`);
-	return {
-		day: value.getDate(),
-		month: value.toLocaleDateString("en", { month: "short" }).toUpperCase(),
-		weekday: value.toLocaleDateString("en", { weekday: "long" }),
-	};
+const bannerEmployee = computed(() => {
+	const empId =
+		new URLSearchParams(window.location.search).get("employee") ||
+		window.localStorage.getItem("daily_employee");
+	const employees = data.value?.employees || [];
+	return (empId && employees.find((e) => e.name === empId)) || null;
 });
 
-function listUrl(doctype, filters) {
-	const slug = String(doctype).toLowerCase().replace(/\s+/g, "-");
-	const qs = Object.entries(filters || {})
-		.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(typeof v === "object" ? JSON.stringify(v) : v)}`)
-		.join("&");
-	return `/desk/${slug}${qs ? "?" + qs : ""}`;
-}
-
-const dailyMix = computed(() => {
-	const k = data.value?.kpis || {};
-	const on = data.value?.date;
-	const parts = [
-		{ label: "Present", value: k.present || 0, color: "#10b981", href: listUrl("Attendance", { attendance_date: on, status: "Present" }) },
-		{ label: "On leave", value: k.on_leave || 0, color: "#3b82f6", href: listUrl("Leave Application", { status: "Approved" }) },
-		{ label: "Half day", value: k.half_day || 0, color: "#f59e0b", href: listUrl("Attendance", { attendance_date: on, status: "Half Day" }) },
-		{ label: "Absent", value: k.absent || 0, color: "#ef4444", href: listUrl("Attendance", { attendance_date: on, status: "Absent" }) },
-		{ label: "Not marked", value: k.not_marked || 0, color: "#94a3b8", href: listUrl("Employee", { status: "Active" }) },
-	].filter((part) => part.value > 0);
-	const total = Math.max(1, parts.reduce((sum, part) => sum + part.value, 0));
-	return parts.map((part) => ({ ...part, pct: Math.round((part.value / total) * 100) }));
-});
-const dailyMixTotal = computed(() => dailyMix.value.reduce((sum, part) => sum + part.value, 0));
-const dailyDonutStyle = computed(() => {
-	const total = dailyMixTotal.value || 1;
-	let start = 0;
-	const parts = dailyMix.value.map((part) => {
-		const end = start + (part.value / total) * 100;
-		const slice = `${part.color} ${start}% ${end}%`;
-		start = end;
-		return slice;
-	});
-	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
-});
-
-const shiftRows = computed(() => {
-	const rows = data.value?.shifts || [];
-	const max = Math.max(1, ...rows.map((r) => r.count || 0));
-	return rows
-		.map((r) => ({ name: r.shift, count: r.count, pct: Math.round(((r.count || 0) / max) * 100) }))
-		.sort((a, b) => b.count - a.count);
-});
-
-const markedCount = computed(
-	() => (data.value?.employees || []).filter((r) => !["Not Marked", "Holiday", "Weekly Off"].includes(r.status)).length
-);
-
-const kpis = computed(() => {
+const dailyKpis = computed(() => {
 	const k = data.value?.kpis || {};
 	return [
-		{ key: "all", label: "Active employees", value: k.total_employees ?? 0, hint: "on this site", color: "#374151" },
-		{ key: "present", label: "Present", value: k.present ?? 0, hint: "including WFH", color: "#0f9d58" },
-		{ key: "absent", label: "Absent", value: k.absent ?? 0, hint: "marked", color: "#dc2626" },
-		{ key: "half_day", label: "Half day", value: k.half_day ?? 0, hint: "marked", color: "#b7791f" },
-		{ key: "on_leave", label: "On leave", value: k.on_leave ?? 0, hint: "today", color: "#2563eb" },
-		{ key: "on_leave_next_week", label: "On leave next week", value: k.on_leave_next_week ?? 0, hint: "approved leave applications", color: "#60a5fa" },
-		{ key: "not_marked", label: "Not marked", value: k.not_marked ?? 0, hint: "no attendance yet", color: "#6b7280" },
-		{ key: "late", label: "Late entries", value: k.late_entries ?? 0, hint: "attendance flags", color: "#b45309" },
-		{ key: "early", label: "Early exits", value: k.early_exits ?? 0, hint: "attendance flags", color: "#7c3aed" },
-		{ key: "holidays", label: "Holiday / weekly off", value: k.holidays ?? 0, hint: "from holiday list", color: "#6b7280" },
-		{ key: "requests", label: "Pending requests", value: k.pending_requests ?? 0, hint: "need HR approval", color: "#1d4ed8" },
+		{ label: "Total employees", value: k.total_employees ?? 0, hint: "active", color: "#374151" },
+		{ label: "Present", value: k.present ?? 0, hint: "including live punches", color: "#0f9d58" },
+		{ label: "Absent", value: k.absent ?? 0, hint: "marked absent", color: "#dc2626" },
+		{ label: "On leave", value: k.on_leave ?? 0, hint: "approved / marked", color: "#2563eb" },
+		{ label: "Half day", value: k.half_day ?? 0, hint: "marked", color: "#b7791f" },
+		{ label: "Late entries", value: k.late_entries ?? 0, hint: "live + marked", color: "#b45309" },
+		{ label: "Early exits", value: k.early_exits ?? 0, hint: "marked", color: "#7c3aed" },
+		{ label: "Checked in", value: k.checked_in ?? 0, hint: "has IN punch", color: "#0f766e" },
+		{ label: "Currently in", value: k.currently_in ?? 0, hint: "IN without OUT", color: "#1d4ed8" },
+		{ label: "Avg hours", value: `${k.avg_working_hours ?? 0}h`, hint: "working hours", color: "#0369a1" },
 	];
 });
 
-const activeKpi = ref(null);
-
-function showDetail(kpi) {
-	activeKpi.value = activeKpi.value?.key === kpi.key ? null : kpi;
-}
-
-function showDetailByKey(key) {
-	const kpi = kpis.value.find((k) => k.key === key);
-	if (kpi) {
-		activeKpi.value = kpi;
-		window.setTimeout(() => {
-			const el = document.querySelector(".dd .dsd-table-wrap");
-			el?.scrollIntoView({ behavior: "smooth", block: "center" });
-		}, 50);
-	}
-}
-
-const detailRows = computed(() => {
-	const rows = data.value?.employees || [];
-	const key = activeKpi.value?.key;
-	const employeeRow = (row, status, detail) => ({
-		key: `${key}-${row.name}`,
-		employee: row.name,
-		employee_name: row.employee_name,
-		designation: row.designation,
-		department: row.department,
-		status,
-		detail,
-		drone: true,
-	});
-	if (key === "all")
-		return rows.map((r) => employeeRow(r, r.status, `${r.check_in || "—"} / ${r.check_out || "—"}`));
-	if (key === "present")
-		return rows
-			.filter((r) => ["Present", "Work From Home"].includes(r.status))
-			.map((r) => employeeRow(r, r.status, `${r.in_time || "—"} / ${r.out_time || "—"}`));
-	if (key === "absent") return rows.filter((r) => r.status === "Absent").map((r) => employeeRow(r, "Absent", ""));
-	if (key === "half_day")
-		return rows.filter((r) => r.status === "Half Day").map((r) => employeeRow(r, "Half Day", r.half_day_status || ""));
-	if (key === "on_leave")
-		return (data.value?.on_leave_today || []).map((l) => ({
-			key: `leave-${l.employee}`,
-			employee: l.employee,
-			employee_name: l.employee_name,
-			status: "On Leave",
-			detail: `${l.leave_type || "—"} · ${l.source}`,
-			doctype: "Leave Application",
-			name: l.leave_application,
-			drone: !l.leave_application,
-		}));
-	if (key === "on_leave_next_week")
-		return (data.value?.on_leave_next_week || []).map((l) => ({
-			key: `next-${l.name}`,
-			employee: l.employee,
-			employee_name: l.employee_name,
-			status: "On Leave",
-			detail: `${l.leave_type} · ${formatDate(l.from_date)} – ${formatDate(l.to_date)} · ${l.total_leave_days}d`,
-			doctype: "Leave Application",
-			name: l.name,
-		}));
-	if (key === "not_marked") return rows.filter((r) => r.status === "Not Marked").map((r) => employeeRow(r, "Not Marked", ""));
-	if (key === "late")
-		return rows.filter((r) => r.is_late).map((r) => employeeRow(r, "Present", `In ${r.in_time || "—"}`));
-	if (key === "early")
-		return rows.filter((r) => r.early_exit).map((r) => employeeRow(r, "Present", `Out ${r.out_time || "—"}`));
-	if (key === "holidays") return rows.filter((r) => r.holiday).map((r) => employeeRow(r, r.holiday, ""));
-	if (key === "requests")
-		return (data.value?.requests || []).map((r) => ({
-			key: `req-${r.name}`,
-			employee: r.employee,
-			employee_name: r.employee_name,
-			status: "Pending HR",
-			detail: `${r.check_in} – ${r.check_out} · ${r.reason}`,
-			doctype: "Manual Attendance CheckIn Request",
-			name: r.name,
-		}));
-	return [];
-});
-
-function openDetailRow(row) {
-	if (row.doctype && row.name) openDoc(row.doctype, row.name);
-	else if (row.drone) openDrone(row.employee);
-}
-
 function formatDate(value) {
-	if (!value) return "";
+	if (!value) return "—";
 	const [y, m, d] = String(value).split(" ")[0].split("-").map(Number);
 	return `${d} ${new Date(y, m - 1, 1).toLocaleDateString("en", { month: "short" })} ${y}`;
-}
-
-function shortTime(value) {
-	return value ? String(value).slice(11, 16) : "—";
-}
-
-function statusBadgeClass(status) {
-	return (
-		{
-			Present: "dsd-badge-green",
-			"Work From Home": "dsd-badge-green",
-			"Half Day": "dsd-badge-amber",
-			"On Leave": "dsd-badge-blue",
-			Absent: "dsd-badge-red",
-			Holiday: "dsd-badge-gray",
-			"Weekly Off": "dsd-badge-gray",
-			"Not Marked": "dsd-badge-gray",
-		}[status] || "dsd-badge-gray"
-	);
 }
 
 function initials(name) {
@@ -208,32 +98,17 @@ function initials(name) {
 		.toUpperCase();
 }
 
-function openDoc(doctype, name) {
-	if (name && window.frappe) window.frappe.set_route("Form", doctype, name);
-}
-
-function openDrone(employee) {
-	window.localStorage.setItem("drone_employee", employee);
-	window.frappe?.set_route("employee-analytics");
-}
-
 async function load() {
 	loading.value = true;
 	error.value = "";
 	try {
-		data.value = await window.frappe.xcall(`${API}.get_daily_dashboard`, { date: date.value });
+		data.value = await window.frappe.xcall(`${API}.get_daily_dashboard`);
 	} catch (e) {
 		error.value = e?.message || "Could not load the dashboard";
 		data.value = null;
 	} finally {
 		loading.value = false;
 	}
-}
-
-async function action(request, act) {
-	if (!window.confirm(`${act === "approve" ? "Approve" : "Reject"} this request?`)) return;
-	await window.frappe.xcall(`${API}.update_request_status`, { name: request.name, action: act });
-	await load();
 }
 
 onMounted(load);
@@ -247,6 +122,7 @@ onMounted(load);
 	min-height: 0;
 	overflow-y: auto;
 	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
 	padding: 1.25rem;
 	color: var(--ink-gray-8, #1f2937);
 	font-size: 13px;
@@ -256,84 +132,85 @@ onMounted(load);
 	top: -1.25rem;
 	z-index: 10;
 	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-end;
+	align-items: center;
 	justify-content: space-between;
 	gap: 1rem;
-	margin: -1.25rem 0 1rem;
+	margin: -1.25rem 0 1.25rem;
 	padding: 1.25rem 0 0.75rem;
 	background: var(--surface-modal, #fff);
 	box-shadow: 0 1px 0 var(--outline-gray-3, #e5e7eb);
 }
-.dd-title {
-	font-size: 20px;
-	font-weight: 700;
-	margin: 0;
-}
-.dd-subtitle {
-	margin: 4px 0 0;
-	color: var(--ink-gray-6, #6b7280);
-}
-.dd-state {
-	padding: 3rem;
-	text-align: center;
-}
-.dd-error {
-	color: #b91c1c;
-}
-.dsd-flag-live {
-	background: #dcfce7;
-	color: #166534;
-}
-.dd-hero-date-wrap {
-	flex: 0 0 auto;
-}
-.dd-hero-date {
-	width: 112px;
-	height: 112px;
-	border: 4px solid rgb(255 255 255 / 85%);
-	border-radius: 50%;
+.dd-title { font-size: 20px; font-weight: 700; margin: 0; }
+.dd-state { padding: 3rem; text-align: center; }
+.dd-error { color: #b91c1c; }
+
+.dd-banner {
+	position: relative;
 	display: flex;
-	flex-direction: column;
+	align-items: center;
+	gap: 1.1rem;
+	padding: 1.35rem 1.5rem;
+	border-radius: 14px;
+	overflow: hidden;
+	background: linear-gradient(115deg, #0d9488, #2563eb 65%, #6366f1);
+	color: #fff;
+	box-shadow: 0 8px 24px rgb(15 23 42 / 10%);
+	margin-bottom: 1.25rem;
+}
+.dd-banner-art {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background:
+		radial-gradient(circle at 88% 20%, rgb(255 255 255 / 22%) 0 16%, transparent 16.5%),
+		radial-gradient(circle at 75% 95%, rgb(255 255 255 / 14%) 0 22%, transparent 22.5%);
+}
+.dd-banner-photo {
+	position: relative;
+	width: 74px;
+	height: 74px;
+	border-radius: 50%;
+	border: 3px solid rgb(255 255 255 / 75%);
+	overflow: hidden;
+	flex: 0 0 auto;
+	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	background: rgb(255 255 255 / 16%);
-	box-shadow: 0 10px 24px rgb(2 6 23 / 28%);
+	background: rgb(255 255 255 / 20%);
+	font-size: 22px;
+	font-weight: 700;
 }
-.dd-hero-date b {
-	font-size: 42px;
-	line-height: 0.95;
+.dd-banner-photo img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
 }
-.dd-hero-date span {
-	font-size: 12px;
-	letter-spacing: 0.14em;
-	opacity: 0.9;
-}
-.dd-visual-grid {
+.dd-banner-info { position: relative; min-width: 0; }
+.dd-banner-info .dsd-hero-eyebrow { color: rgb(255 255 255 / 80%); }
+.dd-banner-info .dsd-hero-name { color: #fff; }
+.dd-banner-info .dsd-hero-role { color: rgb(255 255 255 / 85%); }
+
+.dd-kpi-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-	gap: 0.75rem;
-	margin-bottom: 1rem;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 0.6rem;
 }
+.dd-kpi { padding: 0.75rem 0.9rem; }
+.dd-kpi .dsd-kpi-label { display: flex; align-items: center; gap: 6px; }
+.dd-kpi-dot {
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	flex: 0 0 auto;
+}
+.dd-kpi .dsd-kpi-value { font-size: 22px; }
+
 @media (max-width: 768px) {
-	.dd {
-		padding: 0.75rem;
-	}
-	.dd-hero-date {
-		width: 76px !important;
-		height: 76px !important;
-	}
-	.dd-hero-date b {
-		font-size: 26px;
-	}
-	.dd-hero-date span {
-		font-size: 9px;
-	}
-	.dd-visual-grid {
-		grid-template-columns: 1fr;
-	}
-	.dsd-filters .dsd-date {
-		width: 100% !important;
-	}
+	.dd { padding: 0.75rem; }
+	.dd-header { margin: -0.75rem 0 1rem; padding-top: 0.75rem; }
+	.dd-banner { padding: 1rem; gap: 0.85rem; }
+	.dd-banner-photo { width: 56px; height: 56px; font-size: 17px; }
+	.dd-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>
