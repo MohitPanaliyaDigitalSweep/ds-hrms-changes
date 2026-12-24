@@ -169,7 +169,7 @@
 						<h2 class="dsd-section-title">Monthly Attendance Sheet</h2>
 						<span class="dsd-section-sub">present · leave · half day</span>
 						<div class="ae-sheet-nav">
-							<button v-if="!sheetOffset" class="ae-reset-link" @click="stepSheetMonth(-sheetOffset)">This month</button>
+							<button class="ae-reset-link" :class="{ 'ae-nav-hidden': sheetOffset }" @click="stepSheetMonth(-sheetOffset)">This month</button>
 							<button class="ae-plain-arrow" title="Previous month" @click="stepSheetMonth(-1)">‹</button>
 							<b>{{ attendanceSheet.label }}</b>
 							<button class="ae-plain-arrow" title="Next month" @click="stepSheetMonth(1)">›</button>
@@ -818,6 +818,9 @@ onMounted(load);
 	white-space: nowrap;
 }
 .ae-sheet-nav b {
+	display: inline-block;
+	min-width: 124px;
+	text-align: center;
 	font-size: 12px;
 	color: #1e3a8a;
 	white-space: nowrap;
@@ -842,7 +845,10 @@ onMounted(load);
 	font-weight: 600;
 	cursor: pointer;
 	padding: 2px 4px;
+	min-width: 64px;
+	text-align: center;
 }
+.ae-nav-hidden { visibility: hidden; }
 @media (max-width: 768px) {
 	.ae {
 		padding: 0.75rem;
