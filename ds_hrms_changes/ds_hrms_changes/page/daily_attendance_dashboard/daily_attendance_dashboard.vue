@@ -711,95 +711,12 @@ onMounted(() => {
 	.dd-table { font-size: 10px; }
 	.dd-table th, .dd-table td { padding: 6px 4px; }
 }
-</style>
 
 .dd-summary-inside {
 	margin: 0.9rem 0 0;
 	padding-top: 0.9rem;
 	border-top: 1px solid #dbe8ff;
 }
-.dd-analytics-grid {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	gap: 0.9rem;
-	align-items: stretch;
-}
-.dd-bars {
-	display: flex;
-	align-items: flex-end;
-	gap: 6px;
-	height: 150px;
-	margin-top: 0.5rem;
-}
-.dd-bar-col {
-	flex: 1;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	height: 100%;
-	gap: 6px;
-	font-size: 10px;
-	color: #64748b;
-}
-.dd-bar-track {
-	flex: 1;
-	width: 100%;
-	max-width: 36px;
-	display: flex;
-	align-items: flex-end;
-	border-radius: 6px;
-	background: #eff6ff;
-	overflow: hidden;
-}
-.dd-bar-track i {
-	display: block;
-	width: 100%;
-	border-radius: 6px 6px 0 0;
-	background: linear-gradient(180deg, #38bdf8, #2563eb);
-	transition: height 220ms ease;
-}
-.dd-mix-row {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 1.25rem;
-	min-height: 160px;
-}
-.dd-mix-donut {
-	position: relative;
-	width: 132px;
-	height: 132px;
-	border-radius: 50%;
-	flex: 0 0 auto;
-	display: grid;
-	place-items: center;
-}
-.dd-mix-hole {
-	width: 78px;
-	height: 78px;
-	border-radius: 50%;
-	background: #fff;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-}
-.dd-mix-hole b { font-size: 20px; line-height: 1; color: #1e3a8a; }
-.dd-mix-hole span { font-size: 9px; color: #64748b; text-transform: uppercase; }
-.dd-mix-legend {
-	display: flex;
-	flex-direction: column;
-	gap: 5px;
-	font-size: 11px;
-}
-.dd-mix-legend > div { display: flex; align-items: center; gap: 6px; }
-.dd-mix-legend i { width: 9px; height: 9px; border-radius: 2px; flex: 0 0 auto; }
-.dd-mix-legend span { flex: 1; color: #475569; }
-.dd-mix-legend b { color: #1e3a8a; font-variant-numeric: tabular-nums; }
-@media (max-width: 900px) {
-	.dd-analytics-grid { grid-template-columns: 1fr; }
-}
-
 .dd-nav-group { display: flex; align-items: center; gap: 6px; }
 .dd-nav-btn {
 	width: 26px;
@@ -930,3 +847,4 @@ onMounted(() => {
 	.dd-year-val { display: none; }
 	.dd-year-col > span { font-size: 8px; }
 }
+</style>
