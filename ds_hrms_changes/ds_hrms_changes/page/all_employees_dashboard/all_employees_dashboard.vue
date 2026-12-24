@@ -223,7 +223,7 @@
 						<h2 class="dsd-section-title">Daily statistics · {{ formatDate(data.date) }}</h2>
 						<span class="dsd-section-sub">today's workforce state</span>
 					</div>
-					<div class="dsd-kpi-groups">
+					<div class="dsd-kpi-groups ae-uniform-groups">
 					<div v-for="group in dailyKpis" :key="group.title" class="dsd-kpi-group">
 						<h4 class="dsd-kpi-group-title">{{ group.title }}</h4>
 						<div class="dsd-kpis">
@@ -699,10 +699,16 @@ const dailyKpis = computed(() => {
 			title: "Attendance",
 			items: [
 				{ label: "Present today", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M8.5 12.5l2.5 2.5 5-5", value: k.present ?? 0, hint: "live check-ins + WFH", color: "#0f9d58", action: () => focusOn("Present") },
-				{ label: "On leave", icon: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2", value: k.on_leave ?? 0, hint: "today", color: "#2563eb", action: () => focusOn("On Leave") },
 				{ label: "Absent", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M15 9l-6 6M9 9l6 6", value: k.absent ?? 0, hint: "marked", color: "#dc2626", action: () => focusOn("Absent") },
 				{ label: "Not marked", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01", value: k.not_marked ?? 0, hint: "no punch yet (live)", color: "#6b7280", action: () => focusOn("Not Marked") },
+			],
+		},
+		{
+			title: "Leave",
+			items: [
+				{ label: "On leave", icon: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2", value: k.on_leave ?? 0, hint: "today", color: "#2563eb", action: () => focusOn("On Leave") },
 				{ label: "Half day", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 2v20", value: k.half_day ?? 0, hint: "marked", color: "#b7791f", action: () => focusOn("Half Day") },
+				{ label: "Leave requests pending", icon: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 18v-6M9 15l3 3 3-3", value: k.pending_leave_requests ?? 0, hint: "awaiting approval", color: "#2563eb", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Open" }) },
 			],
 		},
 		{
@@ -716,7 +722,6 @@ const dailyKpis = computed(() => {
 			title: "Requests pending approval",
 			items: [
 				{ label: "Manual requests pending", icon: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2", value: k.pending_manual_requests ?? 0, hint: "awaiting approval", color: "#b45309", action: () => window.frappe?.set_route("List", "Manual Attendance CheckIn Request", { status: "Pending" }) },
-				{ label: "Leave requests pending", icon: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 18v-6M9 15l3 3 3-3", value: k.pending_leave_requests ?? 0, hint: "awaiting approval", color: "#2563eb", action: () => window.frappe?.set_route("List", "Leave Application", { status: "Open" }) },
 				{ label: "Overtime requests pending", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2", value: k.pending_overtime_requests ?? 0, hint: "awaiting HR decision", color: "#7c3aed", action: () => window.frappe?.set_route("List", "Overtime Request", { hr_decision: "Pending" }) },
 			],
 		},
