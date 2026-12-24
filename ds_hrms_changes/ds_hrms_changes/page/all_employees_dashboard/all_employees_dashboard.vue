@@ -108,50 +108,31 @@
 
 				<section class="dsd-panel">
 					<h3 class="dsd-panel-title">
-						Headcount by department <span class="dsd-panel-hint">click to filter</span>
+						Headcount by department <span class="dsd-panel-hint">click to view employees</span>
 					</h3>
-					<div v-if="departmentRows.length">
-						<div
-							v-for="dept in departmentRows"
-							:key="dept.name"
-							class="dsd-dist-row"
-							style="cursor: pointer"
-							:title="'Filter to ' + dept.name"
-							@click="department = dept.name"
-						>
-							<span class="dsd-dist-label">{{ dept.name }}</span>
-							<div class="dsd-dist-track"><i :style="{ width: dept.pct + '%', background: '#6366f1' }"></i></div>
-							<b>{{ dept.count }}</b>
+					<div v-if="departmentRows.length" class="dsd-donut-row">
+						<div class="dsd-donut" :style="{ background: departmentDonutStyle }">
+							<div class="dsd-donut-hole">
+								<b>{{ departmentTotal }}</b><span>employees</span>
+							</div>
+						</div>
+						<div class="dsd-mix-legend">
+							<a
+								v-for="dept in departmentRows"
+								:key="dept.name"
+								href="#"
+								class="dsd-mix-row clickable"
+								:title="'View ' + dept.name + ' employees'"
+								@click.prevent="openDepartment(dept.name)"
+							>
+								<i :style="{ background: dept.color }"></i>
+								<span>{{ dept.name }}</span>
+								<span class="dsd-muted">{{ dept.pct }}%</span>
+								<b>{{ dept.count }}</b>
+							</a>
 						</div>
 					</div>
 					<div v-else class="dsd-empty">No departments recorded.</div>
-				</section>
-
-				<section class="dsd-panel">
-					<h3 class="dsd-panel-title">Leave overview</h3>
-					<div class="dsd-upcoming">
-						<div class="dsd-upcoming-stat" title="Average remaining leave">
-							<span>Average balance</span><b>{{ data.kpis?.avg_leave_balance ?? 0 }}</b>
-						</div>
-						<div class="dsd-upcoming-stat" title="Employees on leave today">
-							<span>On leave</span><b>{{ data.kpis?.on_leave ?? 0 }}</b>
-						</div>
-						<div class="dsd-upcoming-stat" title="Approved leave in the next 7 days">
-							<span>Next 7 days</span><b>{{ data.kpis?.on_leave_next_week ?? 0 }}</b>
-						</div>
-					</div>
-					<div class="dsd-mix-row" style="margin-top: 0.75rem">
-						<span class="dsd-muted" style="flex: 1">Allocated</span>
-						<b>{{ data.kpis?.total_leave_allocated ?? 0 }} d</b>
-					</div>
-					<div class="dsd-mix-row">
-						<span class="dsd-muted" style="flex: 1">Taken</span>
-						<b>{{ data.kpis?.total_leave_taken ?? 0 }} d</b>
-					</div>
-					<div class="dsd-track">
-						<i :style="{ width: leaveUtilisation + '%' }"></i>
-					</div>
-					<div class="dsd-muted" style="margin-top: 4px">{{ leaveUtilisation }}% of allocated leave used</div>
 				</section>
 
 				<section class="dsd-panel">
@@ -182,6 +163,31 @@
 					</div>
 				</section>
 			</div>
+
+				<section class="dsd-section">
+					<div class="dsd-section-head">
+						<h2 class="dsd-section-title">Monthly Attendance Sheet · {{ attendanceSheet.label }}</h2>
+						<span class="dsd-section-sub">present · leave · half day</span>
+					</div>
+					<div class="ae-sheet-wrap">
+						<table class="ae-sheet">
+							<thead><tr><th class="ae-sheet-name">Employee</th><th v-for="d in attendanceSheet.days" :key="d">{{ d }}</th></tr></thead>
+							<tbody>
+								<tr v-for="row in attendanceSheet.rows" :key="row.employee">
+									<th class="ae-sheet-name">{{ shortName(row.employee_name) }}</th>
+									<td v-for="cell in row.cells" :key="cell.date" :class="'ae-cell-' + cell.class" :title="`${formatDate(cell.date)}: ${cell.status}`">{{ cell.code }}</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+					<div class="ae-sheet-legend">
+						<span><i class="ae-cell-present"></i>Present</span>
+						<span><i class="ae-cell-leave"></i>Leave</span>
+						<span><i class="ae-cell-half"></i>Half day</span>
+						<span><i class="ae-cell-absent"></i>Absent</span>
+						<span><i class="ae-cell-off"></i>Holiday / Weekly off</span>
+					</div>
+				</section>
 
 			</template>
 
@@ -388,6 +394,11 @@ function listUrl(doctype, filters) {
 	return `/desk/${slug}${qs ? "?" + qs : ""}`;
 }
 
+function openDepartment(name) {
+	department.value = name;
+	activeTab.value = "employee";
+}
+
 function openDesignation(name) {
 	designation.value = name;
 	activeTab.value = "employee";
@@ -432,10 +443,16 @@ const departmentRows = computed(() => {
 	(data.value?.employees || []).forEach((emp) => {
 		if (emp.department) counts[emp.department] = (counts[emp.department] || 0) + 1;
 	});
-	const max = Math.max(1, ...Object.values(counts));
-	return Object.entries(counts)
-		.map(([name, count]) => ({ name, count, pct: Math.round((count / max) * 100) }))
+	const palette = ["#6366f1", "#10b981", "#f59e0b", "#3b82f6", "#ef4444", "#8b5cf6", "#06b6d4", "#f97316"];
+	const entries = Object.entries(counts)
+		.map(([name, count]) => ({ name, count }))
 		.sort((a, b) => b.count - a.count);
+	const total = Math.max(1, entries.reduce((sum, e) => sum + e.count, 0));
+	return entries.map((e, i) => ({
+		...e,
+		color: palette[i % palette.length],
+		pct: Math.round((e.count / total) * 100),
+	}));
 });
 
 const designationRows = computed(() => {
@@ -468,11 +485,17 @@ const designationDonutStyle = computed(() => {
 	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
 });
 
-const leaveUtilisation = computed(() => {
-	const k = data.value?.kpis || {};
-	const allocated = k.total_leave_allocated || 0;
-	if (!allocated) return 0;
-	return Math.min(100, Math.round(((k.total_leave_taken || 0) / allocated) * 100));
+const departmentTotal = computed(() => departmentRows.value.reduce((sum, e) => sum + e.count, 0));
+const departmentDonutStyle = computed(() => {
+	const total = departmentTotal.value || 1;
+	let start = 0;
+	const parts = departmentRows.value.map((part) => {
+		const end = start + (part.count / total) * 100;
+		const slice = `${part.color} ${start}% ${end}%`;
+		start = end;
+		return slice;
+	});
+	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
 });
 
 const overallKpis = computed(() => {
@@ -508,6 +531,8 @@ const overallKpis = computed(() => {
 		},
 	];
 });
+
+const attendanceSheet = computed(() => data.value?.attendance_sheet || { label: "", days: [], rows: [] });
 
 const leaveNextWeek = computed(() => data.value?.on_leave_next_week_employees || []);
 
@@ -706,6 +731,62 @@ onMounted(load);
 .ae-leave-row:last-child { border-bottom: 0; }
 .ae-leave-row:hover { background: #f8fbff; }
 .ae-leave-row .dsd-muted { flex: 1; }
+.ae-sheet-wrap {
+	overflow-x: auto;
+	border: 1px solid #e5e7eb;
+	border-radius: 10px;
+	background: #fff;
+}
+.ae-sheet {
+	border-collapse: collapse;
+	width: 100%;
+	font-size: 10px;
+}
+.ae-sheet th,
+.ae-sheet td {
+	border: 1px solid #eef2ff;
+	padding: 3px 4px;
+	text-align: center;
+	white-space: nowrap;
+}
+.ae-sheet thead th {
+	background: #f8fbff;
+	color: #475569;
+	font-weight: 600;
+}
+.ae-sheet .ae-sheet-name {
+	position: sticky;
+	left: 0;
+	background: #fff;
+	text-align: left;
+	font-weight: 600;
+	color: #1e3a8a;
+	min-width: 132px;
+	z-index: 1;
+}
+.ae-cell-present { background: #dcfce7; color: #166534; font-weight: 600; }
+.ae-cell-leave { background: #fee2e2; color: #991b1b; font-weight: 600; }
+.ae-cell-half { background: #fef9c3; color: #854d0e; font-weight: 600; }
+.ae-cell-absent { background: #f1f5f9; color: #64748b; }
+.ae-cell-off { background: #f8fafc; color: #94a3b8; }
+.ae-cell-none { background: #fff; color: #cbd5e1; }
+.ae-sheet-legend {
+	display: flex;
+	gap: 14px;
+	flex-wrap: wrap;
+	margin-top: 8px;
+	font-size: 11px;
+	color: #475569;
+}
+.ae-sheet-legend i {
+	display: inline-block;
+	width: 12px;
+	height: 12px;
+	border-radius: 3px;
+	margin-right: 5px;
+	border: 1px solid #e5e7eb;
+	vertical-align: -2px;
+}
 @media (max-width: 768px) {
 	.ae {
 		padding: 0.75rem;

@@ -498,6 +498,98 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 		if leave.employee in active_names
 	]
 
+	# Monthly attendance sheet for the selected date's month: per employee,
+	# per day status (Present / Leave / Half Day / Absent / Holiday / Weekly
+	# Off / Not Marked), from Attendance + approved leave + live IN punches.
+	month_first = getdate(date).replace(day=1)
+	month_last = calendar.monthrange(month_first.year, month_first.month)[1]
+	month_end = month_first.replace(day=month_last)
+	month_attendance = {
+		(row.employee, str(row.attendance_date)): row.status
+		for row in frappe.get_list(
+			"Attendance",
+			filters={
+				"docstatus": 1,
+				"attendance_date": ["between", [str(month_first), str(month_end)]],
+			},
+			fields=["employee", "attendance_date", "status"],
+			limit_page_length=0,
+		)
+	}
+	month_leaves: dict[str, list] = {}
+	for leave in _approved_leaves(str(month_first), str(month_end)):
+		month_leaves.setdefault(leave.employee, []).append(
+			(getdate(leave.from_date), getdate(leave.to_date))
+		)
+	month_in_days: dict[str, set] = {}
+	for log in frappe.get_list(
+		"Employee Checkin",
+		filters=[
+			["time", "between", [f"{month_first} 00:00:00", f"{month_end} 23:59:59"]],
+			["log_type", "=", "IN"],
+		],
+		fields=["employee", "time"],
+		limit_page_length=0,
+	):
+		month_in_days.setdefault(log.employee, set()).add(str(getdate(log.time)))
+
+	def _sheet_cell(employee_name: str, day_date, holiday_map: dict):
+		status = month_attendance.get((employee_name, str(day_date)))
+		if status:
+			if status in ("Present", "Work From Home"):
+				return "Present", "P", "present"
+			if status == "Half Day":
+				return "Half Day", "HD", "half"
+			if status == "On Leave":
+				return "Leave", "L", "leave"
+			if status == "Absent":
+				return "Absent", "A", "absent"
+			return status, status[:1].upper(), "absent"
+		for leave_from, leave_to in month_leaves.get(employee_name, []):
+			if leave_from <= day_date <= leave_to:
+				return "Leave", "L", "leave"
+		if str(day_date) in month_in_days.get(employee_name, set()):
+			return "Present", "P", "present"
+		holiday = holiday_map.get(str(day_date))
+		if holiday:
+			return holiday, "WO" if holiday == "Weekly Off" else "H", "off"
+		return "Not Marked", "", "none"
+
+	sheet_rows = []
+	for emp in employees:
+		holiday_map = {}
+		try:
+			for holiday in (
+				get_holiday_dates_between_range(
+					emp.name,
+					str(month_first),
+					str(month_end),
+					as_dict=True,
+					raise_exception_for_holiday_list=False,
+				)
+				or []
+			):
+				holiday_map[str(getdate(holiday.holiday_date))] = (
+					"Weekly Off" if frappe.utils.cint(holiday.weekly_off) else "Holiday"
+				)
+		except Exception:
+			holiday_map = {}
+		cells = []
+		for day_num in range(1, month_last + 1):
+			day_date = month_first.replace(day=day_num)
+			cell_status, cell_code, cell_class = _sheet_cell(emp.name, day_date, holiday_map)
+			cells.append(
+				{"date": str(day_date), "status": cell_status, "code": cell_code, "class": cell_class}
+			)
+		sheet_rows.append(
+			{"employee": emp.name, "employee_name": emp.employee_name, "cells": cells}
+		)
+	attendance_sheet = {
+		"label": month_first.strftime("%B %Y"),
+		"days": list(range(1, month_last + 1)),
+		"rows": sheet_rows,
+	}
+
 	kpis = {
 		"total_employees": len(rows),
 		"present": sum(
@@ -544,6 +636,7 @@ def get_all_employees_dashboard(date: str | None = None) -> dict:
 		"employees": rows,
 		"kpis": kpis,
 		"on_leave_next_week_employees": on_leave_next_week,
+		"attendance_sheet": attendance_sheet,
 	}
 
 
