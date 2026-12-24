@@ -167,7 +167,6 @@
 				<section class="dsd-section">
 					<div class="dsd-section-head">
 						<h2 class="dsd-section-title">Monthly Attendance Sheet</h2>
-						<span class="dsd-section-sub">present · leave · half day</span>
 						<div class="ae-sheet-nav">
 							<button class="ae-reset-link" :class="{ 'ae-nav-hidden': sheetOffset }" @click="stepSheetMonth(-sheetOffset)">This month</button>
 							<button class="ae-plain-arrow" title="Previous month" @click="stepSheetMonth(-1)">‹</button>
