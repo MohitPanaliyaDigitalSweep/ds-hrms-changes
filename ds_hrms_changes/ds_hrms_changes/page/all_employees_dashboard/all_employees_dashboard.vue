@@ -238,8 +238,8 @@
 						v-for="emp in cardRows"
 						:key="emp.name"
 						class="ae-emp-card"
-						title="Open Employee Analytics"
-						@click="openDrone(emp.name)"
+						title="Open Daily Attendance Dashboard"
+						@click="openDaily(emp.name)"
 					>
 						<div class="ae-emp-top">
 							<span class="ae-emp-photo">
@@ -452,11 +452,6 @@ function initials(name) {
 		.map((part) => part[0])
 		.join("")
 		.toUpperCase();
-}
-
-function openDrone(employee) {
-	window.localStorage.setItem("drone_employee", employee);
-	window.frappe?.set_route("employee-analytics");
 }
 
 function openDaily(employee) {
