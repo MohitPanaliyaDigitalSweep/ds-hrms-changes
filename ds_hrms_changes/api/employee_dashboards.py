@@ -665,14 +665,24 @@ def get_employee_time_tracking(
 		other = sum(1 for row in days if row["status"] in ("Holiday", "Weekly Off", "Not Marked"))
 		if other:
 			mix.append({"label": "Other", "value": other})
-		series = [
-			{
-				"label": b_label,
-				"worked_mins": sum(r["worked_mins"] for r in days if b_start <= getdate(r["date"]) <= b_end),
-				"sessions": sum(r["sessions"] for r in days if b_start <= getdate(r["date"]) <= b_end),
-			}
-			for b_label, b_start, b_end in buckets
-		]
+		series = []
+		for b_label, b_start, b_end in buckets:
+			bucket_days = [r for r in days if b_start <= getdate(r["date"]) <= b_end]
+			total_worked = sum(r["worked_mins"] for r in bucket_days)
+			present_days = sum(
+				1
+				for r in bucket_days
+				if r["status"] in ("Present", "Work From Home", "Half Day") or r["first_in"]
+			)
+			series.append(
+				{
+					"label": b_label,
+					"worked_mins": total_worked,
+					"avg_worked_mins": round(total_worked / present_days) if present_days else 0,
+					"days": present_days,
+					"sessions": sum(r["sessions"] for r in bucket_days),
+				}
+			)
 		return {
 			"label": label,
 			"worked_mins": sum(r["worked_mins"] for r in days),

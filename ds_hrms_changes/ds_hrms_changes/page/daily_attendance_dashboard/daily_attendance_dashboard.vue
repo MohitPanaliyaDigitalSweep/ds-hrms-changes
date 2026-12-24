@@ -207,7 +207,7 @@
 				<section class="dd-panel dd-year-chart">
 					<div class="dd-panel-head">
 						<h3>Monthly Trend · {{ data.month.year }}</h3>
-						<span>worked hours across the year</span>
+						<span>average worked hours per day</span>
 					</div>
 					<div class="dd-year-bars">
 						<div
@@ -247,12 +247,12 @@ function readEmployeeId() {
 const employeeId = ref(readEmployeeId());
 const yearTrend = computed(() => {
 	const series = data.value?.analytics?.year?.series || [];
-	const max = Math.max(1, ...series.map((s) => s.worked_mins || 0));
+	const max = Math.max(1, ...series.map((s) => s.avg_worked_mins || 0));
 	return series.map((s) => ({
 		label: s.label,
-		worked_mins: s.worked_mins || 0,
-		pct: Math.round(((s.worked_mins || 0) / max) * 100),
-		title: `${s.label}: ${workedLabel(s.worked_mins)}`,
+		worked_mins: s.avg_worked_mins || 0,
+		pct: Math.round(((s.avg_worked_mins || 0) / max) * 100),
+		title: `${s.label}: avg ${workedLabel(s.avg_worked_mins)} (${workedLabel(s.worked_mins)} total)`,
 	}));
 });
 
