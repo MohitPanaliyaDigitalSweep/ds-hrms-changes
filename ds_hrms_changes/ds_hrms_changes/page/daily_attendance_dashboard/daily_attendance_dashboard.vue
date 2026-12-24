@@ -92,8 +92,8 @@
 						<span>{{ data.day.pairs?.length || 0 }} sessions</span>
 					</div>
 					<div v-if="data.day.pairs?.length" class="dd-timeline-list">
-						<div v-for="(pair, index) in data.day.pairs" :key="index" class="dd-pair">
-							<div class="dd-pair-head">
+						<div v-for="(pair, index) in data.day.pairs" :key="index" class="dd-pair-item">
+							<div class="dd-pair">
 								<span class="dd-pair-in">IN {{ shortTime(pair.in_time) }}</span>
 								<span class="dd-pair-arrow">→</span>
 								<span class="dd-pair-out">OUT {{ shortTime(pair.out_time) }}</span>
@@ -656,26 +656,27 @@ onMounted(() => {
 .dd-cal-early { bottom: 2px; left: 2px; background: #8b5cf6; box-shadow: 0 0 0 1px #fff; }
 
 .dd-left-col { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
-.dd-timeline-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.6rem; }
+.dd-timeline-list { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+.dd-pair-item { flex: 0 0 auto; min-width: 112px; }
 .dd-pair {
-	border: 1px solid #dbeafe;
-	border-radius: 10px;
-	padding: 0.6rem 0.75rem;
-	background: #f8fbff;
-}
-.dd-pair-head {
 	display: flex;
+	flex-direction: column;
 	align-items: center;
-	gap: 6px;
-	font-size: 11px;
+	gap: 2px;
+	border: 1px solid #bfdbfe;
+	border-radius: 10px;
+	padding: 0.55rem 0.9rem;
+	background: #f8fbff;
+	font-size: 12px;
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 }
 .dd-pair-in { color: #166534; }
 .dd-pair-out { color: #991b1b; }
-.dd-pair-arrow { color: #94a3b8; }
+.dd-pair-arrow { color: #94a3b8; line-height: 1; }
 .dd-pair-duration {
-	margin-top: 4px;
+	margin-top: 5px;
+	text-align: center;
 	font-size: 10px;
 	font-weight: 700;
 	color: #2563eb;

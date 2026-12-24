@@ -260,8 +260,8 @@
 								<b>{{ shortTime(emp.first_check_in || emp.in_time) }}</b>
 							</div>
 							<div>
-								<span>Last check-out</span>
-								<b>{{ shortTime(emp.last_check_out || emp.out_time) }}</b>
+								<span>Last checkout</span>
+								<b>{{ shortTime(emp.last_check_out) }}</b>
 							</div>
 						</div>
 
