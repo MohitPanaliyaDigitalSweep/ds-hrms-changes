@@ -998,3 +998,40 @@ onMounted(() => {
 	margin-left: 6px;
 }
 .dd-cal-head { align-items: center; }
+
+/* Week / month navigation row: aligned with panel heading, big buttons flush right */
+.dd-timesheet .dd-panel-head,
+.dd-cal-head {
+	min-height: 38px;
+	align-items: center;
+}
+.dd-timesheet .dd-panel-head h3,
+.dd-cal-head h3 {
+	display: flex;
+	align-items: center;
+	margin: 0;
+}
+.dd-week-nav {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+.dd-week-label {
+	font-size: 11px;
+	font-weight: 600;
+	color: #334155;
+	white-space: nowrap;
+}
+.dd-week-arrows { display: inline-flex; gap: 5px; margin-left: 3px; align-items: center; }
+.dd-week-arrows .dd-nav-btn {
+	width: 36px;
+	height: 34px;
+	border: 1px solid #93c5fd;
+	border-radius: 9px;
+	background: linear-gradient(180deg, #ffffff, #dbeafe);
+	color: #1d4ed8;
+	font-size: 22px;
+	font-weight: 700;
+	line-height: 1;
+	box-shadow: 0 2px 5px rgb(37 99 235 / 14%);
+}
