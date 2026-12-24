@@ -89,7 +89,7 @@
 				<section class="dd-panel dd-timeline">
 					<div class="dd-panel-head">
 						<h3>Today's Timeline</h3>
-						<span>{{ data.day.sessions || 0 }} sessions</span>
+						<span>{{ data.day.pairs?.length || 0 }} sessions</span>
 					</div>
 					<div v-if="data.day.pairs?.length" class="dd-timeline-list">
 						<div v-for="(pair, index) in data.day.pairs" :key="index" class="dd-pair-item">

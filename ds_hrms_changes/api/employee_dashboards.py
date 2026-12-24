@@ -601,7 +601,9 @@ def get_employee_time_tracking(
 					pairs.append({"in_time": str(last_in), "out_time": ts, "worked_mins": duration})
 					last_in = None
 				last_out_seen = moment
-		# Only complete IN -> OUT sessions are shown in the timeline.
+		# A check-in without a checkout is still shown as a pending session.
+		if last_in is not None:
+			pairs.append({"in_time": str(last_in), "out_time": None, "worked_mins": 0, "pending": True})
 		first_valid_in = pairs[0]["in_time"] if pairs else None
 		last_checkout = last_out if first_in else None
 		status = (

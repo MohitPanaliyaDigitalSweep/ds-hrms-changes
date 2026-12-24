@@ -15,7 +15,7 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 DASHBOARD_LABELS = {
 	"Employee Analytics",
 	"Employee Drone View",
-	"EMPLOYEE TRACK RECORD",
+	"Employee Track Record",
 	"Daily Attendance Dashboard",
 	"All Employees Dashboard",
 }
@@ -510,9 +510,9 @@ def add_sidebar_links():
 		if r.type == "Link" and r.link_to in ("employee-analytics", "employee-drone-view")
 	]
 	for row in rows:
-		if row.link_to == "daily-attendance-dashboard" and row.label != "EMPLOYEE TRACK RECORD":
-			frappe.db.set_value("Sidebar Item", row.name, "label", "EMPLOYEE TRACK RECORD", update_modified=False)
-			row.label = "EMPLOYEE TRACK RECORD"
+		if row.link_to == "daily-attendance-dashboard" and row.label != "Employee Track Record":
+			frappe.db.set_value("Sidebar Item", row.name, "label", "Employee Track Record", update_modified=False)
+			row.label = "Employee Track Record"
 	for index, row in enumerate(rows):
 		if index == 0:
 			if row.label != "Employee Analytics":
@@ -552,7 +552,7 @@ def add_sidebar_links():
 	)
 	for name, label, icon in (
 		("employee-analytics", "Employee Analytics", "layout-dashboard"),
-		("daily-attendance-dashboard", "EMPLOYEE TRACK RECORD", "calendar-days"),
+		("daily-attendance-dashboard", "Employee Track Record", "calendar-days"),
 		("all-employees-dashboard", "All Employees Dashboard", "users"),
 	):
 		changed |= _add_sidebar_item(
@@ -622,7 +622,7 @@ def ensure_compact_page_type():
 	if frappe.db.exists("Page", "employee-analytics"):
 		frappe.db.set_value("Page", "employee-analytics", "title", "Employee Analytics")
 	if frappe.db.exists("Page", "daily-attendance-dashboard"):
-		frappe.db.set_value("Page", "daily-attendance-dashboard", "title", "EMPLOYEE TRACK RECORD")
+		frappe.db.set_value("Page", "daily-attendance-dashboard", "title", "Employee Track Record")
 	if frappe.db.exists("Sidebar", "Performance"):
 		sidebar = frappe.get_doc("Sidebar", "Performance")
 		renamed = False
