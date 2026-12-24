@@ -1,10 +1,5 @@
 <template>
 	<div class="dd">
-		<header class="dd-header">
-			<h1 class="dd-title">Daily Attendance</h1>
-			<span v-if="data" class="dd-date-pill">{{ formatDate(data.date) }}</span>
-		</header>
-
 		<div v-if="loading && !data" class="dsd-spinner-wrap">
 			<div class="dsd-spinner"></div>
 			<span>Loading the day…</span>
@@ -35,7 +30,7 @@
 				</div>
 			</section>
 
-			<!-- Compact summary cards: hours and attendance metrics -->
+				<!-- KPIs inside the Employee Time Tracking card -->
 			<section class="dd-summary">
 				<div class="dd-stat">
 					<span>Check in</span>
@@ -63,6 +58,31 @@
 				</div>
 			</section>
 
+			<!-- Tabs -->
+			<div class="dsd-tabs-head dsd-page-tabs">
+				<div class="dsd-tabs" role="tablist">
+					<button
+						class="dsd-tab"
+						:class="{ active: activeTab === 'overview' }"
+						role="tab"
+						:aria-selected="activeTab === 'overview'"
+						@click="activeTab = 'overview'"
+					>
+						Overview
+					</button>
+					<button
+						class="dsd-tab"
+						:class="{ active: activeTab === 'analytics' }"
+						role="tab"
+						:aria-selected="activeTab === 'analytics'"
+						@click="activeTab = 'analytics'"
+					>
+						Analytics
+					</button>
+				</div>
+			</div>
+
+			<template v-if="activeTab === 'overview'">
 			<!-- Weekly timesheet (left) + monthly calendar (right) -->
 			<div class="dd-main-grid">
 				<section class="dd-panel dd-timesheet">
@@ -138,6 +158,56 @@
 					</div>
 				</section>
 			</div>
+			</template>
+
+			<template v-else>
+				<div class="dd-analytics-grid">
+					<section class="dd-panel">
+						<div class="dd-panel-head">
+							<h3>Weekly worked hours</h3>
+							<span>minutes per day</span>
+						</div>
+						<div class="dd-bars">
+							<div v-for="row in weekBars" :key="row.date" class="dd-bar-col" :title="row.title">
+								<div class="dd-bar-track"><i :style="{ height: row.pct + '%' }"></i></div>
+								<span>{{ dayName(row.date).slice(0, 3) }}</span>
+							</div>
+						</div>
+					</section>
+
+					<section class="dd-panel">
+						<div class="dd-panel-head">
+							<h3>Monthly attendance mix</h3>
+							<span>{{ data.month.label }}</span>
+						</div>
+						<div class="dd-mix-row">
+							<div class="dd-mix-donut" :style="{ background: monthDonutStyle }">
+								<div class="dd-mix-hole"><b>{{ monthMixTotal }}</b><span>days</span></div>
+							</div>
+							<div class="dd-mix-legend">
+								<div v-for="part in monthMix" :key="part.label">
+									<i :style="{ background: part.color }"></i>
+									<span>{{ part.label }}</span>
+									<b>{{ part.value }}</b>
+								</div>
+							</div>
+						</div>
+					</section>
+				</div>
+
+				<section class="dd-panel dd-weekly-totals" style="margin-top: 0.9rem">
+					<div class="dd-panel-head">
+						<h3>Weekly summary</h3>
+						<span>{{ weekRange }}</span>
+					</div>
+					<div class="dd-summary dd-summary-inside">
+						<div class="dd-stat dd-stat-accent"><span>Worked</span><b>{{ workedLabel(data.week_totals.worked_mins) }}</b></div>
+						<div class="dd-stat"><span>Sessions</span><b>{{ data.week_totals.sessions ?? 0 }}</b></div>
+						<div class="dd-stat"><span>Out time</span><b>{{ data.week_totals.out_mins ?? 0 }}m</b></div>
+						<div class="dd-stat"><span>Present days</span><b>{{ data.week_totals.present_days ?? 0 }}</b></div>
+					</div>
+				</section>
+			</template>
 		</template>
 	</div>
 </template>
@@ -147,6 +217,7 @@ import { computed, onMounted, ref } from "vue";
 
 const API = "ds_hrms_changes.api.employee_dashboards";
 const data = ref(null);
+const activeTab = ref("overview");
 const loading = ref(false);
 const error = ref("");
 
@@ -160,6 +231,49 @@ const weekPct = computed(() => {
 	const t = data.value?.week_totals || {};
 	if (!t.target_mins) return 0;
 	return Math.min(100, Math.round(((t.worked_mins || 0) / t.target_mins) * 100));
+});
+
+const MONTH_MIX_COLORS = {
+	Present: "#10b981",
+	"Work From Home": "#10b981",
+	"On Leave": "#3b82f6",
+	"Half Day": "#f59e0b",
+	Absent: "#ef4444",
+	Holiday: "#94a3b8",
+	"Weekly Off": "#cbd5e1",
+	"Not Marked": "#cbd5e1",
+};
+const monthMix = computed(() => {
+	const counts = {};
+	(data.value?.month?.cells || []).forEach((c) => {
+		if (c.empty) return;
+		const key = c.status || "Not Marked";
+		counts[key] = (counts[key] || 0) + 1;
+	});
+	return Object.entries(counts)
+		.sort((a, b) => b[1] - a[1])
+		.map(([label, value]) => ({ label, value, color: MONTH_MIX_COLORS[label] || "#cbd5e1" }));
+});
+const monthMixTotal = computed(() => monthMix.value.reduce((sum, p) => sum + p.value, 0));
+const monthDonutStyle = computed(() => {
+	const total = monthMixTotal.value || 1;
+	let start = 0;
+	const parts = monthMix.value.map((part) => {
+		const end = start + (part.value / total) * 100;
+		const slice = `${part.color} ${start}% ${end}%`;
+		start = end;
+		return slice;
+	});
+	return parts.length ? `conic-gradient(${parts.join(", ")})` : "#e5e7eb";
+});
+const weekBars = computed(() => {
+	const rows = data.value?.week || [];
+	const max = Math.max(1, ...rows.map((r) => r.worked_mins || 0));
+	return rows.map((r) => ({
+		...r,
+		pct: Math.round(((r.worked_mins || 0) / max) * 100),
+		title: `${dayName(r.date)}: ${workedLabel(r.worked_mins)}`,
+	}));
 });
 
 const weekRange = computed(() => {
@@ -520,3 +634,90 @@ onMounted(load);
 	.dd-table th, .dd-table td { padding: 6px 4px; }
 }
 </style>
+
+.dd-summary-inside {
+	margin: 0.9rem 0 0;
+	padding-top: 0.9rem;
+	border-top: 1px solid #dbe8ff;
+}
+.dd-analytics-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 0.9rem;
+	align-items: stretch;
+}
+.dd-bars {
+	display: flex;
+	align-items: flex-end;
+	gap: 6px;
+	height: 150px;
+	margin-top: 0.5rem;
+}
+.dd-bar-col {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	height: 100%;
+	gap: 6px;
+	font-size: 10px;
+	color: #64748b;
+}
+.dd-bar-track {
+	flex: 1;
+	width: 100%;
+	max-width: 36px;
+	display: flex;
+	align-items: flex-end;
+	border-radius: 6px;
+	background: #eff6ff;
+	overflow: hidden;
+}
+.dd-bar-track i {
+	display: block;
+	width: 100%;
+	border-radius: 6px 6px 0 0;
+	background: linear-gradient(180deg, #38bdf8, #2563eb);
+	transition: height 220ms ease;
+}
+.dd-mix-row {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 1.25rem;
+	min-height: 160px;
+}
+.dd-mix-donut {
+	position: relative;
+	width: 132px;
+	height: 132px;
+	border-radius: 50%;
+	flex: 0 0 auto;
+	display: grid;
+	place-items: center;
+}
+.dd-mix-hole {
+	width: 78px;
+	height: 78px;
+	border-radius: 50%;
+	background: #fff;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+}
+.dd-mix-hole b { font-size: 20px; line-height: 1; color: #1e3a8a; }
+.dd-mix-hole span { font-size: 9px; color: #64748b; text-transform: uppercase; }
+.dd-mix-legend {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+	font-size: 11px;
+}
+.dd-mix-legend > div { display: flex; align-items: center; gap: 6px; }
+.dd-mix-legend i { width: 9px; height: 9px; border-radius: 2px; flex: 0 0 auto; }
+.dd-mix-legend span { flex: 1; color: #475569; }
+.dd-mix-legend b { color: #1e3a8a; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+	.dd-analytics-grid { grid-template-columns: 1fr; }
+}
