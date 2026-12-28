@@ -142,7 +142,7 @@ def get_employee_options() -> list[dict]:
 	employees = frappe.get_list(
 		"Employee",
 		filters={"status": "Active"},
-		fields=["name", "employee_name", "image", "designation", "user_id", "is_employee"],
+		fields=["name", "employee_name", "image", "designation", "department", "user_id", "is_employee"],
 		order_by="employee_name asc",
 		limit_page_length=1000,
 	)

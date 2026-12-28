@@ -492,7 +492,10 @@ import EmployeeTrackRecord from "./EmployeeTrackRecord.vue";
 const API = "ds_hrms_changes.api.employee_dashboards";
 const activeTab = ref("daily");
 const search = ref("");
-const department = ref("");
+function initialDepartmentFromUrl() {
+	return new URLSearchParams(window.location.search).get("department") || "";
+}
+const department = ref(initialDepartmentFromUrl());
 const focusStatus = ref("");
 const sheetOffset = ref(0);
 function todayIso() {
@@ -501,7 +504,12 @@ function todayIso() {
 		d.getDate()
 	).padStart(2, "0")}`;
 }
-const selectedDate = ref(todayIso());
+function initialDateFromUrl() {
+	const value = new URLSearchParams(window.location.search).get("date");
+	if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return todayIso();
+	return value <= todayIso() ? value : todayIso();
+}
+const selectedDate = ref(initialDateFromUrl());
 const designation = ref("");
 const data = ref(null);
 const loading = ref(false);
@@ -950,11 +958,14 @@ function initials(name) {
 const trackOpen = ref(false);
 const trackEmployee = ref("");
 const trackDate = ref(todayIso());
-const trackSrc = computed(() =>
-	trackEmployee.value
-		? `/desk/daily-attendance-dashboard?employee=${encodeURIComponent(trackEmployee.value)}&date=${encodeURIComponent(trackDate.value || todayIso())}`
-		: ""
-);
+const trackSrc = computed(() => {
+	if (!trackEmployee.value) return "";
+	const params = new URLSearchParams();
+	params.set("employee", trackEmployee.value);
+	params.set("date", trackDate.value || todayIso());
+	if (department.value) params.set("department", department.value);
+	return `/desk/daily-attendance-dashboard?${params.toString()}`;
+});
 
 function openDaily(employee) {
 	window.localStorage.setItem("daily_employee", employee);
