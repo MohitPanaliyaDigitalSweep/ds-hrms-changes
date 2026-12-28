@@ -3,24 +3,29 @@
 		<header class="ddpage-head">
 			<button class="dd-back-btn" title="Back to All Employees" @click="goBack">← Back</button>
 			<div class="ddpage-filters">
-				<label class="dsd-label" for="dd-department">Department</label>
-				<select id="dd-department" v-model="selectedDepartment" class="dsd-select dd-dept-select">
-					<option value="">All departments</option>
-					<option v-for="dept in departmentOptions" :key="dept" :value="dept">{{ dept }}</option>
-				</select>
-				<label class="dsd-label" for="dd-employee">Employee</label>
-				<select id="dd-employee" v-model="selectedEmployee" class="dsd-select dd-emp-select">
-					<option v-if="!filteredEmployeeOptions.length" value="" disabled>Select an employee</option>
-					<option v-for="opt in filteredEmployeeOptions" :key="opt.name" :value="opt.name">
-						{{ opt.employee_name }} ({{ opt.name }})
-					</option>
-				</select>
-				<label class="dsd-label" for="dd-date">Date</label>
-				<div class="ae-date-nav">
+				<div class="dd-filter-group">
+					<label class="dsd-label dd-filter-label" for="dd-department">Department</label>
+					<select id="dd-department" v-model="selectedDepartment" class="dsd-select dd-filter-control dd-dept-select">
+						<option value="">All departments</option>
+						<option v-for="dept in departmentOptions" :key="dept" :value="dept">{{ dept }}</option>
+					</select>
+				</div>
+				<div class="dd-filter-group">
+					<label class="dsd-label dd-filter-label" for="dd-employee">Employee</label>
+					<select id="dd-employee" v-model="selectedEmployee" class="dsd-select dd-filter-control dd-emp-select">
+						<option v-if="!filteredEmployeeOptions.length" value="" disabled>Select an employee</option>
+						<option v-for="opt in filteredEmployeeOptions" :key="opt.name" :value="opt.name">
+							{{ opt.employee_name }} ({{ opt.name }})
+						</option>
+					</select>
+				</div>
+				<div class="dd-filter-group">
+					<label class="dsd-label dd-filter-label" for="dd-date-btn">Date</label>
+					<div class="ae-date-nav">
 					<button class="ae-reset-link" :class="{ 'ae-nav-hidden': selectedDate !== todayIso() }" @click="goToday">Today</button>
 					<button class="ae-plain-arrow" title="Previous day" @click="shiftDay(-1)">‹</button>
 					<div class="ae-cal-wrap">
-						<button ref="dateBtn" class="dsd-btn ae-date-btn" title="Pick date" @click.stop="toggleDateCalendar">
+						<button id="dd-date-btn" ref="dateBtn" class="dsd-btn ae-date-btn dd-filter-control" title="Pick date" @click.stop="toggleDateCalendar">
 							◫ {{ formatDate(selectedDate) }}
 						</button>
 						<div
@@ -59,6 +64,7 @@
 					</div>
 					<button class="ae-plain-arrow" title="Next day" :disabled="selectedDate >= todayIso()" @click="shiftDay(1)">›</button>
 				</div>
+					</div>
 			</div>
 		</header>
 		<EmployeeTrackRecord :key="recordKey" :employee="selectedEmployee" :date="selectedDate" />
@@ -286,17 +292,57 @@ onUnmounted(() => {
 .ddpage-filters {
 	margin-left: auto;
 	display: inline-flex;
-	align-items: center;
-	gap: 8px;
+	align-items: flex-end;
+	gap: 14px;
 	flex-wrap: wrap;
+}
+.dd-filter-group {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+.dd-filter-label {
+	font-size: 10px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: #64748b;
+	white-space: nowrap;
+}
+.dd-filter-control {
+	height: 34px;
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
 }
 .dd-emp-select { min-width: 240px; }
 .dd-dept-select { min-width: 200px; }
+.dd-back-btn {
+	height: 34px;
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+}
 .ae-date-nav {
 	display: inline-flex;
 	align-items: center;
-	gap: 8px;
+	gap: 6px;
 	white-space: nowrap;
+}
+.ae-date-btn {
+	min-width: 170px;
+	justify-content: center;
+}
+@media (max-width: 900px) {
+	.ddpage-head { align-items: flex-start; }
+	.ddpage-filters { margin-left: 0; width: 100%; }
+	.dd-filter-group { flex: 1 1 200px; }
+	.dd-filter-control,
+	.dd-emp-select,
+	.dd-dept-select { width: 100%; min-width: 0; }
+	.ae-date-btn { min-width: 0; flex: 1; }
+	.ae-date-nav { width: 100%; }
+	.ae-cal-wrap { flex: 1; }
 }
 .ae-cal-wrap { position: relative; }
 .ae-date-btn { white-space: nowrap; }
