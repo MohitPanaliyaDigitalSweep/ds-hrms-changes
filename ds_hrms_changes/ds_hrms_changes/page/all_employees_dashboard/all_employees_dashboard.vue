@@ -384,6 +384,7 @@
 						</div>
 					</div>
 					<div v-if="timelineChart.length" class="ae-tl-chart">
+						<div class="ae-tl-canvas">
 						<div class="ae-tl-axis">
 							<span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>24:00</span>
 						</div>
@@ -421,6 +422,7 @@
 							</div>
 							<span v-if="row.outsideLabel" class="ae-tl-outside" :title="row.outsideTitle">{{ row.outsideLabel }}</span>
 							<b v-if="row.totalLabel" class="ae-tl-row-total" :title="row.totalTitle">{{ row.totalLabel }}</b>
+						</div>
 						</div>
 						</div>
 					</div>
@@ -1313,20 +1315,24 @@ onUnmounted(() => {
 }
 .ae-uniform-groups .dsd-kpi-hint { margin-top: auto; }
 .ae-tl-chart {
-	display: flex;
-	flex-direction: column;
 	overflow-x: auto;
-	padding-bottom: 2px;
+	overflow-y: hidden;
+	padding-bottom: 6px;
+	-webkit-overflow-scrolling: touch;
+}
+.ae-tl-canvas {
+	min-width: 920px;
+	padding-right: 4px;
 }
 .ae-tl-rows {
 	display: flex;
 	flex-direction: column;
 	gap: 7px;
-	max-height: 320px;
+	max-height: 348px;
 	overflow-y: auto;
+	overflow-x: hidden;
 	padding-right: 4px;
 	margin-top: 4px;
-	min-width: 860px;
 }
 .ae-track-overlay {
 	position: fixed;
@@ -1382,9 +1388,11 @@ onUnmounted(() => {
 	height: 100%;
 }
 .ae-tl-row {
-	display: flex;
+	display: grid;
+	grid-template-columns: 150px 108px minmax(0, 1fr) 56px 52px;
 	align-items: center;
 	gap: 8px;
+	min-width: 0;
 }
 .ae-tl-name {
 	width: 150px;
@@ -1398,7 +1406,9 @@ onUnmounted(() => {
 }
 .ae-tl-track {
 	position: relative;
-	flex: 1;
+	flex: none;
+	width: 100%;
+	min-width: 0;
 	height: 32px;
 	border: 1px solid #eef2ff;
 	border-radius: 7px;
@@ -1450,7 +1460,7 @@ onUnmounted(() => {
 .ae-tl-shift {
 	flex: none;
 	width: 108px;
-	margin-left: -4px;
+	margin-left: 0;
 	font-size: 10px;
 	font-weight: 600;
 	color: #2563eb;
@@ -1537,6 +1547,10 @@ onUnmounted(() => {
 }
 .ae-tl-outside {
 	flex: none;
+	width: 56px;
+	text-align: center;
+	overflow: hidden;
+	text-overflow: ellipsis;
 	font-size: 10px;
 	font-weight: 700;
 	color: #047857;
@@ -1572,8 +1586,7 @@ onUnmounted(() => {
 	display: flex;
 	justify-content: space-between;
 	margin-left: 274px;
-	margin-right: 68px;
-	min-width: 860px;
+	margin-right: 116px;
 	font-size: 10px;
 	color: #94a3b8;
 }
@@ -1787,6 +1800,10 @@ onUnmounted(() => {
 	color: #cbd5e1;
 	cursor: default;
 	pointer-events: none;
+}
+@media (max-width: 900px) {
+	.ae-tl-canvas { min-width: 860px; }
+	.ae-tl-rows { max-height: 300px; }
 }
 @media (max-width: 768px) {
 	.ae {
