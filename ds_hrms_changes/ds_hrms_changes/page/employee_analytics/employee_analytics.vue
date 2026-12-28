@@ -1544,6 +1544,7 @@ watch(selectedEmployee, loadDay);
 
 <style src="../dashboard-ui.css"></style>
 <style scoped>
+.dsd-today-head { align-items: center; }
 .drv-head-actions {
 	margin-left: auto;
 	display: inline-flex;
@@ -1557,7 +1558,7 @@ watch(selectedEmployee, loadDay);
 	align-items: center;
 	gap: 8px;
 	white-space: nowrap;
-	margin-bottom: 0.75rem;
+	margin-bottom: 0;
 }
 .drv-cal-wrap { position: relative; }
 .drv-plain-arrow {
