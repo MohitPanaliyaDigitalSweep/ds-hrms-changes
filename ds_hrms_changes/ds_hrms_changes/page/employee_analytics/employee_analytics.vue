@@ -471,13 +471,13 @@
 							<h2 class="dsd-panel-title" style="margin: 0">{{ dayOverview.date === todayIso() ? "Today" : "Day Overview" }}</h2>
 							<p class="dsd-today-date">{{ formatDate(dayOverview.date) }}</p>
 						</div>
+						<div class="drv-head-actions">
 						<span
 							class="dsd-badge"
 							:class="dayOverview.status ? 'dsd-badge-green' : 'dsd-badge-gray'"
 						>
 							{{ dayOverview.status || "Not marked" }}
 						</span>
-					</div>
 					<div class="drv-day-nav">
 						<button class="drv-reset-link" :class="{ 'drv-nav-hidden': dayDate !== todayIso() }" @click="goToToday">Today</button>
 						<button class="drv-plain-arrow" title="Previous day" @click="shiftDayDate(-1)">‹</button>
@@ -499,6 +499,8 @@
 							</div>
 						</div>
 						<button class="drv-plain-arrow" title="Next day" :disabled="dayDate >= todayIso()" @click="shiftDayDate(1)">›</button>
+					</div>
+						</div>
 					</div>
 					<div v-if="dayLoading" class="dsd-muted" style="margin: 0.5rem 0">Loading day…</div>
 					<div v-else-if="dayError" class="drv-error" style="margin: 0.5rem 0">{{ dayError }}</div>
@@ -1542,6 +1544,14 @@ watch(selectedEmployee, loadDay);
 
 <style src="../dashboard-ui.css"></style>
 <style scoped>
+.drv-head-actions {
+	margin-left: auto;
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
 .drv-day-nav {
 	display: inline-flex;
 	align-items: center;
