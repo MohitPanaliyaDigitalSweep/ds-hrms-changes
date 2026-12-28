@@ -214,14 +214,40 @@ def ensure_employee_document_types():
 
 # --- Four access tiers (see ds_hrms_changes/permissions.py) ---
 
-ACCESS_DOC_PERMS = {
+# The complete employee self-service allowlist. Anything a role holds outside
+# this map is revoked by _revoke_unlisted_employee_perms below, so new stock
+# permissions cannot silently widen employee access on upgrade.
+#
+# Punches and attendance are records only: Employee Checkin and Attendance
+# are read-only (no create/write from web or app - punches come from the
+# biometric device, corrections go through Manual Attendance requests).
+# Salary Slip is read + print so employees can download their own slips;
+# row access is still limited to their own records by permissions.py.
+EMPLOYEE_DOC_PERMS = {
 	"Employee": {"read": 1},
 	"Employee Checkin": {"read": 1},
+	"Attendance": {"read": 1},
 	"Leave Application": {"read": 1, "write": 1, "create": 1},
-	"Salary Slip": {"read": 1},
+	"Leave Allocation": {"read": 1},
+	"Salary Slip": {"read": 1, "print": 1},
 	"Manual Attendance CheckIn Request": {"read": 1, "write": 1, "create": 1},
 	"Overtime Request": {"read": 1, "write": 1},
+	"Goal": {"read": 1, "write": 1, "create": 1},
 	"KRA": {"read": 1, "write": 1, "create": 1},
+	"File": {"read": 1, "write": 1, "create": 1},
+	# Read-only masters the allowed forms link to.
+	"Leave Type": {"read": 1},
+	"Holiday List": {"read": 1},
+	"Company": {"read": 1},
+	"Department": {"read": 1},
+	"Designation": {"read": 1},
+	"Branch": {"read": 1},
+	"Shift Type": {"read": 1},
+	"Employment Type": {"read": 1},
+	"Gender": {"read": 1},
+	"Salary Component": {"read": 1},
+	"Employee Document Type": {"read": 1},
+	"Appraisal Cycle": {"read": 1},
 }
 MANAGER_EXTRA_PERMS = {"Employee Performance Record": {"read": 1}}
 EMPLOYEE_ROLES = ("Employee", "Employee Self Service")
@@ -245,7 +271,7 @@ PERM_FLAGS = (
 )
 
 
-def _ensure_custom_docperm(doctype, role, flags):
+def _ensure_custom_docperm(doctype, role, flags, permlevel=0):
 	"""One canonical Custom DocPerm row per (doctype, role).
 
 	Custom DocPerm rows override the stock permissions for that role, so the
@@ -258,7 +284,7 @@ def _ensure_custom_docperm(doctype, role, flags):
 
 	rows = frappe.get_all(
 		"Custom DocPerm",
-		filters={"parent": doctype, "role": role, "permlevel": 0},
+		filters={"parent": doctype, "role": role, "permlevel": permlevel},
 		pluck="name",
 	)
 	if len(rows) == 1:
@@ -280,10 +306,31 @@ def _ensure_custom_docperm(doctype, role, flags):
 			"parenttype": "DocType",
 			"parentfield": "permissions",
 			"role": role,
-			"permlevel": 0,
+			"permlevel": permlevel,
 			**desired,
 		}
 	).insert(ignore_permissions=True)
+
+
+def _revoke_unlisted_employee_perms(role, allowed):
+	"""Zero every permission `role` holds outside the employee allowlist.
+
+	Stock HRMS/Frappe grant the Employee role write/create access to many
+	doctypes (Attendance, Attendance Request, Expense Claim, ...). A Custom
+	DocPerm row overrides the stock row for that role, so an all-zero row at
+	each permlevel the role appears at revokes it completely.
+	"""
+	parents: dict[str, set[int]] = {}
+	for source in ("DocPerm", "Custom DocPerm"):
+		for row in frappe.get_all(
+			source, filters={"role": role}, fields=["parent", "permlevel"], limit_page_length=0
+		):
+			parents.setdefault(row.parent, set()).add(row.permlevel or 0)
+	for doctype, levels in parents.items():
+		if doctype in allowed or not frappe.db.exists("DocType", doctype):
+			continue
+		for permlevel in levels:
+			_ensure_custom_docperm(doctype, role, {}, permlevel=permlevel)
 
 
 def _add_role(user, role):
@@ -310,11 +357,112 @@ def sync_manager_role_for_employee(doc, method=None):
 
 	if not doc.get("user_id"):
 		return
+	_sync_employee_blocked_modules(doc.user_id)
 	has_reports = frappe.db.exists("Employee", {"reports_to": doc.name})
 	if has_reports:
 		_add_role(doc.user_id, MANAGER_ROLE)
 	else:
 		_remove_role(doc.user_id, MANAGER_ROLE)
+
+
+# Modules an employee's desk may show. Everything else is blocked per user
+# (User.block_modules) so the desk is blank apart from their own HR records
+# and the analytics homepage under Performance.
+EMPLOYEE_VISIBLE_MODULES = {
+	"Performance",
+	"Leaves",
+	"Payroll",
+	"HR Setup",
+	"Shift and Attendance",
+	"Data",
+	"DS HRMS Changes",
+	"Private",
+}
+
+
+def _is_plain_employee_user(user) -> bool:
+	if not user or user == "Administrator" or user == "Guest":
+		return False
+	from ds_hrms_changes.permissions import ADMIN_USER_IDS
+
+	if user.lower() in ADMIN_USER_IDS:
+		return False
+	roles = set(frappe.get_roles(user))
+	if roles & {"HR Manager", "HR User", "System Manager", "Biometric Device API"}:
+		return False
+	return bool(roles & set(EMPLOYEE_ROLES))
+
+
+EMPLOYEE_MODULE_PROFILE = "DS Employee"
+
+
+def _ensure_employee_module_profile():
+	"""Module Profile blocking every module outside the employee allowlist.
+
+	User.validate_allowed_modules overwrites block_modules from the user's
+	Module Profile on save (the stock "Employee - HR" profile only blocks
+	33 modules), so the profile - not the rows - is the thing to own.
+	"""
+	if not frappe.db.exists("DocType", "Module Profile"):
+		return []
+	blocked = sorted(
+		row.name
+		for row in frappe.get_all("Module Def", fields=["name"], limit_page_length=0)
+		if row.name not in EMPLOYEE_VISIBLE_MODULES
+	)
+	if frappe.db.exists("Module Profile", EMPLOYEE_MODULE_PROFILE):
+		doc = frappe.get_doc("Module Profile", EMPLOYEE_MODULE_PROFILE)
+		if {row.module for row in (doc.get("block_modules") or [])} != set(blocked):
+			doc.block_modules = [{"module": module} for module in blocked]
+			doc.save(ignore_permissions=True)
+	else:
+		frappe.get_doc(
+			{
+				"doctype": "Module Profile",
+				"module_profile_name": EMPLOYEE_MODULE_PROFILE,
+				"block_modules": [{"module": module} for module in blocked],
+			}
+		).insert(ignore_permissions=True)
+	return blocked
+
+
+def _sync_employee_blocked_modules(user):
+	"""Put one plain employee user on the DS Employee module profile."""
+	if not _is_plain_employee_user(user):
+		return
+	blocked = _ensure_employee_module_profile()
+	if not blocked:
+		return
+	doc = frappe.get_doc("User", user)
+	if doc.module_profile == EMPLOYEE_MODULE_PROFILE and {
+		row.module for row in (doc.get("block_modules") or [])
+	} == set(blocked):
+		return
+	doc.module_profile = EMPLOYEE_MODULE_PROFILE
+	doc.save(ignore_permissions=True)
+
+
+def _restrict_reports_for_employees():
+	"""Employees get no stock reports: drop their roles from every Report.
+
+	Report rows are also gated by the ref-doctype report permission, but
+	listing them in an employee sidebar only leads to permission errors.
+	"""
+	from ds_hrms_changes.permissions import MANAGER_ROLE
+
+	roles = (*EMPLOYEE_ROLES, MANAGER_ROLE)
+	placeholders = ", ".join(["%s"] * len(roles))
+	frappe.db.sql(
+		f"DELETE FROM `tabHas Role` WHERE parenttype = 'Report' AND role IN ({placeholders})",
+		roles,
+	)
+	# A Dashboard Chart sharing a Report's name lends it the chart's roles in
+	# the sidebar's unfiltered Has Role lookup; drop the same roles there too.
+	frappe.db.sql(
+		f"""DELETE FROM `tabHas Role` WHERE parenttype = 'Dashboard Chart'
+		AND role IN ({placeholders}) AND parent IN (SELECT name FROM `tabReport`)""",
+		roles,
+	)
 
 
 def ensure_access_control():
@@ -329,12 +477,20 @@ def ensure_access_control():
 	for role in (*EMPLOYEE_ROLES, MANAGER_ROLE):
 		if not frappe.db.exists("Role", role):
 			continue
-		perms = dict(ACCESS_DOC_PERMS)
+		perms = dict(EMPLOYEE_DOC_PERMS)
 		if role == MANAGER_ROLE:
 			perms.update(MANAGER_EXTRA_PERMS)
 		for doctype, flags in perms.items():
 			if frappe.db.exists("DocType", doctype):
 				_ensure_custom_docperm(doctype, role, flags)
+		_revoke_unlisted_employee_perms(role, set(perms))
+
+	_restrict_reports_for_employees()
+	for role in EMPLOYEE_ROLES:
+		for user in frappe.get_all(
+			"Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent"
+		):
+			_sync_employee_blocked_modules(user)
 
 	# One landing place for every employee: the Drone View page.
 	for role in (*EMPLOYEE_ROLES, MANAGER_ROLE):

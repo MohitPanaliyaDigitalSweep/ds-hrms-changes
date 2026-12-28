@@ -302,6 +302,8 @@ permission_query_conditions = {
 	"Salary Slip": "ds_hrms_changes.permissions.salary_slip_query",
 	"Overtime Request": "ds_hrms_changes.permissions.overtime_query",
 	"Manual Attendance CheckIn Request": "ds_hrms_changes.permissions.manual_attendance_query",
+	"Leave Allocation": "ds_hrms_changes.permissions.leave_allocation_query",
+	"Goal": "ds_hrms_changes.permissions.goal_query",
 }
 has_permission = {
 	"Employee": "ds_hrms_changes.permissions.employee_has_permission",
@@ -311,6 +313,15 @@ has_permission = {
 	"Salary Slip": "ds_hrms_changes.permissions._employee_doc_has_permission",
 	"Overtime Request": "ds_hrms_changes.permissions._employee_doc_has_permission",
 	"Manual Attendance CheckIn Request": "ds_hrms_changes.permissions._employee_doc_has_permission",
+	"Leave Allocation": "ds_hrms_changes.permissions._employee_doc_has_permission",
+	"Goal": "ds_hrms_changes.permissions._employee_doc_has_permission",
+}
+
+# Every employee lands on their own analytics page after login.
+role_home_page = {
+	"Employee": "/desk/performance/employee-analytics",
+	"Employee Self Service": "/desk/performance/employee-analytics",
+	"Employee Manager": "/desk/performance/employee-analytics",
 }
 
 # Short method names used by the ESP32 firmware (v4.1).

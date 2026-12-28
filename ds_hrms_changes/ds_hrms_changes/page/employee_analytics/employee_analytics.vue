@@ -823,9 +823,9 @@ const recordLinks = computed(() => {
 		{ label: "Employee Check-Ins", href: listUrl("Employee Checkin", { employee: emp }), title: "Your check-in / check-out logs" },
 		{ label: "Leave Applications", href: listUrl("Leave Application", { employee: emp }), title: "Apply or review leave" },
 		{ label: "Salary Slips", href: listUrl("Salary Slip", { employee: emp }), title: "Your salary slips" },
-		{ label: "Manual Attendance Requests", href: listUrl("Manual Attendance CheckIn Request", { employee: emp }), title: "Create or track manual attendance requests" },
 		{ label: "Overtime Requests", href: listUrl("Overtime Request", { employee: emp }), title: "Add a reason or track overtime" },
 		{ label: "Attendance", href: listUrl("Attendance", { employee: emp }), title: "Your attendance records" },
+		{ label: "Goals", href: listUrl("Goal", { employee: emp }), title: "Your goals" },
 		{ label: "KRA", href: listUrl("KRA", {}), title: "Key Result Areas" },
 	];
 });

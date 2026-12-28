@@ -19,6 +19,12 @@
   },
   {
    "role": "Employee"
+  },
+  {
+   "role": "Employee Self Service"
+  },
+  {
+   "role": "Employee Manager"
   }
  ],
  "script": null,

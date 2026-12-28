@@ -148,6 +148,13 @@ def overtime_query(user=None):
 def manual_attendance_query(user=None):
 	return _condition("Manual Attendance CheckIn Request", "employee", user)
 
+def leave_allocation_query(user=None):
+	return _condition("Leave Allocation", "employee", user)
+
+
+def goal_query(user=None):
+	return _condition("Goal", "employee", user)
+
 
 # --- Per-document checks ---
 
