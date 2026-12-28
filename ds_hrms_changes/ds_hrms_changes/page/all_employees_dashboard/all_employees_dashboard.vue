@@ -365,15 +365,22 @@
 						<div class="ae-tl-rows">
 						<div v-for="row in timelineChart" :key="row.employee" class="ae-tl-row">
 							<span class="ae-tl-name" :title="row.employee_name">{{ shortName(row.employee_name) }}</span>
+							<span v-if="row.shiftLabel" class="ae-tl-shift" :title="row.shiftTitle">{{ row.shiftLabel }}</span>
 							<div class="ae-tl-track">
-								<i
-									v-for="(seg, i) in row.segments"
-									:key="'s' + i"
-									class="ae-tl-seg"
-									:class="{ open: seg.open }"
-									:style="{ left: seg.fromPct + '%', width: seg.widthPct + '%' }"
-									:title="seg.title"
-								></i>
+								<span v-if="row.shiftBand" class="ae-tl-shift-band ae-tl-band-grace-start" :style="{ left: row.shiftBand.graceStartPct + '%', width: row.shiftBand.graceStartWidthPct + '%' }" :title="row.shiftBand.graceStartTitle"></span>
+								<span v-if="row.shiftBand" class="ae-tl-shift-band ae-tl-band-core" :style="{ left: row.shiftBand.coreFromPct + '%', width: row.shiftBand.coreWidthPct + '%' }" :title="row.shiftBand.coreTitle"></span>
+								<span v-if="row.shiftBand" class="ae-tl-shift-band ae-tl-band-grace-end" :style="{ left: row.shiftBand.graceEndPct + '%', width: row.shiftBand.graceEndWidthPct + '%' }" :title="row.shiftBand.graceEndTitle"></span>
+								<span v-if="row.overtimeBand" class="ae-tl-overtime-band" :style="{ left: row.overtimeBand.fromPct + '%', width: row.overtimeBand.widthPct + '%' }" :title="row.overtimeBand.title"></span>
+									<i
+										v-for="(seg, i) in row.segments"
+										:key="'s' + i"
+										class="ae-tl-seg"
+										:class="{ open: seg.open }"
+										:style="{ left: seg.fromPct + '%', width: seg.widthPct + '%' }"
+										:title="seg.title"
+									>
+										<span v-if="seg.label" class="ae-tl-seg-label">{{ seg.label }}</span>
+									</i>
 								<b
 									v-for="(p, i) in row.punches"
 									:key="'p' + i"
@@ -383,6 +390,8 @@
 									:title="p.title"
 								></b>
 							</div>
+							<span v-if="row.outsideLabel" class="ae-tl-outside" :title="row.outsideTitle">{{ row.outsideLabel }}</span>
+							<b class="ae-tl-row-total" :title="row.totalTitle">{{ row.totalLabel }}</b>
 						</div>
 						</div>
 					</div>
@@ -824,6 +833,7 @@ const timelineChart = computed(() => {
 				employee: ev.employee,
 				employee_name: ev.employee_name,
 				events: [],
+				shift_window: ev.shift_window || {},
 			});
 		}
 		byEmployee.get(ev.employee).events.push(ev);
@@ -846,28 +856,104 @@ const timelineChart = computed(() => {
 					startRaw = ev.time;
 				} else if (ev.log_type === "OUT" && start != null) {
 					const end = toMins(ev.time);
+					const durMins = Math.max(0, Math.round(end - start));
+					const sw = emp.shift_window || {};
+					const otStart = sw.overtime_start ? toMins(sw.overtime_start) : null;
+					const overtimeMins =
+						otStart != null && end > otStart ? Math.round(end - otStart) : 0;
 					segments.push({
 						fromPct: pct(start),
 						widthPct: Math.max(0.6, pct(end) - pct(start)),
 						open: false,
-						title: `${shortTime(startRaw)} – ${shortTime(ev.time)}`,
+						startLabel: shortTime(startRaw),
+						endLabel: shortTime(ev.time),
+						worked_mins: durMins,
+						workedLabel: workedLabel(durMins),
+						overtimeLabel: overtimeMins > 0 ? workedLabel(overtimeMins) : "",
+						title: `${shortTime(startRaw)} – ${shortTime(ev.time)} · ${workedLabel(durMins)} worked` + (typeof overtimeMins !== 'undefined' && overtimeMins > 0 ? ` · OT ${workedLabel(overtimeMins)}` : ''),
 					});
 					start = null;
 					startRaw = null;
 				}
 			});
 			if (start != null) {
+				const openMins = Math.max(0, Math.round(openEnd - start));
+				const swOpen = emp.shift_window || {};
+				const otStartOpen = swOpen.overtime_start ? toMins(swOpen.overtime_start) : null;
+				const overtimeMins =
+					otStartOpen != null && openEnd > otStartOpen
+						? Math.round(openEnd - otStartOpen)
+						: 0;
 				segments.push({
 					fromPct: pct(start),
 					widthPct: Math.max(0.6, pct(openEnd) - pct(start)),
 					open: true,
-					title: `${shortTime(startRaw)} – still in`,
+					startLabel: shortTime(startRaw),
+					endLabel: "still in",
+					worked_mins: openMins,
+					workedLabel: workedLabel(openMins),
+					overtimeLabel: overtimeMins > 0 ? workedLabel(overtimeMins) : "",
+					title: `${shortTime(startRaw)} – still in · ${workedLabel(openMins)} so far` + (typeof overtimeMins !== 'undefined' && overtimeMins > 0 ? ` · OT ${workedLabel(overtimeMins)}` : ''),
 				});
 			}
+			const workedTotal = segments.reduce(
+				(sum, seg) => sum + (seg.worked_mins || 0),
+				0
+			);
+			const totalLabel = workedLabel(workedTotal);
+			const totalTitle = `${emp.employee_name}: ${workedTotal ? workedLabel(workedTotal) + " worked" : "0m worked"} · ${segments.length} session${segments.length === 1 ? "" : "s"} · ${emp.events.length} punches`;
+			const outsideSeg = segments.length === 1 ? segments[0] : null;
+			const sw = emp.shift_window || {};
+			const shiftBand = sw.shift_start && sw.shift_end ? (() => {
+				const ss = toMins(sw.shift_start);
+				const se = toMins(sw.shift_end);
+				const lgEnd = sw.late_grace_end ? toMins(sw.late_grace_end) : ss;
+				const egStart = sw.early_grace_start ? toMins(sw.early_grace_start) : se;
+				const coreFrom = lgEnd;
+				const coreTo = egStart > coreFrom ? egStart : se;
+				return {
+					graceStartPct: pct(ss),
+					graceStartWidthPct: Math.max(0, pct(lgEnd) - pct(ss)),
+					coreFromPct: pct(coreFrom),
+					coreWidthPct: Math.max(0, pct(coreTo) - pct(coreFrom)),
+					graceEndPct: pct(coreTo),
+					graceEndWidthPct: Math.max(0, pct(se) - pct(coreTo)),
+					graceStartTitle: sw.late_grace_minutes > 0 ? `Late-entry grace: ${shortTime(sw.shift_start)} – ${shortTime(sw.late_grace_end)} · ${sw.late_grace_minutes}m` : `Shift starts ${shortTime(sw.shift_start)}`,
+					coreTitle: `Shift ${shortTime(sw.shift_start)} – ${shortTime(sw.shift_end)}`,
+					graceEndTitle: sw.early_grace_minutes > 0 ? `Early-exit grace: ${shortTime(sw.early_grace_start)} – ${shortTime(sw.shift_end)} · ${sw.early_grace_minutes}m` : `Shift ends ${shortTime(sw.shift_end)}`,
+				};
+			})() : null;
+			const overtimeBand = sw.overtime_start && sw.shift_end ? (() => {
+				const otStart = toMins(sw.overtime_start);
+				const lastOutMins = emp.events.length ? Math.max(...emp.events.map((e) => toMins(e.time))) : 0;
+				const otEnd = Math.max(otStart, lastOutMins);
+				const otMins = Math.max(0, Math.round(otEnd - otStart));
+				return otMins > 0 ? {
+					fromPct: pct(otStart),
+					widthPct: Math.max(0, pct(otEnd) - pct(otStart)),
+					title: `Overtime from ${shortTime(sw.overtime_start)} · ${workedLabel(otMins)} OT (after ${sw.overtime_threshold_minutes}m threshold)`,
+				} : null;
+			})() : null;
+			const shiftLabel = sw.shift_start && sw.shift_end ? shortTime(sw.shift_start) + " – " + shortTime(sw.shift_end) : "";
+			const shiftTitle = sw.shift ? `${sw.shift}: ${shiftLabel}${sw.late_grace_minutes ? ` · late grace ${sw.late_grace_minutes}m` : ""}${sw.early_grace_minutes ? ` · early grace ${sw.early_grace_minutes}m` : ""}` : shiftLabel;
 			return {
 				employee: emp.employee,
 				employee_name: emp.employee_name,
-				segments,
+				shiftBand,
+				overtimeBand,
+				shiftLabel,
+				shiftTitle,
+				segments: segments.map((seg) => ({
+					...seg,
+label:
+						seg.widthPct >= 11
+							? `${seg.startLabel} – ${seg.endLabel} · ${seg.workedLabel}` + (seg.overtimeLabel ? ` · OT ${seg.overtimeLabel}` : "")
+							: "",
+				})),
+				outsideLabel: outsideSeg && outsideSeg.widthPct < 11 ? outsideSeg.workedLabel : "",
+				outsideTitle: outsideSeg ? outsideSeg.title : "",
+				totalLabel,
+				totalTitle,
 				punches: emp.events.map((ev) => ({
 					time: ev.time,
 					type: ev.log_type,
@@ -1239,6 +1325,74 @@ onUnmounted(() => {
 .ae-tl-seg.open {
 	background: repeating-linear-gradient(45deg, #a7f3d0 0 6px, #d1fae5 6px 12px);
 	border: 1px dashed #059669;
+}
+.ae-tl-shift-band {
+	position: absolute;
+	top: 3px;
+	height: 18px;
+	border-radius: 6px;
+	pointer-events: none;
+}
+.ae-tl-band-core {
+	background: rgb(59 130 246 / 18%);
+	border: 1px solid rgb(59 130 246 / 45%);
+}
+.ae-tl-band-grace-start,
+.ae-tl-band-grace-end {
+	background: repeating-linear-gradient(45deg, rgb(245 158 11 / 35%) 0 5px, rgb(245 158 11 / 18%) 5px 10px);
+	border: 1px dashed rgb(217 119 6 / 55%);
+}
+.ae-tl-overtime-band {
+	position: absolute;
+	top: 3px;
+	height: 18px;
+	border-radius: 6px;
+	pointer-events: none;
+	background: repeating-linear-gradient(45deg, rgb(139 92 246 / 45%) 0 5px, rgb(139 92 246 / 25%) 5px 10px);
+	border: 1px solid rgb(124 58 237 / 55%);
+}
+.ae-tl-shift {
+	flex: none;
+	width: 108px;
+	margin-left: -4px;
+	font-size: 10px;
+	font-weight: 600;
+	color: #2563eb;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+.ae-tl-seg-label {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 9px;
+	font-weight: 700;
+	font-style: normal;
+	color: #064e3b;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	pointer-events: none;
+	font-variant-numeric: tabular-nums;
+}
+.ae-tl-outside {
+	flex: none;
+	font-size: 10px;
+	font-weight: 700;
+	color: #047857;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+.ae-tl-row-total {
+	flex: none;
+	min-width: 52px;
+	text-align: right;
+	font-size: 12px;
+	color: #1e3a8a;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
 }
 .ae-tl-dot {
 	position: absolute;

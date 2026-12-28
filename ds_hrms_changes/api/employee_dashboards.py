@@ -104,6 +104,72 @@ def _shift_start_limit(shift: str, date: str) -> datetime | None:
 	return start + timedelta(minutes=grace)
 
 
+def _overtime_threshold_for(shift: str) -> int:
+	per_shift = frappe.utils.cint(
+		frappe.db.get_value("Shift Type", shift, "overtime_threshold_minutes")
+	)
+	if per_shift > 0:
+		return per_shift
+	return frappe.utils.cint(
+		frappe.db.get_single_value("HR Settings", "overtime_threshold_minutes")
+	) or 15
+
+
+def _shift_window_for(shift: str, date: str) -> dict:
+	"""Shift start/end on the date plus grace and overtime-threshold bands.
+
+	Returns datetimes are naive wall-clock on `date`; overnight shifts
+(end <= start) roll the end (and its bands) to the next day. Grace bands
+only apply when the corresponding marking is enabled (mirrors
+`_shift_start_limit` / manual-attendance grace flags); overtime starts at
+shift end + the configured threshold (same rule as Overtime Request).
+	"""
+	if not shift:
+		return {}
+	details = frappe.db.get_value(
+		"Shift Type",
+		shift,
+		[
+			"start_time",
+			"end_time",
+			"enable_late_entry_marking",
+			"late_entry_grace_period",
+			"enable_early_exit_marking",
+			"early_exit_grace_period",
+		],
+		as_dict=True,
+	)
+	if not details or not details.start_time or not details.end_time:
+		return {}
+	day = getdate(date)
+	start_dt = datetime.combine(day, get_time(details.start_time))
+	end_dt = datetime.combine(day, get_time(details.end_time))
+	if end_dt <= start_dt:
+		end_dt += timedelta(days=1)
+	late_grace = (
+		frappe.utils.cint(details.late_entry_grace_period)
+		if frappe.utils.cint(details.enable_late_entry_marking)
+		else 0
+	)
+	early_grace = (
+		frappe.utils.cint(details.early_exit_grace_period)
+		if frappe.utils.cint(details.enable_early_exit_marking)
+		else 0
+	)
+	threshold = _overtime_threshold_for(shift)
+	return {
+		"shift": shift,
+		"shift_start": str(start_dt),
+		"shift_end": str(end_dt),
+		"late_grace_end": str(start_dt + timedelta(minutes=late_grace)),
+		"early_grace_start": str(end_dt - timedelta(minutes=early_grace)),
+		"late_grace_minutes": late_grace,
+		"early_grace_minutes": early_grace,
+		"overtime_start": str(end_dt + timedelta(minutes=threshold)),
+		"overtime_threshold_minutes": threshold,
+	}
+
+
 def _checkins_by_employee(date: str) -> dict[str, dict]:
 	"""Live punches for the date, with first/last times and paired durations."""
 	from datetime import datetime
@@ -670,12 +736,24 @@ def get_all_employees_dashboard(
 	}
 
 	name_by_employee = {emp.name: emp.employee_name for emp in employees}
+	shift_by_employee = {row["name"]: row.get("shift") for row in rows}
+	shift_windows_cache: dict[str, dict] = {}
+
+	def _window_for(employee_name: str) -> dict:
+		shift_name = shift_by_employee.get(employee_name)
+		if not shift_name:
+			return {}
+		if shift_name not in shift_windows_cache:
+			shift_windows_cache[shift_name] = _shift_window_for(shift_name, date)
+		return shift_windows_cache[shift_name]
+
 	today_timeline = [
 		{
 			"employee": log.employee,
 			"employee_name": name_by_employee.get(log.employee, log.employee),
 			"log_type": (log.log_type or "").upper(),
 			"time": str(log.time),
+			"shift_window": _window_for(log.employee),
 		}
 		for log in frappe.get_list(
 			"Employee Checkin",
