@@ -38,6 +38,28 @@ def _require_hr() -> None:
 		frappe.throw(_("You do not have access to this dashboard"), frappe.PermissionError)
 
 
+def _require_dashboard_access() -> None:
+	"""HR/admin, or a manager (rows stay scoped to their tree by the
+	permission query conditions on every list inside these APIs)."""
+	roles = set(frappe.get_roles())
+	if roles & {"HR Manager", "HR User", "System Manager", "Employee Manager"}:
+		return
+	frappe.throw(_("You do not have access to this dashboard"), frappe.PermissionError)
+
+
+def _require_employee_access(employee: str) -> None:
+	"""HR/admin anywhere; managers only within their reports_to tree."""
+	from ds_hrms_changes.permissions import allowed_employees
+
+	roles = set(frappe.get_roles())
+	if roles & {"HR Manager", "HR User", "System Manager"}:
+		return
+	allowed = allowed_employees()
+	if allowed is None or employee in allowed:
+		return
+	frappe.throw(_("You do not have access to this employee"), frappe.PermissionError)
+
+
 def _active_employees() -> list[dict]:
 	employees = frappe.get_list(
 		"Employee",
@@ -274,7 +296,7 @@ def _pending_requests() -> list[dict]:
 @frappe.whitelist()
 def get_daily_dashboard(date: str | None = None) -> dict:
 	"""A single date's attendance picture across all active employees."""
-	_require_hr()
+	_require_dashboard_access()
 	date = str(getdate(date or nowdate()))
 
 	employees = _active_employees()
@@ -471,7 +493,7 @@ def get_all_employees_dashboard(
 	date: str | None = None, sheet_month_offset: int | str = 0
 ) -> dict:
 	"""All active employees with the selected date's state and leave balances."""
-	_require_hr()
+	_require_dashboard_access()
 	date = str(getdate(date or nowdate()))
 	if getdate(date) > getdate(nowdate()):
 		frappe.throw(_("Date cannot be in the future"))
@@ -777,9 +799,18 @@ def get_all_employees_dashboard(
 
 @frappe.whitelist()
 def update_request_status(name: str, action: str) -> dict:
-	"""HR approves or rejects a pending manual attendance request."""
-	_require_hr()
+	"""HR or the employee's manager approves/rejects a pending request."""
+	_require_dashboard_access()
+	from ds_hrms_changes.permissions import MANAGER_ROLE, allowed_employees, employee_for_user
+
 	doc = frappe.get_doc(DOCTYPE, name)
+	roles = set(frappe.get_roles())
+	allowed = allowed_employees()
+	can_action = bool(roles & {"HR Manager", "HR User", "System Manager"}) or bool(
+		MANAGER_ROLE in roles and allowed and doc.employee in allowed and doc.employee != employee_for_user()
+	)
+	if not can_action:
+		frappe.throw(_("Only HR or the employee's manager can action this request"), frappe.PermissionError)
 	if doc.docstatus != 0:
 		frappe.throw(_("Only pending requests can be actioned"))
 	if action == "approve":
@@ -798,9 +829,9 @@ def get_employee_time_tracking(
 	month_offset: int | str = 0,
 ) -> dict:
 	"""Individual employee view: daily summary, weekly timesheet and monthly calendar."""
-	_require_hr()
 	if not frappe.db.exists("Employee", employee):
 		frappe.throw(_("Employee not found"))
+	_require_employee_access(employee)
 	date = str(getdate(date or nowdate()))
 	d = getdate(date)
 	week_start = d - timedelta(days=d.weekday()) + timedelta(weeks=frappe.utils.cint(week_offset))

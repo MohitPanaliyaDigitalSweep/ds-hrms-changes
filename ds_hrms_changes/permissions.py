@@ -156,6 +156,10 @@ def goal_query(user=None):
 	return _condition("Goal", "employee", user)
 
 
+def performance_record_query(user=None):
+	return _condition("Employee Performance Record", "employee", user)
+
+
 # --- Per-document checks ---
 
 def employee_has_permission(doc, user=None, permission_type=None):
@@ -165,8 +169,20 @@ def employee_has_permission(doc, user=None, permission_type=None):
 	return True if allowed is None else doc.name in allowed
 
 
-def _employee_doc_has_permission(doc, user=None, permission_type=None):
+# Approvals that create a benefit (leave balance, attendance) must never be
+# self-approved: managers may submit/cancel only their descendants' records.
+SELF_APPROVAL_GUARDED_DOCTYPES = {"Leave Application", "Manual Attendance CheckIn Request"}
+
+
+def _employee_doc_has_permission(doc, user=None, permission_type=None, ptype=None):
 	if not doc.get("employee"):
 		return True
 	allowed = allowed_employees(user)
-	return True if allowed is None else doc.employee in allowed
+	if allowed is None:
+		return True
+	if doc.employee not in allowed:
+		return False
+	effective_type = permission_type or ptype
+	if effective_type in ("submit", "cancel") and doc.doctype in SELF_APPROVAL_GUARDED_DOCTYPES:
+		return doc.employee != employee_for_user(user)
+	return True

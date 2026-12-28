@@ -23,10 +23,21 @@ def set_leave_status(name: str, action: str) -> dict:
 	if doc.docstatus != 0 or doc.status != "Open":
 		frappe.throw(_("Only pending (Open) leave applications can be approved or rejected"))
 
+	from ds_hrms_changes.permissions import MANAGER_ROLE, allowed_employees, employee_for_user
+
 	is_approver = frappe.session.user == doc.leave_approver
-	if not (is_approver or (HR_ROLES & set(frappe.get_roles()))):
+	# A manager may also action a descendant's leave even when the named
+	# leave_approver field points elsewhere - never their own.
+	allowed = allowed_employees()
+	is_manager_approver = bool(
+		MANAGER_ROLE in frappe.get_roles()
+		and allowed
+		and doc.employee in allowed
+		and doc.employee != employee_for_user()
+	)
+	if not (is_approver or is_manager_approver or (HR_ROLES & set(frappe.get_roles()))):
 		frappe.throw(
-			_("Only the leave approver or HR can approve or reject this application"),
+			_("Only the leave approver, the employee's manager or HR can approve or reject this application"),
 			frappe.PermissionError,
 		)
 

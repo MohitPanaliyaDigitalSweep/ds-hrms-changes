@@ -249,7 +249,19 @@ EMPLOYEE_DOC_PERMS = {
 	"Employee Document Type": {"read": 1},
 	"Appraisal Cycle": {"read": 1},
 }
-MANAGER_EXTRA_PERMS = {"Employee Performance Record": {"read": 1}}
+# Managers (second user type): everything an employee can do, plus checking
+# descendants' records and approving their leave, manual-attendance and
+# overtime requests. Row access to descendants is enforced by
+# permissions.py; self-approval stays blocked there and in the controllers.
+MANAGER_EXTRA_PERMS = {
+	"Leave Application": {"read": 1, "write": 1, "create": 1, "submit": 1, "cancel": 1},
+	"Manual Attendance CheckIn Request": {"read": 1, "write": 1, "create": 1, "submit": 1, "cancel": 1},
+	"Overtime Request": {"read": 1, "write": 1, "submit": 1, "cancel": 1},
+	"Employee Performance Record": {"read": 1, "write": 1},
+}
+# Leave Application.status is permlevel 1: without level-1 write the field
+# is "masked" on save and silently restored from the DB (approvals revert).
+MANAGER_PERMLEVEL1_PERMS = {"Leave Application": {"read": 1, "write": 1}}
 EMPLOYEE_ROLES = ("Employee", "Employee Self Service")
 DRONE_HOME = "/desk/performance/employee-analytics"
 
@@ -351,18 +363,117 @@ def _remove_role(user, role):
 	doc.save(ignore_permissions=True)
 
 
-def sync_manager_role_for_employee(doc, method=None):
-	"""Give the Employee Manager role only to employees who have reports."""
+DS_MANAGER_ROLE_PROFILE = "DS Employee Manager"
+
+
+def _ensure_manager_role_profile():
+	"""Role Profile carrying Employee + Employee Manager.
+
+	User.validate rebuilds roles from Role Profiles on every save
+	(populate_role_profile_roles), so a directly appended Employee Manager
+	role is stripped again immediately. Managers therefore carry this
+	profile instead; non-managers only have the stock Employee profile.
+	"""
 	from ds_hrms_changes.permissions import MANAGER_ROLE
 
-	if not doc.get("user_id"):
+	if not frappe.db.exists("DocType", "Role Profile"):
 		return
-	_sync_employee_blocked_modules(doc.user_id)
-	has_reports = frappe.db.exists("Employee", {"reports_to": doc.name})
-	if has_reports:
-		_add_role(doc.user_id, MANAGER_ROLE)
+	roles = ["Employee", MANAGER_ROLE]
+	if frappe.db.exists("Role Profile", DS_MANAGER_ROLE_PROFILE):
+		doc = frappe.get_doc("Role Profile", DS_MANAGER_ROLE_PROFILE)
+		if {row.role for row in (doc.get("roles") or [])} != set(roles):
+			doc.roles = [{"role": role} for role in roles]
+			doc.save(ignore_permissions=True)
 	else:
-		_remove_role(doc.user_id, MANAGER_ROLE)
+		frappe.get_doc(
+			{
+				"doctype": "Role Profile",
+				"role_profile": DS_MANAGER_ROLE_PROFILE,
+				"roles": [{"role": role} for role in roles],
+			}
+		).insert(ignore_permissions=True)
+
+
+def _sync_employee_user_permissions(employee_name):
+	"""Mirror the Employee User Permissions with the reports_to tree.
+
+	User Permission conditions AND with our permission query conditions in
+	list queries, so a manager whose row only names themself would still
+	see only their own records in lists. Plain employees get exactly their
+	tree (just themself when they have no reports).
+	"""
+	if not employee_name or not frappe.db.exists("DocType", "User Permission"):
+		return
+	user = frappe.db.get_value("Employee", employee_name, "user_id")
+	if not user or not _is_plain_employee_user(user):
+		return
+	from ds_hrms_changes.permissions import team_employees
+
+	desired = team_employees(employee_name)
+	existing = {
+		row.for_value: row.name
+		for row in frappe.get_all(
+			"User Permission",
+			filters={"user": user, "allow": "Employee"},
+			fields=["name", "for_value"],
+			limit_page_length=0,
+		)
+	}
+	for employee in sorted(desired - set(existing)):
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": user, "allow": "Employee", "for_value": employee}
+		).insert(ignore_permissions=True)
+	for employee, name in existing.items():
+		if employee not in desired:
+			frappe.delete_doc("User Permission", name, ignore_permissions=True)
+
+
+def _sync_manager_role_for(employee_name):
+	"""Add/remove the Employee Manager role for one employee's user."""
+	from ds_hrms_changes.permissions import ADMIN_USER_IDS, MANAGER_ROLE
+
+	if not employee_name:
+		return
+	user = frappe.db.get_value("Employee", employee_name, "user_id")
+	if not user or user in ("Administrator", "Guest") or user.lower() in ADMIN_USER_IDS:
+		return
+	_sync_employee_blocked_modules(user)
+	has_reports = bool(frappe.db.exists("Employee", {"reports_to": employee_name}))
+	doc = frappe.get_doc("User", user)
+	profiles = {row.role_profile for row in (doc.get("role_profiles") or [])}
+	if not profiles:
+		# No role profiles: populate_role_profile_roles is inactive, so
+		# maintain the role row directly.
+		if has_reports:
+			_add_role(user, MANAGER_ROLE)
+		else:
+			_remove_role(user, MANAGER_ROLE)
+		_sync_employee_user_permissions(employee_name)
+		return
+	if has_reports and DS_MANAGER_ROLE_PROFILE not in profiles:
+		_ensure_manager_role_profile()
+		doc.append("role_profiles", {"role_profile": DS_MANAGER_ROLE_PROFILE})
+		doc.save(ignore_permissions=True)
+	elif not has_reports and DS_MANAGER_ROLE_PROFILE in profiles:
+		doc.role_profiles = [
+			row for row in doc.role_profiles if row.role_profile != DS_MANAGER_ROLE_PROFILE
+		]
+		doc.save(ignore_permissions=True)
+	_sync_employee_user_permissions(employee_name)
+
+
+def sync_manager_role_for_employee(doc, method=None):
+	"""Give the Employee Manager role only to employees who have reports.
+
+	Syncs the employee themself plus their current and previous manager, so
+	assigning or removing a reports_to updates both sides immediately.
+	"""
+	targets = {doc.name, doc.get("reports_to")}
+	before = doc.get_doc_before_save() if hasattr(doc, "get_doc_before_save") else None
+	if before:
+		targets.add(before.get("reports_to"))
+	for employee_name in targets:
+		_sync_manager_role_for(employee_name)
 
 
 # Modules an employee's desk may show. Everything else is blocked per user
@@ -483,6 +594,10 @@ def ensure_access_control():
 		for doctype, flags in perms.items():
 			if frappe.db.exists("DocType", doctype):
 				_ensure_custom_docperm(doctype, role, flags)
+		if role == MANAGER_ROLE:
+			for doctype, flags in MANAGER_PERMLEVEL1_PERMS.items():
+				if frappe.db.exists("DocType", doctype):
+					_ensure_custom_docperm(doctype, role, flags, permlevel=1)
 		_revoke_unlisted_employee_perms(role, set(perms))
 
 	_restrict_reports_for_employees()
@@ -496,6 +611,16 @@ def ensure_access_control():
 	for role in (*EMPLOYEE_ROLES, MANAGER_ROLE):
 		if frappe.db.exists("Role", role):
 			frappe.db.set_value("Role", role, "home_page", DRONE_HOME)
+	# Managers also open the team dashboards; their APIs only return rows
+	# for allowed (descendant) employees.
+	for page_name in ("daily-attendance-dashboard", "all-employees-dashboard"):
+		if frappe.db.exists("Page", page_name):
+			page = frappe.get_doc("Page", page_name)
+			existing = {row.role for row in (page.get("roles") or [])}
+			if MANAGER_ROLE not in existing and frappe.db.exists("Role", MANAGER_ROLE):
+				page.append("roles", {"role": MANAGER_ROLE})
+				page.save(ignore_permissions=True)
+
 	if frappe.db.exists("Page", "employee-analytics"):
 		page = frappe.get_doc("Page", "employee-analytics")
 		existing = {row.role for row in (page.get("roles") or [])}
@@ -507,26 +632,12 @@ def ensure_access_control():
 		if changed:
 			page.save(ignore_permissions=True)
 
-	# Keep the manager role in sync with the reports_to tree.
-	managers = set(
-		frappe.db.sql(
-			"SELECT DISTINCT reports_to FROM `tabEmployee` WHERE reports_to IS NOT NULL AND reports_to != ''",
-			pluck=True,
-		)
-	)
-	users_with_role = set(
-		frappe.get_all(
-			"Has Role",
-			filters={"role": MANAGER_ROLE, "parenttype": "User"},
-			pluck="parent",
-		)
-	)
-	for employee in managers:
-		user = frappe.db.get_value("Employee", employee, "user_id")
-		if user:
-			_add_role(user, MANAGER_ROLE)
-	for user in users_with_role - {frappe.db.get_value("Employee", e, "user_id") for e in managers}:
-		_remove_role(user, MANAGER_ROLE)
+	# Keep the manager role/profile in sync with the reports_to tree.
+	_ensure_manager_role_profile()
+	for employee in frappe.get_all(
+		"Employee", filters={"user_id": ["is", "set"]}, pluck="name", limit_page_length=0
+	):
+		_sync_manager_role_for(employee)
 
 
 def create_ds_custom_fields():

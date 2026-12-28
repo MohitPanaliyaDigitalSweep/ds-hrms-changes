@@ -29,23 +29,26 @@ def _is_hr(user=None) -> bool:
 	return bool(HR_ROLES & set(frappe.get_roles(user or frappe.session.user)))
 
 
+def _allowed_employees(user=None):
+	from ds_hrms_changes.permissions import allowed_employees
+
+	return allowed_employees(user or frappe.session.user)
+
+
 def get_permission_query_conditions(user=None) -> str:
-	"""Employees may only see their own requests; HR sees all."""
-	user = user or frappe.session.user
-	if _is_hr(user):
+	"""Employees see their own requests, managers their tree's, HR all."""
+	allowed = _allowed_employees(user)
+	if allowed is None:
 		return ""
-	employee = frappe.db.get_value("Employee", {"user_id": user})
-	if not employee:
+	if not allowed:
 		return "1=0"
-	return f"`tabManual Attendance CheckIn Request`.employee = {frappe.db.escape(employee)}"
+	names = ", ".join(frappe.db.escape(name) for name in sorted(allowed))
+	return f"`tabManual Attendance CheckIn Request`.employee IN ({names})"
 
 
 def has_permission(doc, user=None, permission_type=None) -> bool:
-	user = user or frappe.session.user
-	if _is_hr(user):
-		return True
-	employee = frappe.db.get_value("Employee", {"user_id": user})
-	return bool(employee and doc.employee == employee)
+	allowed = _allowed_employees(user)
+	return True if allowed is None else bool(doc.employee and doc.employee in allowed)
 
 
 def get_quota(employee: str, on_date=None, exclude_name: str | None = None) -> dict:

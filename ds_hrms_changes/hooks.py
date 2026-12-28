@@ -57,7 +57,10 @@ after_install = ["ds_hrms_changes.setup.install_setup"]
 
 # include js in doctype views
 # Approve/Reject buttons on the stock Leave Application form, next to Submit.
-doctype_js = {"Leave Application": "public/js/leave_application.js"}
+doctype_js = {
+	"Leave Application": "public/js/leave_application.js",
+	"Manual Attendance CheckIn Request": "public/js/manual_attendance_request.js",
+}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_kanban_js = {"doctype" : "public/js/doctype_kanban.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
@@ -304,6 +307,7 @@ permission_query_conditions = {
 	"Manual Attendance CheckIn Request": "ds_hrms_changes.permissions.manual_attendance_query",
 	"Leave Allocation": "ds_hrms_changes.permissions.leave_allocation_query",
 	"Goal": "ds_hrms_changes.permissions.goal_query",
+	"Employee Performance Record": "ds_hrms_changes.permissions.performance_record_query",
 }
 has_permission = {
 	"Employee": "ds_hrms_changes.permissions.employee_has_permission",
@@ -315,6 +319,7 @@ has_permission = {
 	"Manual Attendance CheckIn Request": "ds_hrms_changes.permissions._employee_doc_has_permission",
 	"Leave Allocation": "ds_hrms_changes.permissions._employee_doc_has_permission",
 	"Goal": "ds_hrms_changes.permissions._employee_doc_has_permission",
+	"Employee Performance Record": "ds_hrms_changes.permissions._employee_doc_has_permission",
 }
 
 # Every employee lands on their own analytics page after login.
@@ -342,6 +347,7 @@ doc_events = {
 	},
 	"Employee": {
 		"validate": "ds_hrms_changes.overrides.employee_hooks.validate_employee_documents",
+		"after_insert": "ds_hrms_changes.setup.sync_manager_role_for_employee",
 		"on_update": "ds_hrms_changes.setup.sync_manager_role_for_employee",
 	},
 }

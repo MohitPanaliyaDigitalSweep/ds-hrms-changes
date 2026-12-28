@@ -77,22 +77,43 @@ def _is_hr(user=None) -> bool:
 	return bool(HR_ROLES & set(frappe.get_roles(user or frappe.session.user)))
 
 
-def get_permission_query_conditions(user=None) -> str:
-	user = user or frappe.session.user
-	if _is_hr(user):
-		return ""
-	employee = frappe.db.get_value("Employee", {"user_id": user})
-	if not employee:
-		return "1=0"
-	return f"`tabOvertime Request`.employee = {frappe.db.escape(employee)}"
+def _allowed_employees(user=None):
+	from ds_hrms_changes.permissions import allowed_employees, employee_for_user
+
+	return allowed_employees(user or frappe.session.user)
 
 
-def has_permission(doc, user=None, permission_type=None) -> bool:
+def _can_decide(doc, user=None) -> bool:
+	"""HR, or a manager deciding a descendant's (never their own) request."""
 	user = user or frappe.session.user
 	if _is_hr(user):
 		return True
-	employee = frappe.db.get_value("Employee", {"user_id": user})
-	return bool(employee and doc.employee == employee)
+	from ds_hrms_changes.permissions import MANAGER_ROLE, employee_for_user
+
+	if MANAGER_ROLE not in frappe.get_roles(user):
+		return False
+	allowed = _allowed_employees(user)
+	return bool(
+		allowed
+		and doc.get("employee")
+		and doc.employee in allowed
+		and doc.employee != employee_for_user(user)
+	)
+
+
+def get_permission_query_conditions(user=None) -> str:
+	allowed = _allowed_employees(user)
+	if allowed is None:
+		return ""
+	if not allowed:
+		return "1=0"
+	names = ", ".join(frappe.db.escape(name) for name in sorted(allowed))
+	return f"`tabOvertime Request`.employee IN ({names})"
+
+
+def has_permission(doc, user=None, permission_type=None) -> bool:
+	allowed = _allowed_employees(user)
+	return True if allowed is None else bool(doc.employee and doc.employee in allowed)
 
 
 def get_threshold(shift: str) -> int:
@@ -208,7 +229,7 @@ class OvertimeRequest(Document):
 
 	def validate_employee_edits(self):
 		"""Employees may only fill in the Reason on their own request."""
-		if _is_hr() or self.is_new():
+		if _is_hr() or _can_decide(self) or self.is_new():
 			return
 		before = self.get_doc_before_save()
 		if not before:
@@ -261,24 +282,24 @@ class OvertimeRequest(Document):
 			if not (self.hr_remarks or "").strip():
 				frappe.throw(_("HR Remarks are mandatory before HR can submit the overtime request"))
 			return
-		if _is_hr() and self.docstatus == 0 and self.hr_decision != "Pending":
+		if _can_decide(self) and self.docstatus == 0 and self.hr_decision != "Pending":
 			if not (self.reason or "").strip():
-				frappe.throw(_("Reason is mandatory before HR can set a decision on the overtime request"))
+				frappe.throw(_("Reason is mandatory before a decision can be set on the overtime request"))
 			if not (self.hr_remarks or "").strip():
-				frappe.throw(_("HR Remarks are mandatory before HR can set a decision on the overtime request"))
+				frappe.throw(_("HR Remarks are mandatory before a decision can be set on the overtime request"))
 
 	def validate_decision_permissions(self):
-		if _is_hr():
+		if _can_decide(self):
 			return
 		# Employees may save their Reason on a request whose decision HR has
 		# already set; they just may not change the decision themselves.
 		if self.is_new():
 			if self.hr_decision != "Pending":
-				frappe.throw(_("Only HR can set the HR Decision"), frappe.PermissionError)
+				frappe.throw(_("Only HR or the employee's manager can set the HR Decision"), frappe.PermissionError)
 			return
 		before = self.get_doc_before_save()
 		if before and self.hr_decision != before.hr_decision:
-			frappe.throw(_("Only HR can set the HR Decision"), frappe.PermissionError)
+			frappe.throw(_("Only HR or the employee's manager can set the HR Decision"), frappe.PermissionError)
 
 	def validate_duplicate(self):
 		# Only submitted requests must be unique per employee/date. Drafts are
@@ -299,7 +320,7 @@ class OvertimeRequest(Document):
 
 	def on_submit(self):
 		if self.hr_decision not in DECISIONS:
-			frappe.throw(_("HR must set a decision before approving the request"))
+			frappe.throw(_("A decision must be set before approving the request"))
 		date = getdate(self.date)
 		rebuild_performance(self.employee, date.year, date.month)
 

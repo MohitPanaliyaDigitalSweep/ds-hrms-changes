@@ -39,8 +39,8 @@ All dashboard pages are Frappe UI islands, styled by the shared
 
 | Page | URL | Title | Roles |
 | --- | --- | --- | --- |
-| All Employees Dashboard | `/desk/all-employees-dashboard` | All Employees Dashboard | HR User, HR Manager, System Manager |
-| Employee Track Record | `/desk/daily-attendance-dashboard` | Employee Track Record | HR User, HR Manager, System Manager |
+| All Employees Dashboard | `/desk/all-employees-dashboard` | All Employees Dashboard | HR User, HR Manager, System Manager, Employee Manager (own tree only) |
+| Employee Track Record | `/desk/daily-attendance-dashboard` | Employee Track Record | HR User, HR Manager, System Manager, Employee Manager (own tree only) |
 | Employee Analytics | `/desk/performance/employee-analytics` | Employee Analytics | HR User, HR Manager, Employee |
 | Biometric Sync | `/desk/biometric-sync` | Biometric Sync | System Manager |
 
@@ -134,8 +134,13 @@ excludes that person everywhere.
 `permissions.py` + `setup.ensure_access_control()`:
 
 1. **Employee** — own records only (minimal).
-2. **Manager** — own + every descendant in the `reports_to` tree
-   (`team_employees()`).
+2. **Manager** (role `Employee Manager`, synced automatically to anyone
+   with reports) — the full employee allowlist, extended to every
+   descendant in the `reports_to` tree (`team_employees()`): view/check
+   descendants' records and dashboards, approve/reject their leave
+   applications, manual-attendance requests and overtime decisions, and
+   maintain their Employee Performance Records. Managers can never
+   approve their own leave or manual-attendance requests.
 3. **HR** (HR User / HR Manager) — all employee records.
 4. **Admin / System Manager** (and the biometric device user) — unrestricted.
 

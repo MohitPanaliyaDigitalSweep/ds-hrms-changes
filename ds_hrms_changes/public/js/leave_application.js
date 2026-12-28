@@ -38,7 +38,7 @@ frappe.ui.form.on("Leave Application", {
 			!frm.is_new() &&
 			frm.doc.docstatus === 0 &&
 			frm.doc.status === "Open" &&
-			(frm.doc.leave_approver === frappe.session.user || is_hr);
+			(frm.doc.leave_approver === frappe.session.user || is_hr || frappe.user.has_role("Employee Manager"));
 		if (!can_action) return;
 
 		const act = (action, label) => {
