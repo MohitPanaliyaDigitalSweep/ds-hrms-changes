@@ -282,6 +282,7 @@ onUnmounted(() => {
 	white-space: nowrap;
 }
 .dd-back-btn:hover { background: #eff6ff; }
+.ddpage-head .dsd-filters { margin-left: auto; }
 .ae-date-nav {
 	display: inline-flex;
 	align-items: center;
