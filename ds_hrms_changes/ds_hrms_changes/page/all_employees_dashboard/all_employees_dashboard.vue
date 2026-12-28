@@ -355,9 +355,18 @@
 			</div>
 
 				<section class="dsd-panel" style="margin-top: 0.9rem">
-					<h3 class="dsd-panel-title">
-						{{ selectedDate === todayIso() ? "Today's" : "Selected day's" }} timeline
-					</h3>
+					<div class="ae-tl-head">
+						<h3 class="dsd-panel-title" style="margin: 0">
+							{{ selectedDate === todayIso() ? "Today's" : "Selected day's" }} timeline
+						</h3>
+						<div class="ae-tl-legend" aria-label="Timeline legend">
+							<span><i class="ae-lg-seg"></i>Worked</span>
+							<span><i class="ae-lg-open"></i>Still in</span>
+							<span><i class="ae-lg-shift"></i>Shift</span>
+							<span><i class="ae-lg-grace"></i>Grace</span>
+							<span><i class="ae-lg-ot"></i>Overtime</span>
+						</div>
+					</div>
 					<div v-if="timelineChart.length" class="ae-tl-chart">
 						<div class="ae-tl-axis">
 							<span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>24:00</span>
@@ -367,6 +376,9 @@
 							<span class="ae-tl-name" :title="row.employee_name">{{ shortName(row.employee_name) }}</span>
 							<span v-if="row.shiftLabel" class="ae-tl-shift" :title="row.shiftTitle">{{ row.shiftLabel }}</span>
 							<div class="ae-tl-track">
+								<span v-if="row.nowPct != null" class="ae-tl-now" :style="{ left: row.nowPct + '%' }" title="Now"></span>
+								<span v-if="row.shiftBand" class="ae-tl-shift-edge start" :style="{ left: row.shiftBand.graceStartPct + '%' }" :title="row.shiftBand.graceStartTitle"></span>
+								<span v-if="row.shiftBand" class="ae-tl-shift-edge end" :style="{ left: row.shiftBand.graceEndPct + row.shiftBand.graceEndWidthPct + '%' }" :title="row.shiftBand.graceEndTitle"></span>
 								<span v-if="row.shiftBand" class="ae-tl-shift-band ae-tl-band-grace-start" :style="{ left: row.shiftBand.graceStartPct + '%', width: row.shiftBand.graceStartWidthPct + '%' }" :title="row.shiftBand.graceStartTitle"></span>
 								<span v-if="row.shiftBand" class="ae-tl-shift-band ae-tl-band-core" :style="{ left: row.shiftBand.coreFromPct + '%', width: row.shiftBand.coreWidthPct + '%' }" :title="row.shiftBand.coreTitle"></span>
 								<span v-if="row.shiftBand" class="ae-tl-shift-band ae-tl-band-grace-end" :style="{ left: row.shiftBand.graceEndPct + '%', width: row.shiftBand.graceEndWidthPct + '%' }" :title="row.shiftBand.graceEndTitle"></span>
@@ -380,6 +392,8 @@
 										:title="seg.title"
 									>
 										<span v-if="seg.label" class="ae-tl-seg-label">{{ seg.label }}</span>
+										<span v-if="seg.showEdgeLabels" class="ae-tl-edge start" :style="{ left: seg.edgeStartPct + '%' }">{{ seg.startLabel }}</span>
+										<span v-if="seg.showEdgeLabels" class="ae-tl-edge end" :style="{ left: seg.edgeEndPct + '%' }">{{ seg.endLabel }}</span>
 									</i>
 								<b
 									v-for="(p, i) in row.punches"
@@ -939,16 +953,20 @@ const timelineChart = computed(() => {
 			return {
 				employee: emp.employee,
 				employee_name: emp.employee_name,
+				nowPct: isToday ? pct(Math.min(1440, nowMins)) : null,
 				shiftBand,
 				overtimeBand,
 				shiftLabel,
 				shiftTitle,
 				segments: segments.map((seg) => ({
 					...seg,
-label:
+					label:
 						seg.widthPct >= 11
 							? `${seg.startLabel} – ${seg.endLabel} · ${seg.workedLabel}` + (seg.overtimeLabel ? ` · OT ${seg.overtimeLabel}` : "")
 							: "",
+					showEdgeLabels: seg.widthPct < 11,
+					edgeStartPct: seg.fromPct,
+					edgeEndPct: seg.fromPct + seg.widthPct,
 				})),
 				outsideLabel: outsideSeg && outsideSeg.widthPct < 11 ? outsideSeg.workedLabel : "",
 				outsideTitle: outsideSeg ? outsideSeg.title : "",
@@ -1304,7 +1322,7 @@ onUnmounted(() => {
 .ae-tl-track {
 	position: relative;
 	flex: 1;
-	height: 26px;
+	height: 32px;
 	border: 1px solid #eef2ff;
 	border-radius: 7px;
 	background: repeating-linear-gradient(
@@ -1317,8 +1335,8 @@ onUnmounted(() => {
 }
 .ae-tl-seg {
 	position: absolute;
-	top: 5px;
-	height: 14px;
+	top: 7px;
+	height: 17px;
 	border-radius: 8px;
 	background: #10b981;
 }
@@ -1328,8 +1346,8 @@ onUnmounted(() => {
 }
 .ae-tl-shift-band {
 	position: absolute;
-	top: 3px;
-	height: 18px;
+	top: 4px;
+	height: 23px;
 	border-radius: 6px;
 	pointer-events: none;
 }
@@ -1344,8 +1362,8 @@ onUnmounted(() => {
 }
 .ae-tl-overtime-band {
 	position: absolute;
-	top: 3px;
-	height: 18px;
+	top: 4px;
+	height: 23px;
 	border-radius: 6px;
 	pointer-events: none;
 	background: repeating-linear-gradient(45deg, rgb(139 92 246 / 45%) 0 5px, rgb(139 92 246 / 25%) 5px 10px);
@@ -1361,6 +1379,69 @@ onUnmounted(() => {
 	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
 }
+.ae-tl-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	flex-wrap: wrap;
+	margin-bottom: 0.5rem;
+}
+.ae-tl-legend {
+	display: inline-flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+	font-size: 10px;
+	font-weight: 600;
+	color: #475569;
+}
+.ae-tl-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ae-tl-legend i {
+	display: inline-block;
+	width: 14px;
+	height: 8px;
+	border-radius: 4px;
+}
+.ae-lg-seg { background: #10b981; }
+.ae-lg-open { background: repeating-linear-gradient(45deg, #a7f3d0 0 4px, #d1fae5 4px 8px); border: 1px dashed #059669; }
+.ae-lg-shift { background: rgb(59 130 246 / 18%); border: 1px solid rgb(59 130 246 / 45%); }
+.ae-lg-grace { background: repeating-linear-gradient(45deg, rgb(245 158 11 / 35%) 0 4px, rgb(245 158 11 / 18%) 4px 8px); border: 1px dashed rgb(217 119 6 / 55%); }
+.ae-lg-ot { background: repeating-linear-gradient(45deg, rgb(139 92 246 / 45%) 0 4px, rgb(139 92 246 / 25%) 4px 8px); border: 1px solid rgb(124 58 237 / 55%); }
+.ae-tl-now {
+	position: absolute;
+	top: -3px;
+	bottom: -3px;
+	width: 2px;
+	background: #dc2626;
+	opacity: 0.75;
+	pointer-events: none;
+}
+.ae-tl-shift-edge {
+	position: absolute;
+	top: 2px;
+	width: 2px;
+	height: 22px;
+	background: #2563eb;
+	border-radius: 2px;
+	opacity: 0.85;
+	pointer-events: none;
+}
+.ae-tl-shift-edge.end { background: #7c3aed; }
+.ae-tl-edge {
+	position: absolute;
+	top: -15px;
+	font-size: 9px;
+	font-weight: 700;
+	color: #065f46;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+}
+.ae-tl-edge.start { transform: translateX(-50%); }
+.ae-tl-edge.end { transform: translateX(-50%); }
+.ae-tl-rows { padding-top: 14px; }
+.ae-tl-axis-line { height: 1px; background: #e5e7eb; }
 .ae-tl-seg-label {
 	position: absolute;
 	inset: 0;
@@ -1388,6 +1469,10 @@ onUnmounted(() => {
 .ae-tl-row-total {
 	flex: none;
 	min-width: 52px;
+	border: 1px solid #dbeafe;
+	background: #f8fbff;
+	border-radius: 8px;
+	padding: 3px 7px;
 	text-align: right;
 	font-size: 12px;
 	color: #1e3a8a;
@@ -1409,7 +1494,8 @@ onUnmounted(() => {
 .ae-tl-axis {
 	display: flex;
 	justify-content: space-between;
-	margin-left: 158px;
+	margin-left: 274px;
+	margin-right: 68px;
 	font-size: 10px;
 	color: #94a3b8;
 }
