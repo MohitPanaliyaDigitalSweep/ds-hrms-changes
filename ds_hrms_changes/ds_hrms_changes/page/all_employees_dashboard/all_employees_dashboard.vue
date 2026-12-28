@@ -230,11 +230,17 @@
 							<button class="ae-plain-arrow" title="Next month" @click="stepSheetMonth(1)">›</button>
 						</div>
 					</div>
-					<div class="ae-sheet-wrap">
+					<div class="ae-sheet-wrap" ref="sheetWrap" tabindex="0" aria-label="Monthly Attendance Sheet">
 						<table class="ae-sheet">
 							<thead><tr><th class="ae-sheet-name">Employee</th><th v-for="d in attendanceSheet.days" :key="d">{{ d }}</th></tr></thead>
 							<tbody>
-								<tr v-for="row in attendanceSheet.rows" :key="row.employee">
+								<tr
+									v-for="row in attendanceSheet.rows"
+									:key="row.employee"
+									class="ae-sheet-row"
+									:class="{ selected: row.employee === selectedSheetEmployee }"
+									@click="selectSheetRow(row.employee)"
+								>
 									<th class="ae-sheet-name">{{ shortName(row.employee_name) }}</th>
 									<td v-for="cell in row.cells" :key="cell.date" :class="'ae-cell-' + cell.class" :title="`${formatDate(cell.date)}: ${cell.status}`">{{ cell.code }}</td>
 								</tr>
@@ -772,6 +778,36 @@ const overallKpis = computed(() => {
 });
 
 const attendanceSheet = computed(() => data.value?.attendance_sheet || { label: "", days: [], rows: [] });
+const selectedSheetEmployee = ref("");
+const sheetWrap = ref(null);
+function selectSheetRow(employee) {
+	selectedSheetEmployee.value = selectedSheetEmployee.value === employee ? "" : employee;
+}
+function clearSheetSelection() {
+	selectedSheetEmployee.value = "";
+}
+function onSheetKeydown(event) {
+	if (event.key === "Escape") {
+		clearSheetSelection();
+		return;
+	}
+	const rows = attendanceSheet.value?.rows || [];
+	if (!rows.length) return;
+	const idx = rows.findIndex((r) => r.employee === selectedSheetEmployee.value);
+	let next = -1;
+	if (event.key === "ArrowDown") next = idx < 0 ? 0 : Math.min(rows.length - 1, idx + 1);
+	else if (event.key === "ArrowUp") next = idx < 0 ? rows.length - 1 : Math.max(0, idx - 1);
+	else if (event.key === "Home") next = 0;
+	else if (event.key === "End") next = rows.length - 1;
+	if (next < 0) return;
+	event.preventDefault();
+	selectedSheetEmployee.value = rows[next].employee;
+	window.setTimeout(() => {
+		sheetWrap.value
+			?.querySelector(".ae-sheet-row.selected")
+			?.scrollIntoView({ block: "nearest", inline: "nearest" });
+	}, 0);
+}
 
 const leaveNextWeek = computed(() => data.value?.on_leave_next_week_employees || []);
 const todayTimeline = computed(() => data.value?.today_timeline || []);
@@ -1002,6 +1038,7 @@ let refreshTimer = null;
 onMounted(() => {
 	load();
 	document.addEventListener("click", onDocumentClickForCal);
+	sheetWrap.value?.addEventListener("keydown", onSheetKeydown);
 	refreshTimer = setInterval(() => {
 		if (selectedDate.value === todayIso()) load(true);
 	}, 60000);
@@ -1009,6 +1046,7 @@ onMounted(() => {
 onUnmounted(() => {
 	if (refreshTimer) clearInterval(refreshTimer);
 	document.removeEventListener("click", onDocumentClickForCal);
+	sheetWrap.value?.removeEventListener("keydown", onSheetKeydown);
 });
 </script>
 
@@ -1242,6 +1280,22 @@ onUnmounted(() => {
 	border: 1px solid #e5e7eb;
 	border-radius: 10px;
 	background: #fff;
+	outline: none;
+	user-select: none;
+}
+.ae-sheet-wrap:focus { box-shadow: 0 0 0 3px rgb(37 99 235 / 12%); }
+.ae-sheet-row { cursor: pointer; }
+.ae-sheet-row:hover td,
+.ae-sheet-row:hover th.ae-sheet-name { filter: brightness(0.97); }
+.ae-sheet-row.selected td,
+.ae-sheet-row.selected th.ae-sheet-name {
+	outline: 2px solid #2563eb;
+	outline-offset: -2px;
+	box-shadow: inset 0 0 0 9999px rgb(37 99 235 / 8%);
+}
+.ae-sheet-row.selected th.ae-sheet-name {
+	background: #dbeafe;
+	color: #1e3a8a;
 }
 .ae-sheet {
 	border-collapse: collapse;
