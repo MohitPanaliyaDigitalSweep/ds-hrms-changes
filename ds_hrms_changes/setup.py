@@ -430,7 +430,7 @@ def _sync_employee_user_permissions(employee_name):
 
 def _sync_manager_role_for(employee_name):
 	"""Add/remove the Employee Manager role for one employee's user."""
-	from ds_hrms_changes.permissions import ADMIN_USER_IDS
+	from ds_hrms_changes.permissions import ADMIN_USER_IDS, MANAGER_ROLE
 
 	if not employee_name:
 		return
