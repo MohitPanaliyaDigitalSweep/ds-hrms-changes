@@ -391,9 +391,8 @@
 										:style="{ left: seg.fromPct + '%', width: seg.widthPct + '%' }"
 										:title="seg.title"
 									>
-										<span v-if="seg.label" class="ae-tl-seg-label">{{ seg.label }}</span>
-										<span v-if="seg.showEdgeLabels" class="ae-tl-edge start" :style="{ left: seg.edgeStartPct + '%' }">{{ seg.startLabel }}</span>
-										<span v-if="seg.showEdgeLabels" class="ae-tl-edge end" :style="{ left: seg.edgeEndPct + '%' }">{{ seg.endLabel }}</span>
+										<span v-if="seg.label" class="ae-tl-seg-label" :title="seg.title">{{ seg.label }}</span>
+										<span v-if="seg.showEdgeLabels" class="ae-tl-edge" :style="{ left: seg.edgeStartPct + '%' }" :title="seg.title">{{ seg.edgeLabel }}</span>
 									</i>
 								<b
 									v-for="(p, i) in row.punches"
@@ -958,17 +957,24 @@ const timelineChart = computed(() => {
 				overtimeBand,
 				shiftLabel,
 				shiftTitle,
-				segments: segments.map((seg) => ({
-					...seg,
-					label:
-						seg.widthPct >= 11
-							? `${seg.startLabel} – ${seg.endLabel} · ${seg.workedLabel}` + (seg.overtimeLabel ? ` · OT ${seg.overtimeLabel}` : "")
-							: "",
-					showEdgeLabels: seg.widthPct < 11,
-					edgeStartPct: seg.fromPct,
-					edgeEndPct: seg.fromPct + seg.widthPct,
-				})),
-				outsideLabel: outsideSeg && outsideSeg.widthPct < 11 ? outsideSeg.workedLabel : "",
+				segments: segments.map((seg) => {
+					const fullLabel = `${seg.startLabel} – ${seg.endLabel} · ${seg.workedLabel}` + (seg.overtimeLabel ? ` · OT ${seg.overtimeLabel}` : "");
+					const shortLabel = seg.overtimeLabel ? `${seg.workedLabel} · OT ${seg.overtimeLabel}` : seg.workedLabel;
+					return {
+						...seg,
+						label:
+							seg.widthPct >= 16
+								? fullLabel
+								: seg.widthPct >= 6.5
+									? shortLabel
+									: "",
+						showEdgeLabels: seg.widthPct < 6.5,
+						edgeStartPct: seg.fromPct,
+						edgeEndPct: seg.fromPct + seg.widthPct,
+						edgeLabel: `${seg.startLabel} – ${seg.endLabel}`,
+					};
+				}),
+				outsideLabel: outsideSeg && outsideSeg.widthPct < 6.5 ? outsideSeg.workedLabel : "",
 				outsideTitle: outsideSeg ? outsideSeg.title : "",
 				totalLabel,
 				totalTitle,
@@ -1241,6 +1247,8 @@ onUnmounted(() => {
 .ae-tl-chart {
 	display: flex;
 	flex-direction: column;
+	overflow-x: auto;
+	padding-bottom: 2px;
 }
 .ae-tl-rows {
 	display: flex;
@@ -1250,6 +1258,7 @@ onUnmounted(() => {
 	overflow-y: auto;
 	padding-right: 4px;
 	margin-top: 4px;
+	min-width: 860px;
 }
 .ae-track-overlay {
 	position: fixed;
@@ -1339,6 +1348,7 @@ onUnmounted(() => {
 	height: 17px;
 	border-radius: 8px;
 	background: #10b981;
+	overflow: hidden;
 }
 .ae-tl-seg.open {
 	background: repeating-linear-gradient(45deg, #a7f3d0 0 6px, #d1fae5 6px 12px);
@@ -1438,8 +1448,7 @@ onUnmounted(() => {
 	font-variant-numeric: tabular-nums;
 	pointer-events: none;
 }
-.ae-tl-edge.start { transform: translateX(-50%); }
-.ae-tl-edge.end { transform: translateX(-50%); }
+.ae-tl-edge { transform: translateX(-20%); max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 .ae-tl-rows { padding-top: 14px; }
 .ae-tl-axis-line { height: 1px; background: #e5e7eb; }
 .ae-tl-seg-label {
@@ -1496,6 +1505,7 @@ onUnmounted(() => {
 	justify-content: space-between;
 	margin-left: 274px;
 	margin-right: 68px;
+	min-width: 860px;
 	font-size: 10px;
 	color: #94a3b8;
 }
