@@ -11,6 +11,7 @@ from pathlib import Path
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.utils import cint
 
 DASHBOARD_LABELS = {
 	"Employee Analytics",
@@ -34,6 +35,14 @@ def get_custom_fields() -> dict:
 				"description": "HR can override the limit on individual requests.",
 			},
 			{
+				"fieldname": "ds_enforce_required_documents",
+				"fieldtype": "Check",
+				"insert_after": "overtime_threshold_minutes",
+				"label": "Enforce Mandatory Employee Documents",
+				"default": "0",
+				"description": "Off (for now): HR can save employees without the required documents attached. Turn on to make the documents flagged required mandatory again.",
+			},
+		{
 				"fieldname": "overtime_threshold_minutes",
 				"fieldtype": "Int",
 				"insert_after": "manual_attendance_request_limit",
@@ -382,7 +391,9 @@ def _ensure_manager_role_profile():
 	if frappe.db.exists("Role Profile", DS_MANAGER_ROLE_PROFILE):
 		doc = frappe.get_doc("Role Profile", DS_MANAGER_ROLE_PROFILE)
 		if {row.role for row in (doc.get("roles") or [])} != set(roles):
-			doc.roles = [{"role": role} for role in roles]
+			doc.set("roles", [])
+			for role in roles:
+				doc.append("roles", {"role": role})
 			doc.save(ignore_permissions=True)
 	else:
 		frappe.get_doc(
@@ -484,10 +495,7 @@ EMPLOYEE_VISIBLE_MODULES = {
 	"Performance",
 	"Leaves",
 	"Payroll",
-	"HR Setup",
 	"Shift and Attendance",
-	"Data",
-	"DS HRMS Changes",
 	"Private",
 }
 
@@ -528,7 +536,9 @@ def _ensure_employee_module_profile():
 		if frappe.db.exists("Module Profile", EMPLOYEE_MODULE_PROFILE):
 			doc = frappe.get_doc("Module Profile", EMPLOYEE_MODULE_PROFILE)
 			if {row.module for row in (doc.get("block_modules") or [])} != set(blocked):
-				doc.block_modules = [{"module": module} for module in blocked]
+				doc.set("block_modules", [])
+				for module in blocked:
+					doc.append("block_modules", {"module": module})
 				doc.save(ignore_permissions=True)
 		else:
 			frappe.get_doc(
@@ -565,6 +575,9 @@ HR_ROLES_ALL = ("HR Manager", "HR User")
 
 # Modules an HR user's desk may show (employee set + the HR domain).
 HR_VISIBLE_MODULES = EMPLOYEE_VISIBLE_MODULES | {
+	"DS HRMS Changes",
+	"HR Setup",
+	"Data",
 	"HR",
 	"Recruitment",
 	"Expenses",
@@ -647,7 +660,9 @@ def _ensure_hr_module_profile():
 		if frappe.db.exists("Module Profile", DS_HR_MODULE_PROFILE):
 			doc = frappe.get_doc("Module Profile", DS_HR_MODULE_PROFILE)
 			if {row.module for row in (doc.get("block_modules") or [])} != set(blocked):
-				doc.block_modules = [{"module": module} for module in blocked]
+				doc.set("block_modules", [])
+				for module in blocked:
+					doc.append("block_modules", {"module": module})
 				doc.save(ignore_permissions=True)
 		else:
 			frappe.get_doc(
@@ -731,7 +746,9 @@ def _ensure_admin_users():
 	if frappe.db.exists("Role Profile", DS_ADMIN_ROLE_PROFILE):
 		doc = frappe.get_doc("Role Profile", DS_ADMIN_ROLE_PROFILE)
 		if {row.role for row in (doc.get("roles") or [])} != set(admin_roles):
-			doc.roles = [{"role": role} for role in admin_roles]
+			doc.set("roles", [])
+			for role in admin_roles:
+				doc.append("roles", {"role": role})
 			doc.save(ignore_permissions=True)
 	else:
 		frappe.get_doc(
@@ -751,6 +768,86 @@ def _ensure_admin_users():
 		if DS_ADMIN_ROLE_PROFILE not in profiles:
 			doc.append("role_profiles", {"role_profile": DS_ADMIN_ROLE_PROFILE})
 			doc.save(ignore_permissions=True)
+
+
+WEB_CHECKIN_DOCTYPES = ("Employee Checkin", "Attendance", "Attendance Request")
+WEB_CHECKIN_WRITE_FLAGS = ("create", "write", "submit", "cancel", "delete", "amend")
+
+
+def _restrict_web_checkin_out():
+	"""No check-in/check-out creation from web or app for any desk role.
+
+	Employee, Manager and HR keep read/report access to punch and attendance
+	records, but creating or editing them from the desk/PWA is revoked -
+	punches come from the biometric device only, corrections go through
+	Manual Attendance requests. The biometric device API role is untouched,
+	and admin (System Manager) keeps full access.
+	"""
+	from ds_hrms_changes.permissions import MANAGER_ROLE
+
+	for role in (*EMPLOYEE_ROLES, MANAGER_ROLE, *HR_ROLES_ALL):
+		if not frappe.db.exists("Role", role):
+			continue
+		for doctype in WEB_CHECKIN_DOCTYPES:
+			if not frappe.db.exists("DocType", doctype):
+				continue
+			row = None
+			for source in ("Custom DocPerm", "DocPerm"):
+				rows = frappe.get_all(
+					source,
+					filters={"parent": doctype, "role": role, "permlevel": 0},
+					fields=[*PERM_FLAGS, "if_owner"],
+					limit_page_length=1,
+				)
+				if rows:
+					row = rows[0]
+					break
+			if not row:
+				continue
+			flags = {
+				flag: int(row.get(flag) or 0)
+				for flag in PERM_FLAGS
+				if row.get(flag) and flag not in WEB_CHECKIN_WRITE_FLAGS
+			}
+			if row.get("if_owner"):
+				flags["if_owner"] = 1
+			_ensure_custom_docperm(doctype, role, flags)
+	# The HRMS mobile/PWA check-in panel keys off this stock setting.
+	if frappe.get_meta("HR Settings").has_field("allow_employee_checkin_from_mobile_app"):
+		if cint(frappe.db.get_single_value("HR Settings", "allow_employee_checkin_from_mobile_app")):
+			frappe.db.set_single_value("HR Settings", "allow_employee_checkin_from_mobile_app", 0)
+
+
+def employee_landing_path(user=None):
+	"""Employee Analytics landing for employee/manager users.
+
+	HR and admin users keep the normal desk home; website-only and
+	unlinked users are unaffected.
+	"""
+	user = user or frappe.session.user
+	if not user or user in ("Administrator", "Guest"):
+		return None
+	from ds_hrms_changes.permissions import ADMIN_USER_IDS
+
+	if user.lower() in ADMIN_USER_IDS:
+		return None
+	roles = set(frappe.get_roles(user))
+	if roles & {"HR Manager", "HR User", "System Manager"}:
+		return None
+	if roles & {"Employee", "Employee Self Service", "Employee Manager"}:
+		return DRONE_HOME
+	return None
+
+
+def redirect_employee_desk_home():
+	"""Employees landing on bare /desk go straight to Employee Analytics
+	instead of the generic desk home/workspace."""
+	request = getattr(frappe, "request", None)
+	if not request or getattr(request, "path", "") not in ("/desk", "/desk/", "/desk/home"):
+		return
+	target = employee_landing_path()
+	if target:
+		frappe.redirect(target)
 
 
 def _restrict_reports_for_employees():
@@ -803,6 +900,7 @@ def ensure_access_control():
 	_ensure_hr_module_profile()
 	_mirror_hr_stock_perms()
 	_restrict_hr_admin_access()
+	_restrict_web_checkin_out()
 	_restrict_reports_for_employees()
 	for role in HR_ROLES_ALL:
 		for user in frappe.get_all(
@@ -830,6 +928,17 @@ def ensure_access_control():
 			if MANAGER_ROLE not in existing and frappe.db.exists("Role", MANAGER_ROLE):
 				page.append("roles", {"role": MANAGER_ROLE})
 				page.save(ignore_permissions=True)
+
+	# The company org chart is an HR/manager view, not an employee one.
+	if frappe.db.exists("Page", "organizational-chart"):
+		page = frappe.get_doc("Page", "organizational-chart")
+		kept = [
+			row for row in (page.get("roles") or [])
+			if row.role not in (*EMPLOYEE_ROLES, MANAGER_ROLE)
+		]
+		if len(kept) != len(page.get("roles") or []):
+			page.roles = kept
+			page.save(ignore_permissions=True)
 
 	if frappe.db.exists("Page", "employee-analytics"):
 		page = frappe.get_doc("Page", "employee-analytics")

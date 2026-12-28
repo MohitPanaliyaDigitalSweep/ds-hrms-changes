@@ -165,7 +165,15 @@ required employee documents (incl. Offer Letter) are enforced on HR saves
 by `overrides.employee_hooks.validate_employee_documents`.
 
 Manual check-in creation is **disabled for users** — punches come from the
-biometric device only. Overtime is tracked in minutes with mandatory
+biometric device only. No desk role (Employee, Manager or HR) can create
+check-ins/attendance from web or app (`setup._restrict_web_checkin_out`);
+the HRMS mobile-app check-in panel is display-only and its setting is
+forced off. Corrections go through Manual Attendance requests. Mandatory
+employee documents are likewise **off for now**: HR Settings >
+"Enforce Mandatory Employee Documents" (default off) gates the check in
+`overrides.employee_hooks` — flip it on to enforce again. Employees land
+directly on Employee Analytics (bare `/desk` redirects there) and only
+see the HR self-service shells. Overtime is tracked in minutes with mandatory
 Reason/HR Remarks and a duplicate check at submit
 (`doctype/overtime_request/`); manual attendance requests enforce quota,
 reject, and override rules (`doctype/manual_attendance_checkin_request/`).

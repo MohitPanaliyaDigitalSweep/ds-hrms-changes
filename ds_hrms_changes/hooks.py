@@ -329,6 +329,9 @@ role_home_page = {
 	"Employee Manager": "/desk/performance/employee-analytics",
 }
 
+# Employees/managers landing on bare /desk go straight to Employee Analytics.
+before_request = ["ds_hrms_changes.setup.redirect_employee_desk_home"]
+
 # Short method names used by the ESP32 firmware (v4.1).
 override_whitelisted_methods = {
 	"biometric_heartbeat": "ds_hrms_changes.api.biometric.biometric_heartbeat",

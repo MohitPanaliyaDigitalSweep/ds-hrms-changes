@@ -16,12 +16,18 @@ def validate_employee_documents(doc, method=None):
 	Degree Certificate) must each have an attached file in the Documents
 	table. New records are exempt so onboarding/import flows keep working,
 	and non-HR (self-service) edits are never blocked by missing documents.
+
+	Enforcement is controlled by HR Settings > "Enforce Mandatory Employee
+	Documents" (default OFF for now): while off, missing documents never
+	block a save; flip it on to make them mandatory again.
 	"""
 	if doc.is_new():
 		return
 	if not (HR_ROLES & set(frappe.get_roles())):
 		return
 	if doc.status != "Active":
+		return
+	if not frappe.db.get_single_value("HR Settings", "ds_enforce_required_documents"):
 		return
 
 	required = frappe.get_all(
