@@ -472,13 +472,7 @@
 							<p class="dsd-today-date">{{ formatDate(dayOverview.date) }}</p>
 						</div>
 						<div class="drv-head-actions">
-						<span
-							class="dsd-badge"
-							:class="dayOverview.status ? 'dsd-badge-green' : 'dsd-badge-gray'"
-						>
-							{{ dayOverview.status || "Not marked" }}
-						</span>
-					<div class="drv-day-nav">
+						<div class="drv-day-nav">
 						<button class="drv-reset-link" :class="{ 'drv-nav-hidden': dayDate !== todayIso() }" @click="goToToday">Today</button>
 						<button class="drv-plain-arrow" title="Previous day" @click="shiftDayDate(-1)">‹</button>
 						<div class="drv-cal-wrap">
@@ -500,6 +494,12 @@
 						</div>
 						<button class="drv-plain-arrow" title="Next day" :disabled="dayDate >= todayIso()" @click="shiftDayDate(1)">›</button>
 					</div>
+						<span
+							class="dsd-badge"
+							:class="dayOverview.status ? 'dsd-badge-green' : 'dsd-badge-gray'"
+						>
+							{{ dayOverview.status || "Not marked" }}
+						</span>
 						</div>
 					</div>
 					<div v-if="dayLoading" class="dsd-muted" style="margin: 0.5rem 0">Loading day…</div>

@@ -428,8 +428,9 @@
 							<div class="ae-emp-ident">
 								<div class="ae-emp-name-row">
 									<b class="ae-emp-name" :title="emp.employee_name">{{ shortName(emp.employee_name) }}</b>
-									<span class="dsd-badge" :class="statusBadgeClass(emp.attendance_status)">{{ emp.attendance_status }}</span>
+									<span class="dsd-badge ae-emp-status" :class="statusBadgeClass(emp.attendance_status)">{{ emp.attendance_status }}</span>
 								</div>
+								<div class="ae-emp-dept" :title="emp.department || '—'">{{ emp.department || "—" }}</div>
 							</div>
 						</div>
 

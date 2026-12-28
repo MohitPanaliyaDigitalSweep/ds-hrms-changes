@@ -2212,6 +2212,10 @@ input[type="date"],
 	gap: 0.75rem;
 }
 .ae-emp-card {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	box-sizing: border-box;
 	border: 1px solid var(--outline-gray-3, #e5e7eb);
 	border-radius: 12px;
 	padding: 0.85rem;
@@ -2229,6 +2233,7 @@ input[type="date"],
 	display: flex;
 	align-items: center;
 	gap: 0.65rem;
+	min-height: 40px;
 }
 .ae-emp-photo {
 	width: 40px;
@@ -2252,17 +2257,28 @@ input[type="date"],
 .ae-emp-ident {
 	flex: 1;
 	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
 }
 .ae-emp-name-row {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	flex-wrap: wrap;
+	min-width: 0;
 }
 .ae-emp-name {
+	flex: 1;
+	min-width: 0;
 	font-size: 13px;
+	line-height: 1.25;
 	overflow: hidden;
 	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ae-emp-status {
+	flex: 0 0 auto;
+	margin-left: auto;
 	white-space: nowrap;
 }
 .ae-emp-meta {
@@ -2276,6 +2292,10 @@ input[type="date"],
 	min-width: 0;
 }
 .ae-emp-dept {
+	margin-top: 2px;
+	font-size: 10px;
+	line-height: 1.3;
+	color: var(--ink-gray-6, #6b7280);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -2312,27 +2332,40 @@ input[type="date"],
 .ae-emp-times > div {
 	flex: 1;
 	min-width: 0;
+	display: flex;
+	flex-direction: column;
 }
 .ae-emp-times span {
 	display: block;
 	font-size: 9px;
+	font-weight: 600;
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
 	color: var(--ink-gray-6, #6b7280);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .ae-emp-times b {
 	display: block;
 	margin-top: 2px;
 	font-size: 14px;
+	line-height: 1.25;
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 }
 .ae-emp-kpis {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 0.4rem;
-	margin-top: 0.55rem;
+	margin-top: auto;
+	padding-top: 0.55rem;
 }
 .ae-emp-kpi {
+	height: 100%;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
 	border: 1px solid var(--outline-gray-2, #f1f5f9);
 	border-radius: 8px;
 	padding: 0.45rem 0.5rem;
@@ -2341,6 +2374,7 @@ input[type="date"],
 .ae-emp-kpi span {
 	display: block;
 	font-size: 9px;
+	font-weight: 600;
 	letter-spacing: 0.03em;
 	text-transform: uppercase;
 	color: var(--ink-gray-6, #6b7280);
@@ -2352,7 +2386,9 @@ input[type="date"],
 	display: block;
 	margin-top: 3px;
 	font-size: 14px;
+	line-height: 1.25;
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 }
 @media (max-width: 640px) {
 	.ae-card-controls { flex-wrap: wrap; }
