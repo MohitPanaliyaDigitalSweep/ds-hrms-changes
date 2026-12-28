@@ -512,22 +512,16 @@
 							<div class="dsd-today-stat"><span>Punches</span><b>{{ dayOverview.punches ?? 0 }}</b></div>
 							<div class="dsd-today-stat dsd-today-shift"><span>Shift</span><b>{{ dayOverview.shift?.start ? dayOverview.shift.start + ' – ' + dayOverview.shift.end : '—' }}</b></div>
 						</div>
-						<div v-if="dayTimelineRows.length" style="margin-top: 1rem">
-							<h3 class="dsd-panel-title">Timeline — IN → OUT</h3>
-							<div class="drv-tl-chart">
-								<div class="drv-tl-axis"><span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>24:00</span></div>
-								<div class="drv-tl-track">
-									<i v-for="(seg, i) in dayTimelineRows" :key="'s' + i" class="drv-tl-seg" :class="{ open: seg.pending }" :style="{ left: seg.fromPct + '%', width: seg.widthPct + '%' }" :title="seg.title"></i>
-									<b v-for="(p, i) in dayPunches" :key="'p' + i" class="drv-tl-dot" :class="p.type === 'IN' ? 'in' : 'out'" :style="{ left: p.pct + '%' }" :title="p.title"></b>
-								</div>
-							</div>
-							<div class="drv-session-list">
-								<div v-for="(s, i) in dayOverview.sessions_list || []" :key="i" class="drv-session-row">
-									<span class="drv-sess-label">Session {{ i + 1 }}</span>
-									<span class="drv-pair-pill drv-pair-in">IN {{ shortTime(s.in_time) }}</span>
-									<span class="drv-pair-arrows"><i>→</i><i>←</i></span>
-									<span class="drv-pair-pill drv-pair-out">OUT {{ s.out_time ? shortTime(s.out_time) : '—' }}</span>
-									<b>{{ s.pending ? 'Pending checkout' : workedLabel(s.worked_mins) + ' worked' }}</b>
+						<div v-if="(dayOverview.sessions_list || []).length" style="margin-top: 1rem">
+							<h3 class="dsd-panel-title">Today's Timeline</h3>
+							<div class="drv-timeline-list">
+								<div v-for="(s, i) in dayOverview.sessions_list" :key="i" class="drv-pair-item">
+									<div class="drv-pair">
+										<span class="drv-pair-pill drv-pair-in">IN {{ shortTime(s.in_time) }}</span>
+										<span class="drv-pair-arrows"><i>→</i><i>←</i></span>
+										<span class="drv-pair-pill drv-pair-out">OUT {{ s.out_time ? shortTime(s.out_time) : '—' }}</span>
+									</div>
+									<div class="drv-pair-duration">{{ s.pending ? 'Pending checkout' : workedLabel(s.worked_mins) + ' worked' }}</div>
 								</div>
 							</div>
 						</div>
@@ -1629,56 +1623,6 @@ watch(selectedEmployee, loadDay);
 .drv-cal-day.today:not(.selected) { box-shadow: inset 0 0 0 1px #2563eb; color: #1d4ed8; font-weight: 700; }
 .drv-cal-day.future,
 .drv-cal-day:disabled { color: #cbd5e1; cursor: default; }
-.drv-tl-chart { margin-top: 0.5rem; }
-.drv-tl-axis {
-	display: flex;
-	justify-content: space-between;
-	font-size: 10px;
-	color: #94a3b8;
-	margin-bottom: 4px;
-}
-.drv-tl-track {
-	position: relative;
-	height: 34px;
-	border: 1px solid #eef2ff;
-	border-radius: 9px;
-	background: repeating-linear-gradient(
-		to right,
-		#f8fbff 0,
-		#f8fbff calc(12.5% - 1px),
-		#e5e7eb calc(12.5% - 1px),
-		#e5e7eb 12.5%
-	);
-	margin-bottom: 0.6rem;
-}
-.drv-tl-seg {
-	position: absolute;
-	top: 8px;
-	height: 16px;
-	border-radius: 9px;
-	background: #10b981;
-}
-.drv-tl-seg.open {
-	background: repeating-linear-gradient(45deg, #a7f3d0 0 6px, #d1fae5 6px 12px);
-	border: 1px dashed #059669;
-}
-.drv-tl-dot {
-	position: absolute;
-	top: 50%;
-	width: 10px;
-	height: 10px;
-	border-radius: 50%;
-	transform: translate(-50%, -50%);
-	border: 2px solid #fff;
-	box-shadow: 0 1px 3px rgb(0 0 0 / 22%);
-}
-.drv-tl-dot.in { background: #059669; }
-.drv-tl-dot.out { background: #dc2626; }
-.drv-session-list {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-}
 .drv-session-row {
 	display: flex;
 	align-items: center;
@@ -1718,6 +1662,10 @@ watch(selectedEmployee, loadDay);
 	color: #3b82f6;
 	font-style: normal;
 }
+.drv-timeline-list { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.4rem; }
+.drv-pair-item { flex: 0 0 auto; }
+.drv-pair { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.drv-pair-duration { margin-top: 3px; text-align: center; font-size: 9px; font-weight: 700; color: #2563eb; }
 .drv-punch-table-wrap { margin-top: 1rem; overflow-x: auto; }
 .drv-punch-table {
 	border-collapse: collapse;
