@@ -292,7 +292,7 @@ def _ensure_custom_docperm(doctype, role, flags, permlevel=0):
 	"""
 	desired = {flag: 0 for flag in PERM_FLAGS}
 	desired.update(flags)
-	desired["if_owner"] = 0
+	desired["if_owner"] = flags.get("if_owner", 0)
 
 	rows = frappe.get_all(
 		"Custom DocPerm",
@@ -430,7 +430,7 @@ def _sync_employee_user_permissions(employee_name):
 
 def _sync_manager_role_for(employee_name):
 	"""Add/remove the Employee Manager role for one employee's user."""
-	from ds_hrms_changes.permissions import ADMIN_USER_IDS, MANAGER_ROLE
+	from ds_hrms_changes.permissions import ADMIN_USER_IDS
 
 	if not employee_name:
 		return
@@ -438,6 +438,7 @@ def _sync_manager_role_for(employee_name):
 	if not user or user in ("Administrator", "Guest") or user.lower() in ADMIN_USER_IDS:
 		return
 	_sync_employee_blocked_modules(user)
+	_sync_hr_module_profile(user)
 	has_reports = bool(frappe.db.exists("Employee", {"reports_to": employee_name}))
 	doc = frappe.get_doc("User", user)
 	profiles = {row.role_profile for row in (doc.get("role_profiles") or [])}
@@ -521,19 +522,24 @@ def _ensure_employee_module_profile():
 		for row in frappe.get_all("Module Def", fields=["name"], limit_page_length=0)
 		if row.name not in EMPLOYEE_VISIBLE_MODULES
 	)
-	if frappe.db.exists("Module Profile", EMPLOYEE_MODULE_PROFILE):
-		doc = frappe.get_doc("Module Profile", EMPLOYEE_MODULE_PROFILE)
-		if {row.module for row in (doc.get("block_modules") or [])} != set(blocked):
-			doc.block_modules = [{"module": module} for module in blocked]
-			doc.save(ignore_permissions=True)
-	else:
-		frappe.get_doc(
-			{
-				"doctype": "Module Profile",
-				"module_profile_name": EMPLOYEE_MODULE_PROFILE,
-				"block_modules": [{"module": module} for module in blocked],
-			}
-		).insert(ignore_permissions=True)
+	previous = frappe.flags.in_install
+	frappe.flags.in_install = True
+	try:
+		if frappe.db.exists("Module Profile", EMPLOYEE_MODULE_PROFILE):
+			doc = frappe.get_doc("Module Profile", EMPLOYEE_MODULE_PROFILE)
+			if {row.module for row in (doc.get("block_modules") or [])} != set(blocked):
+				doc.block_modules = [{"module": module} for module in blocked]
+				doc.save(ignore_permissions=True)
+		else:
+			frappe.get_doc(
+				{
+					"doctype": "Module Profile",
+					"module_profile_name": EMPLOYEE_MODULE_PROFILE,
+					"block_modules": [{"module": module} for module in blocked],
+				}
+			).insert(ignore_permissions=True)
+	finally:
+		frappe.flags.in_install = previous
 	return blocked
 
 
@@ -551,6 +557,200 @@ def _sync_employee_blocked_modules(user):
 		return
 	doc.module_profile = EMPLOYEE_MODULE_PROFILE
 	doc.save(ignore_permissions=True)
+
+
+# --- HR tier: every employee-domain record, no admin-level records ---
+
+HR_ROLES_ALL = ("HR Manager", "HR User")
+
+# Modules an HR user's desk may show (employee set + the HR domain).
+HR_VISIBLE_MODULES = EMPLOYEE_VISIBLE_MODULES | {
+	"HR",
+	"Recruitment",
+	"Expenses",
+	"Tax and Benefits",
+	"Tenure",
+	"Projects",
+}
+
+# Admin/infra doctypes HR roles must not touch at all. A Custom DocPerm row
+# overrides the stock row for the role; pure-HR users also simply have no
+# write access to User/Role/DocType/System Settings/Server Script because
+# no HR DocPerm row grants it (unlike System Manager).
+HR_ZERO_PERMS_DOCTYPES = ("Email Account", "Biometric Device Command")
+# Employee-domain linked masters HR may read but not administer.
+HR_READONLY_DOCTYPES = {"Company": {"read": 1}, "Role": {"read": 1}}
+
+DS_HR_MODULE_PROFILE = "DS HR"
+DS_ADMIN_ROLE_PROFILE = "DS Admin"
+
+
+def _mirror_hr_stock_perms():
+	"""Copy stock HR DocPerm rows into Custom DocPerms, flags intact.
+
+	Once any Custom DocPerm exists for a doctype, get_valid_perms drops the
+	stock rows for every role - the employee sweep's zero rows would
+	otherwise silently strip HR access wherever HR has no custom row yet
+	(e.g. HR Settings). Mirroring preserves the stock intent; the admin
+	restrictions below then override the few admin-level doctypes.
+	"""
+	fields = ["role", "parent", "permlevel", *PERM_FLAGS, "if_owner"]
+	for row in frappe.get_all(
+		"DocPerm",
+		filters={"role": ["in", list(HR_ROLES_ALL)]},
+		fields=fields,
+		limit_page_length=0,
+	):
+		flags = {flag: int(row.get(flag) or 0) for flag in PERM_FLAGS if row.get(flag)}
+		if row.get("if_owner"):
+			flags["if_owner"] = 1
+		_ensure_custom_docperm(row.parent, row.role, flags, permlevel=row.permlevel or 0)
+
+
+def _restrict_hr_admin_access():
+	"""Zero/read-only the admin-level doctypes on the HR roles."""
+	for role in HR_ROLES_ALL:
+		if not frappe.db.exists("Role", role):
+			continue
+		for doctype in HR_ZERO_PERMS_DOCTYPES:
+			if not frappe.db.exists("DocType", doctype):
+				continue
+			levels = {
+				row.permlevel or 0
+				for source in ("DocPerm", "Custom DocPerm")
+				for row in frappe.get_all(
+					source,
+					filters={"role": role, "parent": doctype},
+					fields=["permlevel"],
+					limit_page_length=0,
+				)
+			} or {0}
+			for permlevel in levels:
+				_ensure_custom_docperm(doctype, role, {}, permlevel=permlevel)
+		for doctype, flags in HR_READONLY_DOCTYPES.items():
+			if frappe.db.exists("DocType", doctype):
+				_ensure_custom_docperm(doctype, role, flags)
+
+
+def _ensure_hr_module_profile():
+	"""Module Profile blocking everything outside the HR-visible modules."""
+	if not frappe.db.exists("DocType", "Module Profile"):
+		return []
+	blocked = sorted(
+		row.name
+		for row in frappe.get_all("Module Def", fields=["name"], limit_page_length=0)
+		if row.name not in HR_VISIBLE_MODULES
+	)
+	previous = frappe.flags.in_install
+	frappe.flags.in_install = True
+	try:
+		if frappe.db.exists("Module Profile", DS_HR_MODULE_PROFILE):
+			doc = frappe.get_doc("Module Profile", DS_HR_MODULE_PROFILE)
+			if {row.module for row in (doc.get("block_modules") or [])} != set(blocked):
+				doc.block_modules = [{"module": module} for module in blocked]
+				doc.save(ignore_permissions=True)
+		else:
+			frappe.get_doc(
+				{
+					"doctype": "Module Profile",
+					"module_profile_name": DS_HR_MODULE_PROFILE,
+					"block_modules": [{"module": module} for module in blocked],
+				}
+			).insert(ignore_permissions=True)
+	finally:
+		frappe.flags.in_install = previous
+	return blocked
+
+
+def _sync_hr_module_profile(user):
+	"""Put pure-HR users (no System Manager) on the DS HR module profile."""
+	from ds_hrms_changes.permissions import ADMIN_USER_IDS
+
+	if not user or user in ("Administrator", "Guest"):
+		return
+	current = frappe.db.get_value("User", user, "module_profile")
+	roles = set(frappe.get_roles(user))
+	is_admin = bool(roles & {"System Manager"}) or user.lower() in ADMIN_USER_IDS
+	is_hr = bool(roles & set(HR_ROLES_ALL))
+	if is_admin or not is_hr:
+		if current == DS_HR_MODULE_PROFILE:
+			doc = frappe.get_doc("User", user)
+			doc.module_profile = ""
+			doc.save(ignore_permissions=True)
+		return
+	if not _ensure_hr_module_profile():
+		return
+	if current != DS_HR_MODULE_PROFILE:
+		doc = frappe.get_doc("User", user)
+		doc.module_profile = DS_HR_MODULE_PROFILE
+		doc.save(ignore_permissions=True)
+
+
+def _ensure_administrator_account():
+	"""Keep the built-in Administrator enabled with a Frappe-managed password.
+
+	On Frappe Cloud the Administrator login is hidden/lapsed and its
+	password is cloud-managed; on this self-hosted site Frappe itself owns
+	it. The account stays enabled (Frappe also forbids disabling standard
+	users) and its password hash lives in Frappe's __Auth table, reset to
+	the site standard when it no longer verifies.
+	"""
+	if not frappe.db.exists("User", "Administrator"):
+		return
+	doc = frappe.get_doc("User", "Administrator")
+	changed = False
+	if not doc.enabled:
+		doc.enabled = 1
+		changed = True
+	if doc.user_type != "System User":
+		doc.user_type = "System User"
+		changed = True
+	if changed:
+		doc.save(ignore_permissions=True)
+	from frappe.utils.password import check_password, update_password
+
+	try:
+		check_password("Administrator", "admin")
+	except Exception:
+		update_password("Administrator", "admin")
+
+
+def _ensure_admin_users():
+	"""Named admin identities really carry System Manager (full access).
+
+	Like the manager role, a directly appended role is stripped on save by
+	populate_role_profile_roles, so admins carry the DS Admin Role Profile.
+	Device users (biometric/esp32) are excluded - they stay API-limited.
+	"""
+	from ds_hrms_changes.permissions import ADMIN_USER_IDS, MANAGER_ROLE
+
+	device_users = {"biometric@digital-sweep.com", "esp32@digital-sweep.com"}
+	if not frappe.db.exists("DocType", "Role Profile"):
+		return
+	admin_roles = ["System Manager", "Leave Approver", "Expense Approver"]
+	if frappe.db.exists("Role Profile", DS_ADMIN_ROLE_PROFILE):
+		doc = frappe.get_doc("Role Profile", DS_ADMIN_ROLE_PROFILE)
+		if {row.role for row in (doc.get("roles") or [])} != set(admin_roles):
+			doc.roles = [{"role": role} for role in admin_roles]
+			doc.save(ignore_permissions=True)
+	else:
+		frappe.get_doc(
+			{
+				"doctype": "Role Profile",
+				"role_profile": DS_ADMIN_ROLE_PROFILE,
+				"roles": [{"role": role} for role in admin_roles],
+			}
+		).insert(ignore_permissions=True)
+	for user in sorted(ADMIN_USER_IDS):
+		if user in device_users or user == "administrator" or not frappe.db.exists("User", user):
+			continue
+		if "System Manager" in frappe.get_roles(user):
+			continue
+		doc = frappe.get_doc("User", user)
+		profiles = {row.role_profile for row in (doc.get("role_profiles") or [])}
+		if DS_ADMIN_ROLE_PROFILE not in profiles:
+			doc.append("role_profiles", {"role_profile": DS_ADMIN_ROLE_PROFILE})
+			doc.save(ignore_permissions=True)
 
 
 def _restrict_reports_for_employees():
@@ -600,7 +800,17 @@ def ensure_access_control():
 					_ensure_custom_docperm(doctype, role, flags, permlevel=1)
 		_revoke_unlisted_employee_perms(role, set(perms))
 
+	_ensure_hr_module_profile()
+	_mirror_hr_stock_perms()
+	_restrict_hr_admin_access()
 	_restrict_reports_for_employees()
+	for role in HR_ROLES_ALL:
+		for user in frappe.get_all(
+			"Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent"
+		):
+			_sync_hr_module_profile(user)
+	_ensure_admin_users()
+	_ensure_administrator_account()
 	for role in EMPLOYEE_ROLES:
 		for user in frappe.get_all(
 			"Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent"

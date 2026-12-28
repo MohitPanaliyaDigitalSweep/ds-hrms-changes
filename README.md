@@ -141,8 +141,19 @@ excludes that person everywhere.
    applications, manual-attendance requests and overtime decisions, and
    maintain their Employee Performance Records. Managers can never
    approve their own leave or manual-attendance requests.
-3. **HR** (HR User / HR Manager) — all employee records.
-4. **Admin / System Manager** (and the biometric device user) — unrestricted.
+3. **HR** (HR User / HR Manager) — all employee-domain records for every
+   employee (including payroll runs and HR Settings for HR Manager), but
+   no admin-level records: no User/Role/DocType/System Settings/Server
+   Script management, Company is read-only, and Email Account / Biometric
+   Device Commands are admin-only (`setup._restrict_hr_admin_access`, DS HR
+   module profile hides non-HR modules).
+4. **Admin** — System Manager (plus the named admin identities, kept on a
+   DS Admin role profile so the role survives saves) — unrestricted.
+   The biometric device users are row-unrestricted for sync only and hold
+   no desk/admin DocPerms. The built-in Administrator account is kept
+   enabled with its password managed by Frappe itself (`__Auth` hash,
+   site standard reset on migrate when it no longer verifies) — unlike
+   Frappe Cloud, where Administrator is hidden and cloud-managed.
 
 Enforced via `permission_query_conditions` and `has_permission` for
 Employee, Employee Checkin, Attendance, Leave Application, Salary Slip,

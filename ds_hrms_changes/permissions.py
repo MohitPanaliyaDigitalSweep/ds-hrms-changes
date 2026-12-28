@@ -40,7 +40,11 @@ def _roles(user):
 
 
 def is_unrestricted(user=None) -> bool:
-	"""True for the admin and HR tiers (they see every employee record)."""
+	"""True for admin and HR: they see every employee record.
+
+	Row-level only - DocType permissions still separate the tiers: HR roles
+	carry no admin-level doctypes (see setup._restrict_hr_admin_access),
+	while System Manager/admins keep full DocPerm access."""
 	user = user or frappe.session.user
 	if user in ("Administrator",):
 		return True
