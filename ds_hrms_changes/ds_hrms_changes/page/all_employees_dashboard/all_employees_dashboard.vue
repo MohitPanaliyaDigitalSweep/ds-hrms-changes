@@ -230,9 +230,9 @@
 							<button class="ae-plain-arrow" title="Next month" @click="stepSheetMonth(1)">›</button>
 						</div>
 					</div>
-					<div class="ae-sheet-wrap" ref="sheetWrap" tabindex="0" aria-label="Monthly Attendance Sheet">
+					<div class="ae-sheet-wrap" ref="sheetWrap" tabindex="0" aria-label="Monthly Attendance Sheet" @mouseleave="hoverSheetDate = ''">
 						<table class="ae-sheet">
-							<thead><tr><th class="ae-sheet-name">Employee</th><th v-for="d in attendanceSheet.days" :key="d">{{ d }}</th></tr></thead>
+							<thead><tr><th class="ae-sheet-name">Employee</th><th v-for="d in attendanceSheet.days" :key="d" :class="{ 'col-selected': d === selectedSheetDay, 'col-hover': d === hoverSheetDay && d !== selectedSheetDay }" :title="sheetDateForDay(d)" @click="selectSheetColumn(d)">{{ d }}</th></tr></thead>
 							<tbody>
 								<tr
 									v-for="row in attendanceSheet.rows"
@@ -242,7 +242,23 @@
 									@click="selectSheetRow(row.employee)"
 								>
 									<th class="ae-sheet-name">{{ shortName(row.employee_name) }}</th>
-									<td v-for="cell in row.cells" :key="cell.date" :class="'ae-cell-' + cell.class" :title="`${formatDate(cell.date)}: ${cell.status}`">{{ cell.code }}</td>
+									<td
+										v-for="cell in row.cells"
+										:key="cell.date"
+										:data-date="cell.date"
+										:class="[
+											`ae-cell-${cell.class}`,
+											{
+												'col-selected': cell.date === selectedSheetDate,
+												'col-hover': cell.date === hoverSheetDate && cell.date !== selectedSheetDate,
+												intersection:
+													row.employee === selectedSheetEmployee && cell.date === selectedSheetDate,
+											},
+										]"
+										:title="`${formatDate(cell.date)}: ${cell.status} — ${shortName(row.employee_name)}`"
+										@click.stop="selectSheetCell(row.employee, cell.date)"
+										@mouseenter="hoverSheetDate = cell.date"
+									>{{ cell.code }}</td>
 								</tr>
 							</tbody>
 						</table>
@@ -801,12 +817,48 @@ const overallKpis = computed(() => {
 
 const attendanceSheet = computed(() => data.value?.attendance_sheet || { label: "", days: [], rows: [] });
 const selectedSheetEmployee = ref("");
+const selectedSheetDate = ref("");
+const hoverSheetDate = ref("");
 const sheetWrap = ref(null);
+const selectedSheetDay = computed(() => {
+	if (!selectedSheetDate.value) return null;
+	const parts = selectedSheetDate.value.split("-").map(Number);
+	if (parts.length !== 3 || parts.some((n) => isNaN(n))) return null;
+	return parts[2];
+});
+const hoverSheetDay = computed(() => {
+	if (!hoverSheetDate.value) return null;
+	const parts = hoverSheetDate.value.split("-").map(Number);
+	if (parts.length !== 3 || parts.some((n) => isNaN(n))) return null;
+	return parts[2];
+});
+function sheetDateForDay(day) {
+	const cells = attendanceSheet.value?.rows?.[0]?.cells || [];
+	const cell = cells.find((c) => Number(c.date.slice(8, 10)) === Number(day));
+	return cell ? formatDate(cell.date) : String(day || "");
+}
 function selectSheetRow(employee) {
 	selectedSheetEmployee.value = selectedSheetEmployee.value === employee ? "" : employee;
 }
+function selectSheetColumn(dayOrIso) {
+	const iso =
+		typeof dayOrIso === "string" && dayOrIso.includes("-")
+			? dayOrIso
+			: (() => {
+					const cells = attendanceSheet.value?.rows?.[0]?.cells || [];
+					const cell = cells.find((c) => Number(c.date.slice(8, 10)) === Number(dayOrIso));
+					return cell ? cell.date : "";
+				})();
+	if (!iso) return;
+	selectedSheetDate.value = selectedSheetDate.value === iso ? "" : iso;
+}
+function selectSheetCell(employee, date) {
+	selectedSheetEmployee.value = employee;
+	selectedSheetDate.value = selectedSheetDate.value === date ? "" : date;
+}
 function clearSheetSelection() {
 	selectedSheetEmployee.value = "";
+	selectedSheetDate.value = "";
 }
 function onSheetKeydown(event) {
 	if (event.key === "Escape") {
@@ -824,6 +876,20 @@ function onSheetKeydown(event) {
 	if (next < 0) return;
 	event.preventDefault();
 	selectedSheetEmployee.value = rows[next].employee;
+	if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+		const cells = rows[next]?.cells || [];
+		if (!selectedSheetDate.value || !cells.some((c) => c.date === selectedSheetDate.value)) {
+			selectedSheetDate.value = cells[0]?.date || "";
+		}
+		if (selectedSheetDate.value) {
+			window.setTimeout(() => {
+				sheetWrap.value
+					?.querySelector(`.ae-sheet-row.selected [data-date="${selectedSheetDate.value}"]`)
+					?.scrollIntoView({ block: "nearest", inline: "nearest" });
+			}, 0);
+			return;
+		}
+	}
 	window.setTimeout(() => {
 		sheetWrap.value
 			?.querySelector(".ae-sheet-row.selected")
@@ -1537,17 +1603,36 @@ onUnmounted(() => {
 }
 .ae-sheet-wrap:focus { box-shadow: 0 0 0 3px rgb(37 99 235 / 12%); }
 .ae-sheet-row { cursor: pointer; }
+.ae-sheet th,
+.ae-sheet td { transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease; }
 .ae-sheet-row:hover td,
-.ae-sheet-row:hover th.ae-sheet-name { filter: brightness(0.97); }
+.ae-sheet-row:hover th.ae-sheet-name { filter: brightness(0.985); }
 .ae-sheet-row.selected td,
 .ae-sheet-row.selected th.ae-sheet-name {
-	outline: 2px solid #2563eb;
-	outline-offset: -2px;
-	box-shadow: inset 0 0 0 9999px rgb(37 99 235 / 8%);
+	box-shadow: inset 0 0 0 9999px rgb(96 165 250 / 10%);
 }
 .ae-sheet-row.selected th.ae-sheet-name {
-	background: #dbeafe;
-	color: #1e3a8a;
+	background: #e0f2fe;
+	color: #075985;
+}
+.ae-sheet td.col-hover,
+.ae-sheet thead th.col-hover {
+	box-shadow: inset 0 0 0 9999px rgb(96 165 250 / 7%);
+}
+.ae-sheet td.col-selected,
+.ae-sheet thead th.col-selected {
+	box-shadow: inset 0 0 0 9999px rgb(96 165 250 / 14%);
+}
+.ae-sheet thead th.col-selected {
+	background: #bae6fd;
+	color: #0c4a6e;
+	font-weight: 700;
+}
+.ae-sheet td.intersection {
+	box-shadow:
+		inset 0 0 0 9999px rgb(56 189 248 / 22%),
+		inset 0 0 0 2px rgb(56 189 248 / 75%);
+	font-weight: 800;
 }
 .ae-sheet {
 	border-collapse: collapse;
