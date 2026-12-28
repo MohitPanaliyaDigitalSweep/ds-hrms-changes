@@ -525,6 +525,7 @@
 						:key="trackEmployee + '|' + trackDate"
 						:employee="trackEmployee"
 						:date="trackDate"
+						@date-change="onTrackDateChange"
 					/>
 				</div>
 			</div>
@@ -1191,6 +1192,12 @@ function openDaily(employee) {
 	trackOpen.value = true;
 }
 
+function onTrackDateChange(iso) {
+	if (!iso) return;
+	trackDate.value = iso;
+	selectedDate.value = iso;
+	load(true);
+}
 function closeTrack() {
 	trackOpen.value = false;
 	trackEmployee.value = "";

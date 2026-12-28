@@ -87,7 +87,7 @@
 				<div class="dd-left-col">
 				<section class="dd-panel dd-timeline">
 					<div class="dd-panel-head">
-						<h3>Today's Timeline</h3>
+						<h3>{{ selectedIso() === todayIsoLocal() ? "Today's Timeline" : "Timeline · " + formatDate(selectedIso()) }}</h3>
 						<span>{{ data.day.pairs?.length || 0 }} sessions</span>
 					</div>
 					<div v-if="data.day.pairs?.length" class="dd-timeline-list">
@@ -106,7 +106,7 @@
 							</div>
 						</div>
 					</div>
-					<div v-else class="dd-empty-inline">No check-in / check-out punches today.</div>
+					<div v-else class="dd-empty-inline">No check-in / check-out punches on {{ formatDate(selectedIso()) }}.</div>
 				</section>
 
 				<section class="dd-panel dd-timesheet">
@@ -119,7 +119,7 @@
 						<div class="dd-week-nav">
 							<button v-if="!weekOffset" class="dd-reset-link" @click="stepWeek(-weekOffset)">This week</button>
 							<button class="dd-plain-arrow" title="Previous week" @click="stepWeek(-1)">‹</button>
-							<span class="dd-week-label">{{ weekRange }}</span>
+							<button class="dd-week-label dd-week-label-btn" :title="'Focus ' + weekRange" @click="selectWeekDay(weekStartIso)">{{ weekRange }}</button>
 							<button class="dd-plain-arrow" title="Next week" @click="stepWeek(1)">›</button>
 						</div>
 					</div>
@@ -137,7 +137,9 @@
 							v-for="bar in weekBars"
 							:key="bar.date"
 							class="dd-week-bar-col"
-							:title="bar.title"
+							:class="{ 'dd-week-bar-selected': bar.date === selectedIso() }"
+							:title="bar.title + ' — click to show this day'"
+							@click="selectWeekDay(bar.date)"
 						>
 							<b class="dd-week-bar-val">{{ bar.worked_mins ? workedLabel(bar.worked_mins) : "" }}</b>
 							<div class="dd-week-bar-track"><i :style="{ height: bar.pct + '%' }"></i></div>
@@ -160,7 +162,10 @@
 							<tr
 								v-for="row in data.week"
 								:key="row.date"
-								:class="{ 'dd-today-row': row.is_today }"
+								class="dd-week-row"
+								:class="{ 'dd-today-row': row.is_today, 'dd-selected-row': row.date === selectedIso() }"
+								:title="'Show timeline for ' + formatDate(row.date)"
+								@click="selectWeekDay(row.date)"
 							>
 								<td>
 									<b>{{ dayName(row.date) }}</b>
@@ -188,7 +193,7 @@
 					<div class="dd-week-nav">
 						<button v-if="!monthOffset" class="dd-reset-link" @click="stepMonth(-monthOffset)">This month</button>
 						<button class="dd-plain-arrow" title="Previous month" @click="stepMonth(-1)">‹</button>
-						<span class="dd-week-label">{{ data.month.label }}</span>
+						<button class="dd-week-label dd-week-label-btn" :title="'Show ' + data.month.label" @click="goToDate(monthStartIso)">{{ data.month.label }}</button>
 						<button class="dd-plain-arrow" title="Next month" @click="stepMonth(1)">›</button>
 					</div>
 				</div>
@@ -199,8 +204,9 @@
 						<div
 							v-for="(cell, i) in data.month.cells"
 							:key="i"
-							:class="['dd-cal-cell', cellClass(cell)]"
-							:title="cellTooltip(cell)"
+							:class="['dd-cal-cell', cellClass(cell), { 'dd-cal-selected': !cell.empty && cell.date === selectedIso(), 'dd-cal-clickable': !cell.empty && cell.date }]"
+							:title="cell.empty ? '' : cellTooltip(cell) + ' — click to show this day'"
+							@click="selectCalendarDay(cell)"
 						>
 							<span v-if="cell.day">{{ cell.day }}</span>
 							<i v-if="cell.late" class="dd-cal-flag dd-cal-late" title="Late arrival"></i>
@@ -269,6 +275,7 @@ function readDateParam() {
 }
 // Props are the source of truth when embedded; the standalone page falls back to the URL/localStorage.
 const props = defineProps({ employee: { type: String, default: "" }, date: { type: String, default: "" } });
+const emit = defineEmits(["date-change"]);
 const localEmployeeId = ref(readEmployeeId());
 const employeeId = computed(() => props.employee || localEmployeeId.value);
 const yearTrend = computed(() => {
@@ -292,6 +299,14 @@ const weekBars = computed(() => {
 	}));
 });
 
+const weekStartIso = computed(() => data.value?.week_start || selectedIso());
+const monthStartIso = computed(() => {
+	const label = data.value?.month?.label;
+	const m = data.value?.month;
+	if (m && m.year && m.month) return isoOf(m.year, m.month, 1);
+	const sel = selectedIso();
+	return sel ? sel.slice(0, 8) + "01" : sel;
+});
 const weekRange = computed(() => {
 	const start = data.value?.week_start;
 	const end = data.value?.week_end;
@@ -302,6 +317,42 @@ const weekRange = computed(() => {
 		? `${sd} – ${ed} ${monthShort(start)} ${sy}`
 		: `${sd} ${monthShort(start)} – ${ed} ${monthShort(end)} ${ey}`;
 });
+
+function isoOf(y, m, d) {
+	return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+function todayIsoLocal() {
+	const t = new Date();
+	return isoOf(t.getFullYear(), t.getMonth() + 1, t.getDate());
+}
+function selectedIso() {
+	return props.date || readDateParam() || todayIsoLocal();
+}
+function goToDate(iso) {
+	if (!iso || iso > todayIsoLocal()) return;
+	const base = new Date(`${selectedIso()}T00:00:00`);
+	if (isNaN(base)) return;
+	const [sy, sm] = selectedIso().split("-").map(Number);
+	const [ty, tm] = iso.split("-").map(Number);
+	weekOffset.value = 0;
+	monthOffset.value = (ty - sy) * 12 + (tm - sm);
+	emit("date-change", iso);
+	load();
+}
+function selectWeekDay(date) {
+	if (!date) return;
+	const base = new Date(`${selectedIso()}T00:00:00`);
+	const target = new Date(`${date}T00:00:00`);
+	if (isNaN(base) || isNaN(target)) return;
+	const monday = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+	const diffWeeks = Math.round((monday(target) - monday(base)) / (7 * 86400000));
+	weekOffset.value += diffWeeks;
+	load();
+}
+function selectCalendarDay(cell) {
+	if (!cell || cell.empty || !cell.date) return;
+	goToDate(cell.date);
+}
 
 function stepWeek(delta) {
 	weekOffset.value += delta;
@@ -895,6 +946,25 @@ onUnmounted(() => {
 }
 
 /* Full-year monthly trend bar chart */
+.dd-week-label-btn {
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+	font: inherit;
+	color: #2563eb;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.dd-week-label-btn:hover { color: #1d4ed8; }
+.dd-week-row { cursor: pointer; }
+.dd-table tr.dd-week-row:hover td { background: #f8fbff; }
+.dd-selected-row td { background: #dbeafe !important; }
+.dd-week-bar-col { cursor: pointer; }
+.dd-week-bar-selected .dd-week-bar-track i { background: linear-gradient(180deg, #60a5fa, #1d4ed8); box-shadow: 0 0 0 2px #93c5fd; }
+.dd-cal-clickable { cursor: pointer; }
+.dd-cal-clickable:hover { outline: 1.5px solid #93c5fd; outline-offset: -1.5px; }
+.dd-cal-selected { outline: 2px solid #2563eb; outline-offset: -2px; font-weight: 800; }
+
 .dd-year-chart { padding: 1.25rem; }
 .dd-year-bars {
 	display: grid;

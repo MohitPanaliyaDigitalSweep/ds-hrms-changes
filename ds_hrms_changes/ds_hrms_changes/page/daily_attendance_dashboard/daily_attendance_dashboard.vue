@@ -60,7 +60,7 @@
 				</select>
 			</div>
 		</header>
-		<EmployeeTrackRecord :key="recordKey" :employee="selectedEmployee" :date="selectedDate" />
+		<EmployeeTrackRecord :key="recordKey" :employee="selectedEmployee" :date="selectedDate" @date-change="onRecordDateChange" />
 	</div>
 </template>
 
@@ -201,6 +201,10 @@ function shiftDay(delta) {
 	d.setDate(d.getDate() + delta);
 	const iso = toIso(d);
 	if (iso > todayIso()) return;
+	setFilters(selectedEmployee.value, iso, selectedDepartment.value);
+}
+function onRecordDateChange(iso) {
+	if (!iso || iso === selectedDate.value) return;
 	setFilters(selectedEmployee.value, iso, selectedDepartment.value);
 }
 function goBack() {
