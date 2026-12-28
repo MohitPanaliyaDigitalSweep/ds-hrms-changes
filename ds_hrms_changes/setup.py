@@ -775,20 +775,24 @@ WEB_CHECKIN_WRITE_FLAGS = ("create", "write", "submit", "cancel", "delete", "ame
 
 
 def _restrict_web_checkin_out():
-	"""No check-in/check-out creation from web or app for any desk role.
+	"""No self-service check-in/check-out creation from web or app.
 
-	Employee, Manager and HR keep read/report access to punch and attendance
-	records, but creating or editing them from the desk/PWA is revoked -
-	punches come from the biometric device only, corrections go through
-	Manual Attendance requests. The biometric device API role is untouched,
-	and admin (System Manager) keeps full access.
+	Employee and Manager keep read/report access to punch and attendance
+	records only. HR may additionally enter manual punches (Employee
+	Checkin create/write) in the desk - attendance is still marked
+	system-side from punches, and direct Attendance/Attendance Request
+	creation stays off for HR too. Corrections for employees go through
+	Manual Attendance requests. The biometric device API role and admin
+	(System Manager) are untouched.
 	"""
 	from ds_hrms_changes.permissions import MANAGER_ROLE
 
-	for role in (*EMPLOYEE_ROLES, MANAGER_ROLE, *HR_ROLES_ALL):
+	targets = [(role, WEB_CHECKIN_DOCTYPES) for role in (*EMPLOYEE_ROLES, MANAGER_ROLE)]
+	targets += [(role, ("Attendance", "Attendance Request")) for role in HR_ROLES_ALL]
+	for role, doctypes in targets:
 		if not frappe.db.exists("Role", role):
 			continue
-		for doctype in WEB_CHECKIN_DOCTYPES:
+		for doctype in doctypes:
 			if not frappe.db.exists("DocType", doctype):
 				continue
 			row = None

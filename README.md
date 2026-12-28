@@ -164,11 +164,14 @@ Managers get the `Manager` role synced by `setup.sync_manager_role_for_employee`
 required employee documents (incl. Offer Letter) are enforced on HR saves
 by `overrides.employee_hooks.validate_employee_documents`.
 
-Manual check-in creation is **disabled for users** — punches come from the
-biometric device only. No desk role (Employee, Manager or HR) can create
-check-ins/attendance from web or app (`setup._restrict_web_checkin_out`);
-the HRMS mobile-app check-in panel is display-only and its setting is
-forced off. Corrections go through Manual Attendance requests. Mandatory
+Self-service check-in creation is **disabled for users** — punches come
+from the biometric device only. Employee/Manager roles cannot create
+check-ins or attendance from web or app, and HR cannot create Attendance
+records directly either (`setup._restrict_web_checkin_out`); HR *can*
+enter manual punches (Employee Checkin) in the desk, with attendance
+marked system-side from punches as for device punches. The HRMS
+mobile-app check-in panel is display-only and its setting is forced off.
+Employee corrections go through Manual Attendance requests. Mandatory
 employee documents are likewise **off for now**: HR Settings >
 "Enforce Mandatory Employee Documents" (default off) gates the check in
 `overrides.employee_hooks` — flip it on to enforce again. Employees land
