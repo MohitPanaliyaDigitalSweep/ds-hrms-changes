@@ -404,7 +404,7 @@
 								></b>
 							</div>
 							<span v-if="row.outsideLabel" class="ae-tl-outside" :title="row.outsideTitle">{{ row.outsideLabel }}</span>
-							<b class="ae-tl-row-total" :title="row.totalTitle">{{ row.totalLabel }}</b>
+							<b v-if="row.totalLabel" class="ae-tl-row-total" :title="row.totalTitle">{{ row.totalLabel }}</b>
 						</div>
 						</div>
 					</div>
@@ -976,7 +976,9 @@ const timelineChart = computed(() => {
 				}),
 				outsideLabel: outsideSeg && outsideSeg.widthPct < 6.5 ? outsideSeg.workedLabel : "",
 				outsideTitle: outsideSeg ? outsideSeg.title : "",
-				totalLabel,
+				// Single session already shows its worked time inside the bar (or above it);
+				// repeating it in the row-end chip reads as a duplicate.
+				totalLabel: segments.length === 1 ? "" : totalLabel,
 				totalTitle,
 				punches: emp.events.map((ev) => ({
 					time: ev.time,
