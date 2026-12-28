@@ -468,63 +468,90 @@
 				<section class="dsd-panel dsd-today-panel">
 					<div class="dsd-today-head">
 						<div>
-							<h2 class="dsd-panel-title" style="margin: 0">Today</h2>
-							<p class="dsd-today-date">{{ formatDate(data.today?.date) }}</p>
+							<h2 class="dsd-panel-title" style="margin: 0">{{ dayOverview.date === todayIso() ? "Today" : "Day Overview" }}</h2>
+							<p class="dsd-today-date">{{ formatDate(dayOverview.date) }}</p>
 						</div>
 						<span
 							class="dsd-badge"
-							:class="data.today?.status ? 'dsd-badge-green' : 'dsd-badge-gray'"
+							:class="dayOverview.status ? 'dsd-badge-green' : 'dsd-badge-gray'"
 						>
-							{{ data.today?.status || "Not marked" }}
+							{{ dayOverview.status || "Not marked" }}
 						</span>
 					</div>
-					<div class="dsd-today-grid">
-						<div class="dsd-today-stat">
-							<span>Check in</span>
-							<b>{{ data.today?.in_time || "—" }}</b>
+					<div class="drv-day-nav">
+						<button class="drv-reset-link" :class="{ 'drv-nav-hidden': dayDate !== todayIso() }" @click="goToToday">Today</button>
+						<button class="drv-plain-arrow" title="Previous day" @click="shiftDayDate(-1)">‹</button>
+						<div class="drv-cal-wrap">
+							<button ref="dayDateBtn" class="dsd-btn" title="Pick date" @click.stop="toggleDayCalendar">◫ {{ formatDate(dayDate) }}</button>
+							<div v-if="dayCalOpen" class="drv-cal-pop" :style="{ top: dayCalPos.top + 'px', left: dayCalPos.left + 'px' }" @click.stop>
+								<div class="drv-cal-head">
+									<button class="dsd-btn dsd-btn-ghost" title="Previous month" @click="stepDayCalMonth(-1)">‹</button>
+									<b>{{ dayCalMonthLabel }}</b>
+									<button class="dsd-btn dsd-btn-ghost" title="Next month" :disabled="dayCalMonth >= todayIso().slice(0, 7)" @click="stepDayCalMonth(1)">›</button>
+								</div>
+								<div class="drv-cal-weekdays">
+									<span v-for="wd in ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']" :key="wd">{{ wd }}</span>
+								</div>
+								<div class="drv-cal-grid">
+									<button v-for="cell in dayCalCells" :key="cell.iso || 'x' + cell.offset" class="drv-cal-day" :class="{ empty: !cell.iso, selected: cell.iso === dayDate, today: cell.iso === todayIso(), future: cell.iso && cell.iso > todayIso() }" :disabled="!cell.iso || cell.iso > todayIso()" @click="pickDayDate(cell.iso)">{{ cell.day }}</button>
+								</div>
+								<button class="dsd-btn dsd-btn-ghost" style="width: 100%; margin-top: 6px" @click="pickDayDate(todayIso())">Today</button>
+							</div>
 						</div>
-						<div class="dsd-today-stat">
-							<span>Check out</span>
-							<b>{{ data.today?.out_time || "—" }}</b>
-						</div>
-						<div class="dsd-today-stat">
-							<span>Hours</span>
-							<b>{{ data.today?.hours ?? 0 }}h</b>
-						</div>
-						<div class="dsd-today-stat">
-							<span>Punches</span>
-							<b>{{ data.today?.punches ?? 0 }}</b>
-						</div>
-						<div class="dsd-today-stat dsd-today-shift">
-							<span>Shift</span>
-							<b>
-								{{
-									data.today?.shift?.start
-										? `${data.today.shift.start} – ${data.today.shift.end}`
-										: "—"
-								}}
-							</b>
-						</div>
+						<button class="drv-plain-arrow" title="Next day" :disabled="dayDate >= todayIso()" @click="shiftDayDate(1)">›</button>
 					</div>
-					<div v-if="data.today?.punch_list?.length" class="dsd-today-punches">
-						<span class="dsd-today-punch-label">Punches</span>
-						<span
-							v-for="(punch, index) in data.today.punch_list"
-							:key="index"
-							class="dsd-punch"
-							:class="`dsd-punch-${(punch.type || '').toLowerCase()}`"
-						>
-							{{ punch.time }} <em>{{ punch.type }}</em>
-						</span>
-					</div>
-					<div class="dsd-today-flags">
-						<span v-if="data.today?.late" class="dsd-badge dsd-badge-amber">Late arrival</span>
-						<span v-if="data.today?.early" class="dsd-badge dsd-badge-red">Early exit</span>
-						<span v-if="data.today?.leave_type" class="dsd-badge dsd-badge-blue">{{ data.today.leave_type }}</span>
-						<span v-if="!data.today?.late && !data.today?.early && !data.today?.leave_type" class="dsd-badge dsd-badge-gray">
-							No exceptions today
-						</span>
-					</div>
+					<div v-if="dayLoading" class="dsd-muted" style="margin: 0.5rem 0">Loading day…</div>
+					<div v-else-if="dayError" class="drv-error" style="margin: 0.5rem 0">{{ dayError }}</div>
+					<template v-else>
+						<div class="dsd-today-grid">
+							<div class="dsd-today-stat"><span>Check in</span><b>{{ dayOverview.in_time || "—" }}</b></div>
+							<div class="dsd-today-stat"><span>Check out</span><b>{{ dayOverview.out_time || "—" }}</b></div>
+							<div class="dsd-today-stat"><span>Worked</span><b>{{ workedLabel(dayOverview.worked_mins) }}</b></div>
+							<div class="dsd-today-stat"><span>Sessions</span><b>{{ dayOverview.sessions ?? 0 }}</b></div>
+							<div class="dsd-today-stat"><span>Out time</span><b>{{ dayOverview.out_mins ? dayOverview.out_mins + 'm' : '—' }}</b></div>
+							<div class="dsd-today-stat"><span>Punches</span><b>{{ dayOverview.punches ?? 0 }}</b></div>
+							<div class="dsd-today-stat dsd-today-shift"><span>Shift</span><b>{{ dayOverview.shift?.start ? dayOverview.shift.start + ' – ' + dayOverview.shift.end : '—' }}</b></div>
+						</div>
+						<div v-if="dayTimelineRows.length" style="margin-top: 1rem">
+							<h3 class="dsd-panel-title">Timeline — IN → OUT</h3>
+							<div class="drv-tl-chart">
+								<div class="drv-tl-axis"><span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>24:00</span></div>
+								<div class="drv-tl-track">
+									<i v-for="(seg, i) in dayTimelineRows" :key="'s' + i" class="drv-tl-seg" :class="{ open: seg.pending }" :style="{ left: seg.fromPct + '%', width: seg.widthPct + '%' }" :title="seg.title"></i>
+									<b v-for="(p, i) in dayPunches" :key="'p' + i" class="drv-tl-dot" :class="p.type === 'IN' ? 'in' : 'out'" :style="{ left: p.pct + '%' }" :title="p.title"></b>
+								</div>
+							</div>
+							<div class="drv-session-list">
+								<div v-for="(s, i) in dayOverview.sessions_list || []" :key="i" class="drv-session-row">
+									<span class="drv-sess-label">Session {{ i + 1 }}</span>
+									<span class="drv-pair-pill drv-pair-in">IN {{ shortTime(s.in_time) }}</span>
+									<span class="drv-pair-arrows"><i>→</i><i>←</i></span>
+									<span class="drv-pair-pill drv-pair-out">OUT {{ s.out_time ? shortTime(s.out_time) : '—' }}</span>
+									<b>{{ s.pending ? 'Pending checkout' : workedLabel(s.worked_mins) + ' worked' }}</b>
+								</div>
+							</div>
+						</div>
+						<div v-else class="dsd-empty">No check-in / check-out punches on {{ formatDate(dayOverview.date) }}.</div>
+						<div v-if="dayOverview.punches_list?.length" class="drv-punch-table-wrap">
+							<h3 class="dsd-panel-title">Detailed punches</h3>
+							<table class="drv-punch-table">
+								<thead><tr><th>#</th><th>Time</th><th>Type</th><th>Status</th></tr></thead>
+								<tbody>
+									<tr v-for="(row, i) in dayOverview.punches_list" :key="i">
+										<td>{{ i + 1 }}</td><td>{{ row.time }}</td>
+										<td><span class="dsd-punch" :class="'dsd-punch-' + row.type.toLowerCase()">{{ row.type }}</span></td>
+										<td>{{ row.type === 'IN' ? 'Checked in' : 'Checked out' }}</td>
+									</tr>
+								</tbody>
+							</table>
+						</div>
+						<div class="dsd-today-flags">
+							<span v-if="dayOverview.late" class="dsd-badge dsd-badge-amber">Late arrival</span>
+							<span v-if="dayOverview.early" class="dsd-badge dsd-badge-red">Early exit</span>
+							<span v-if="dayOverview.leave_type" class="dsd-badge dsd-badge-blue">{{ dayOverview.leave_type }}</span>
+							<span v-if="!dayOverview.late && !dayOverview.early && !dayOverview.leave_type && dayOverview.punches" class="dsd-badge dsd-badge-gray">No exceptions</span>
+						</div>
+					</template>
 				</section>
 			</template>
 
@@ -638,7 +665,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 // Custom-only report: no frappe-ui components.
 
 const API = "ds_hrms_changes.api.employee_drone_view";
@@ -656,6 +683,81 @@ const loading = ref(false);
 const error = ref("");
 const drill = ref(null);
 const pageTab = ref("analytics");
+
+// Today's Overview: its own day filter (independent of the year/month filter above).
+function todayIso() {
+	const d = new Date();
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+		d.getDate()
+	).padStart(2, "0")}`;
+}
+function toIso(d) {
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+		d.getDate()
+	).padStart(2, "0")}`;
+}
+const dayDate = ref(todayIso());
+const dayOverview = ref({});
+const dayLoading = ref(false);
+const dayError = ref("");
+const dayDateBtn = ref(null);
+const dayCalOpen = ref(false);
+const dayCalPos = ref({ top: 0, left: 0 });
+const dayCalMonth = ref(todayIso().slice(0, 7)); // YYYY-MM
+const dayCalMonthLabel = computed(() => {
+	const [y, m] = dayCalMonth.value.split("-").map(Number);
+	return new Date(y, m - 1, 1).toLocaleDateString("en", { month: "long", year: "numeric" });
+});
+const dayCalCells = computed(() => {
+	const [y, m] = dayCalMonth.value.split("-").map(Number);
+	const first = new Date(y, m - 1, 1);
+	const lead = (first.getDay() + 6) % 7; // Monday-first offset
+	const daysInMonth = new Date(y, m, 0).getDate();
+	const cells = [];
+	for (let i = 0; i < lead; i++) cells.push({ iso: "", day: "", offset: i });
+	for (let d = 1; d <= daysInMonth; d++) {
+		cells.push({ iso: toIso(new Date(y, m - 1, d)), day: d, offset: lead + d });
+	}
+	return cells;
+});
+function toMinsOf(value) {
+	const d = new Date(String(value).replace(" ", "T"));
+	if (isNaN(d)) return 0;
+	return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+}
+const dayPunches = computed(() =>
+	(dayOverview.value?.punches_list || []).map((p) => ({
+		...p,
+		pct: (toMinsOf(`${dayOverview.value.date} ${p.time}`) / 1440) * 100,
+		title: `${p.time} ${p.type === "IN" ? "Checked in" : "Checked out"}`,
+	}))
+);
+const dayTimelineRows = computed(() => {
+	const sessions = dayOverview.value?.sessions_list || [];
+	const isSelToday = dayOverview.value?.date === todayIso();
+	const now = new Date();
+	const nowMins = now.getHours() * 60 + now.getMinutes();
+	const lastMins = (dayOverview.value?.punches_list || []).length
+		? Math.max(
+				...dayOverview.value.punches_list.map((p) =>
+					toMinsOf(`${dayOverview.value.date} ${p.time}`)
+				)
+			)
+		: 0;
+	const openEnd = Math.min(1440, Math.max(lastMins, isSelToday ? nowMins : 0));
+	return sessions.map((s) => {
+		const from = toMinsOf(s.in_time);
+		const end = s.out_time ? toMinsOf(s.out_time) : openEnd;
+		return {
+			pending: !!s.pending,
+			fromPct: (from / 1440) * 100,
+			widthPct: Math.max(0.6, ((end - from) / 1440) * 100),
+			title: s.pending
+				? `${shortTime(s.in_time)} – still in`
+				: `${shortTime(s.in_time)} – ${shortTime(s.out_time)}`,
+		};
+	});
+});
 
 const employeeOptions = computed(() =>
 	employees.value.map((e) => ({
@@ -1269,6 +1371,15 @@ const months = computed(() => {
 	});
 });
 
+function shortTime(value) {
+	return value ? String(value).slice(11, 16) : "—";
+}
+
+function workedLabel(mins) {
+	const m = Number(mins || 0);
+	return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+}
+
 function formatDate(value) {
 	if (!value) return "";
 	const [y, m, d] = String(value).split(" ")[0].split("-").map(Number);
@@ -1310,6 +1421,74 @@ function newManualRequest() {
 	});
 }
 
+async function loadDay() {
+	if (!selectedEmployee.value) return;
+	dayLoading.value = true;
+	dayError.value = "";
+	try {
+		dayOverview.value = await window.frappe.xcall(`${API}.get_employee_day_timeline`, {
+			employee: selectedEmployee.value,
+			date: dayDate.value,
+		});
+	} catch (e) {
+		dayError.value = e?.message || "Could not load the day";
+		dayOverview.value = {};
+	} finally {
+		dayLoading.value = false;
+	}
+}
+
+function toggleDayCalendar() {
+	if (dayCalOpen.value) {
+		dayCalOpen.value = false;
+		return;
+	}
+	dayCalMonth.value = dayDate.value.slice(0, 7);
+	const rect = dayDateBtn.value?.getBoundingClientRect();
+	if (rect) {
+		const width = 288;
+		dayCalPos.value = {
+			top: rect.bottom + 6,
+			left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
+		};
+	}
+	dayCalOpen.value = true;
+}
+function closeDayCalendar() {
+	dayCalOpen.value = false;
+}
+function onDocumentClickForDayCal() {
+	if (dayCalOpen.value) closeDayCalendar();
+}
+function stepDayCalMonth(delta) {
+	const [y, m] = dayCalMonth.value.split("-").map(Number);
+	const idx = y * 12 + (m - 1) + delta;
+	const next = `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
+	if (next > todayIso().slice(0, 7)) return;
+	dayCalMonth.value = next;
+}
+function pickDayDate(iso) {
+	if (!iso || iso > todayIso()) return;
+	dayCalOpen.value = false;
+	if (iso === dayDate.value) return;
+	dayDate.value = iso;
+	loadDay();
+}
+function shiftDayDate(delta) {
+	const d = new Date(`${dayDate.value}T00:00:00`);
+	if (isNaN(d)) return;
+	d.setDate(d.getDate() + delta);
+	const iso = toIso(d);
+	if (iso > todayIso() || iso === dayDate.value) return;
+	dayDate.value = iso;
+	loadDay();
+}
+function goToToday() {
+	if (dayDate.value === todayIso()) return;
+	dayDate.value = todayIso();
+	loadDay();
+}
+
 async function load() {
 	if (!selectedEmployee.value || !selectedYear.value) return;
 	loading.value = true;
@@ -1330,8 +1509,12 @@ async function load() {
 
 onMounted(async () => {
 	window.addEventListener("keydown", (e) => {
-		if (e.key === "Escape") drill.value = null;
+		if (e.key === "Escape") {
+			drill.value = null;
+			closeDayCalendar();
+		}
 	});
+	document.addEventListener("click", onDocumentClickForDayCal);
 	try {
 		const [options, yearList] = await Promise.all([
 			window.frappe.xcall(`${API}.get_employee_options`),
@@ -1349,16 +1532,212 @@ onMounted(async () => {
 			selectedYear.value = years.value[0] || selectedYear.value;
 		}
 		await load();
+		await loadDay();
 	} catch (e) {
 		error.value = e?.message || "Could not load the dashboard";
 	}
 });
 
+onUnmounted(() => {
+	document.removeEventListener("click", onDocumentClickForDayCal);
+});
+
 watch([selectedEmployee, selectedYear, selectedMonth], load);
+watch(selectedEmployee, loadDay);
 </script>
 
 <style src="../dashboard-ui.css"></style>
 <style scoped>
+.drv-day-nav {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	white-space: nowrap;
+	margin-bottom: 0.75rem;
+}
+.drv-cal-wrap { position: relative; }
+.drv-plain-arrow {
+	border: 0;
+	background: transparent;
+	color: #2563eb;
+	font-size: 20px;
+	font-weight: 700;
+	line-height: 1;
+	padding: 2px 5px;
+	cursor: pointer;
+}
+.drv-plain-arrow:hover { color: #1d4ed8; background: transparent; }
+.drv-plain-arrow:disabled {
+	color: #cbd5e1;
+	cursor: default;
+	pointer-events: none;
+}
+.drv-reset-link {
+	border: 0;
+	background: transparent;
+	color: #2563eb;
+	font-size: 11px;
+	font-weight: 600;
+	cursor: pointer;
+	padding: 2px 4px;
+	min-width: 40px;
+	text-align: center;
+}
+.drv-nav-hidden { visibility: hidden; }
+.drv-cal-pop {
+	position: fixed;
+	z-index: 1200;
+	width: 288px;
+	padding: 10px;
+	background: #fff;
+	border: 1px solid #dbeafe;
+	border-radius: 12px;
+	box-shadow: 0 12px 32px rgb(15 23 42 / 18%);
+}
+.drv-cal-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 8px;
+}
+.drv-cal-weekdays,
+.drv-cal-grid {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 4px;
+}
+.drv-cal-weekdays span {
+	text-align: center;
+	font-size: 10px;
+	font-weight: 700;
+	color: #64748b;
+	text-transform: uppercase;
+}
+.drv-cal-day {
+	border: 0;
+	background: transparent;
+	color: #1e293b;
+	font-size: 12px;
+	line-height: 1;
+	padding: 7px 0;
+	border-radius: 8px;
+	cursor: pointer;
+}
+.drv-cal-day:hover:not(:disabled) { background: #eff6ff; }
+.drv-cal-day.empty { visibility: hidden; cursor: default; }
+.drv-cal-day.selected { background: #2563eb; color: #fff; font-weight: 700; }
+.drv-cal-day.today:not(.selected) { box-shadow: inset 0 0 0 1px #2563eb; color: #1d4ed8; font-weight: 700; }
+.drv-cal-day.future,
+.drv-cal-day:disabled { color: #cbd5e1; cursor: default; }
+.drv-tl-chart { margin-top: 0.5rem; }
+.drv-tl-axis {
+	display: flex;
+	justify-content: space-between;
+	font-size: 10px;
+	color: #94a3b8;
+	margin-bottom: 4px;
+}
+.drv-tl-track {
+	position: relative;
+	height: 34px;
+	border: 1px solid #eef2ff;
+	border-radius: 9px;
+	background: repeating-linear-gradient(
+		to right,
+		#f8fbff 0,
+		#f8fbff calc(12.5% - 1px),
+		#e5e7eb calc(12.5% - 1px),
+		#e5e7eb 12.5%
+	);
+	margin-bottom: 0.6rem;
+}
+.drv-tl-seg {
+	position: absolute;
+	top: 8px;
+	height: 16px;
+	border-radius: 9px;
+	background: #10b981;
+}
+.drv-tl-seg.open {
+	background: repeating-linear-gradient(45deg, #a7f3d0 0 6px, #d1fae5 6px 12px);
+	border: 1px dashed #059669;
+}
+.drv-tl-dot {
+	position: absolute;
+	top: 50%;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	transform: translate(-50%, -50%);
+	border: 2px solid #fff;
+	box-shadow: 0 1px 3px rgb(0 0 0 / 22%);
+}
+.drv-tl-dot.in { background: #059669; }
+.drv-tl-dot.out { background: #dc2626; }
+.drv-session-list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.drv-session-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+.drv-sess-label {
+	font-size: 10px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: #64748b;
+	min-width: 64px;
+}
+.drv-pair-pill {
+	display: inline-block;
+	border: 1px solid #bfdbfe;
+	border-radius: 8px;
+	padding: 0.28rem 0.55rem;
+	background: #f8fbff;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+.drv-pair-in { color: #166534; border-color: #bbf7d0; background: #f0fdf4; }
+.drv-pair-out { color: #991b1b; border-color: #fecaca; background: #fef2f2; }
+.drv-pair-arrows {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	line-height: 0.95;
+	font-size: 10px;
+	font-weight: 700;
+	color: #3b82f6;
+	font-style: normal;
+}
+.drv-punch-table-wrap { margin-top: 1rem; overflow-x: auto; }
+.drv-punch-table {
+	border-collapse: collapse;
+	width: 100%;
+	font-size: 12px;
+}
+.drv-punch-table th,
+.drv-punch-table td {
+	border: 1px solid #eef2ff;
+	padding: 6px 8px;
+	text-align: left;
+	white-space: nowrap;
+}
+.drv-punch-table thead th {
+	background: #f8fbff;
+	color: #475569;
+	font-weight: 600;
+}
+.dsd-today-panel { max-width: 980px; }
+
 .drv {
 	box-sizing: border-box;
 	height: 100%;

@@ -7,7 +7,7 @@ year: profile, leave balances, attendance KPIs and a day-by-day event map for
 the twelve month calendar.
 """
 
-from datetime import time
+from datetime import datetime, time
 
 import frappe
 from frappe import _
@@ -133,6 +133,140 @@ def _today_summary(employee: str) -> dict:
 		"punch_list": [
 			{"time": str(log.time)[11:16], "type": (log.log_type or "").upper()} for log in logs
 		],
+	}
+
+
+@frappe.whitelist()
+def get_employee_day_timeline(employee: str, date: str | None = None) -> dict:
+	"""Detailed punch timeline for one employee on one day (Today's Overview tab).
+
+	Returns the day summary plus every IN/OUT punch and the paired
+	IN -> OUT sessions (an unmatched IN stays open / pending checkout), so the
+	tab can render a clear check-in to check-out timeline for any past date.
+	"""
+	_check_employee_access(employee)
+	day = getdate(date or nowdate())
+	if day > getdate(nowdate()):
+		frappe.throw(_("Date cannot be in the future"))
+	day_str = str(day)
+
+	attendance = frappe.db.get_value(
+		"Attendance",
+		{"employee": employee, "attendance_date": day_str, "docstatus": 1},
+		[
+			"status",
+			"in_time",
+			"out_time",
+			"working_hours",
+			"late_entry",
+			"early_exit",
+			"leave_type",
+			"shift",
+		],
+		as_dict=True,
+	) or frappe._dict()
+
+	logs = frappe.get_list(
+		"Employee Checkin",
+		filters={
+			"employee": employee,
+			"time": ["between", [f"{day_str} 00:00:00", f"{day_str} 23:59:59"]],
+		},
+		fields=["time", "log_type"],
+		order_by="time asc",
+		limit_page_length=0,
+	)
+
+	# Pair IN -> OUT punches in order; a trailing IN without OUT is open.
+	sessions = []
+	punches = []
+	open_in = None
+	worked_mins = out_mins = 0
+	last_out_moment = None
+	for log in logs:
+		kind = (log.log_type or "").lower()
+		ts = str(log.time)
+		punches.append({"time": ts[11:16], "type": kind.upper(), "full_time": ts})
+		try:
+			moment = datetime.fromisoformat(ts)
+		except ValueError:
+			continue
+		if kind == "in":
+			if last_out_moment is not None:
+				out_mins += max(0, int((moment - last_out_moment).total_seconds() // 60))
+				last_out_moment = None
+			open_in = (ts, moment)
+		elif kind == "out":
+			if open_in is not None:
+				duration = max(0, int((moment - open_in[1]).total_seconds() // 60))
+				worked_mins += duration
+				sessions.append(
+					{
+						"in_time": open_in[0],
+						"out_time": ts,
+						"worked_mins": duration,
+						"pending": False,
+					}
+				)
+				open_in = None
+			last_out_moment = moment
+	if open_in is not None:
+		sessions.append(
+			{"in_time": open_in[0], "out_time": None, "worked_mins": 0, "pending": True}
+		)
+
+	first_in = sessions[0]["in_time"] if sessions else None
+	if not first_in:
+		first_in = next(
+			(str(log.time) for log in logs if (log.log_type or "").lower() == "in"), None
+		)
+	last_out = next(
+		(str(log.time) for log in reversed(logs) if (log.log_type or "").lower() == "out"),
+		None,
+	)
+	if not first_in:
+		last_out = None
+
+	status = attendance.get("status")
+	if not status:
+		leave = frappe.db.exists(
+			"Leave Application",
+			{
+				"employee": employee,
+				"docstatus": 1,
+				"status": "Approved",
+				"from_date": ["<=", day_str],
+				"to_date": [">=", day_str],
+			},
+		)
+		status = "On Leave" if leave else ("Present" if first_in else None)
+
+	shift_name = attendance.get("shift") or frappe.db.get_value(
+		"Employee", employee, "default_shift"
+	)
+	shift = {"name": shift_name, "start": None, "end": None}
+	if shift_name and frappe.db.exists("Shift Type", shift_name):
+		shift_doc = frappe.get_cached_doc("Shift Type", shift_name)
+		shift["start"] = str(shift_doc.start_time)[:5] if shift_doc.start_time else None
+		shift["end"] = str(shift_doc.end_time)[:5] if shift_doc.end_time else None
+
+	return {
+		"date": day_str,
+		"status": status,
+		"leave_type": attendance.get("leave_type"),
+		"in_time": _format_seconds(_as_seconds(first_in[11:19]) if first_in else None),
+		"out_time": _format_seconds(_as_seconds(last_out[11:19]) if last_out else None),
+		"hours": flt(attendance.get("working_hours"))
+		or round(worked_mins / 60, 2),
+		"worked_mins": worked_mins,
+		"out_mins": out_mins,
+		"sessions": len(sessions),
+		"punches": len(logs),
+		"late": bool(cint(attendance.get("late_entry"))),
+		"early": bool(cint(attendance.get("early_exit"))),
+		"shift": shift,
+		"punches_list": punches,
+		"sessions_list": sessions,
 	}
 
 
