@@ -414,7 +414,6 @@ onUnmounted(() => {
 
 </script>
 
-<style src="../dashboard-ui.css"></style>
 <style scoped>
 .dd {
 	box-sizing: border-box;
