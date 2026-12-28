@@ -220,6 +220,22 @@
 
 			</template>
 
+			<template v-else>
+				<section class="dd-panel dd-year-chart">
+					<div class="dd-panel-head">
+						<h3>Monthly Trend · {{ data.month.year }}</h3>
+						<span>average worked hours per day</span>
+					</div>
+					<div class="dd-year-bars">
+						<div v-for="pt in yearTrend" :key="pt.label" class="dd-year-col" :title="pt.title">
+							<b class="dd-year-val">{{ pt.worked_mins ? workedLabel(pt.worked_mins) : "" }}</b>
+							<div class="dd-year-track"><i :style="{ height: pt.pct + '%' }"></i></div>
+							<span>{{ pt.label }}</span>
+						</div>
+					</div>
+				</section>
+			</template>
+
 		</template>
 	</div>
 </template>

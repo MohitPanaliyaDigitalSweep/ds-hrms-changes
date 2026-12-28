@@ -10,12 +10,8 @@
 						<button id="dd-date-btn" ref="dateBtn" class="dsd-btn ae-date-btn" title="Pick date" @click.stop="toggleDateCalendar">
 							◫ {{ formatDate(selectedDate) }}
 						</button>
-						<div
-							v-if="dateCalOpen"
-							class="ae-cal-pop"
-							:style="{ top: dateCalPos.top + 'px', left: dateCalPos.left + 'px' }"
-							@click.stop
-						>
+						<div v-if="dateCalOpen" class="ae-cal-overlay" @click.self="closeDateCalendar">
+							<div class="ae-cal-pop" role="dialog" aria-label="Pick date" @click.stop>
 							<div class="ae-cal-head">
 								<button class="dsd-btn dsd-btn-ghost" title="Previous month" @click="stepCalMonth(-1)">‹</button>
 								<b>{{ calMonthLabel }}</b>
@@ -42,6 +38,7 @@
 								</button>
 							</div>
 							<button class="dsd-btn dsd-btn-ghost" style="width: 100%; margin-top: 6px" @click="pickDate(todayIso())">Today</button>
+							</div>
 						</div>
 					</div>
 					<button class="ae-plain-arrow" title="Next day" :disabled="selectedDate >= todayIso()" @click="shiftDay(1)">›</button>
@@ -290,6 +287,26 @@ onUnmounted(() => {
 	white-space: nowrap;
 }
 .ae-cal-wrap { position: relative; }
+.ae-cal-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 1400;
+	background: rgb(15 23 42 / 45%);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+}
+.ae-cal-pop {
+	position: relative;
+	width: 288px;
+	max-width: 100%;
+	padding: 14px;
+	background: #fff;
+	border: 1px solid #dbeafe;
+	border-radius: 14px;
+	box-shadow: 0 24px 64px rgb(15 23 42 / 35%);
+}
 .ae-cal-head {
 	display: flex;
 	align-items: center;
