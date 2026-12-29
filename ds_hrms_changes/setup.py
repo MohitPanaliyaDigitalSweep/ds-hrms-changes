@@ -859,6 +859,28 @@ def redirect_employee_desk_home():
 		raise HTTPException(response=Response(status=302, headers={"Location": target}))
 
 
+def _restrict_apps_screen(bootinfo):
+	"""Employees/managers only ever see the HRMS app.
+
+	ERPNext (and Framework) still declare apps-screen entries with
+	on_apps_screen=True even when every module of theirs is blocked for
+	the user, so the desktop tile shows up alongside HRMS. Mirror the
+	has_permission=False shape get_app_data uses for inaccessible apps:
+	entry kept for labelling, but off the apps screen with no dock/routes.
+	"""
+	if not employee_landing_path():
+		return
+	for app in (bootinfo.get("app_data") or []):
+		if app.get("app_name") in ("hrms", "ds_hrms_changes"):
+			continue
+		app["on_apps_screen"] = False
+		app["dock"] = []
+		app["app_route"] = ""
+		app["desk_route"] = ""
+	dock = bootinfo.get("dock") or {}
+	bootinfo["dock"] = {name: entries for name, entries in dock.items() if name == "hrms"}
+
+
 def _restrict_reports_for_employees():
 	"""Employees get no stock reports: drop their roles from every Report.
 

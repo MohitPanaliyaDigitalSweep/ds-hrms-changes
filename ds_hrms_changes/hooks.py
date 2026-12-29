@@ -334,6 +334,9 @@ role_home_page = {
 # Employees/managers landing on bare /desk go straight to Employee Analytics.
 before_request = ["ds_hrms_changes.setup.redirect_employee_desk_home"]
 
+# Employees/managers only ever see the HRMS app on the apps screen/dock.
+extend_bootinfo = ["ds_hrms_changes.setup._restrict_apps_screen"]
+
 # Short method names used by the ESP32 firmware (v4.1).
 override_whitelisted_methods = {
 	"biometric_heartbeat": "ds_hrms_changes.api.biometric.biometric_heartbeat",
