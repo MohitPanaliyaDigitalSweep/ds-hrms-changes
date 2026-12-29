@@ -39,25 +39,14 @@ def _require_hr() -> None:
 
 
 def _require_dashboard_access() -> None:
-	"""HR/admin, or a manager (rows stay scoped to their tree by the
-	permission query conditions on every list inside these APIs)."""
+	"""Gate for manual-request ACTIONS only (update_request_status, also
+	used by the desk form): HR/admin, or a manager acting on their tree
+	(the employee-level check happens in update_request_status itself).
+	Dashboard viewing endpoints below are HR-only."""
 	roles = set(frappe.get_roles())
 	if roles & {"HR Manager", "HR User", "System Manager", "Employee Manager"}:
 		return
 	frappe.throw(_("You do not have access to this dashboard"), frappe.PermissionError)
-
-
-def _require_employee_access(employee: str) -> None:
-	"""HR/admin anywhere; managers only within their reports_to tree."""
-	from ds_hrms_changes.permissions import allowed_employees
-
-	roles = set(frappe.get_roles())
-	if roles & {"HR Manager", "HR User", "System Manager"}:
-		return
-	allowed = allowed_employees()
-	if allowed is None or employee in allowed:
-		return
-	frappe.throw(_("You do not have access to this employee"), frappe.PermissionError)
 
 
 def _active_employees() -> list[dict]:
@@ -296,7 +285,7 @@ def _pending_requests() -> list[dict]:
 @frappe.whitelist()
 def get_daily_dashboard(date: str | None = None) -> dict:
 	"""A single date's attendance picture across all active employees."""
-	_require_dashboard_access()
+	_require_hr()
 	date = str(getdate(date or nowdate()))
 
 	employees = _active_employees()
@@ -495,7 +484,7 @@ def get_all_employees_dashboard(
 	date: str | None = None, sheet_month_offset: int | str = 0
 ) -> dict:
 	"""All active employees with the selected date's state and leave balances."""
-	_require_dashboard_access()
+	_require_hr()
 	date = str(getdate(date or nowdate()))
 	if getdate(date) > getdate(nowdate()):
 		frappe.throw(_("Date cannot be in the future"))
@@ -831,9 +820,9 @@ def get_employee_time_tracking(
 	month_offset: int | str = 0,
 ) -> dict:
 	"""Individual employee view: daily summary, weekly timesheet and monthly calendar."""
+	_require_hr()
 	if not frappe.db.exists("Employee", employee):
 		frappe.throw(_("Employee not found"))
-	_require_employee_access(employee)
 	date = str(getdate(date or nowdate()))
 	d = getdate(date)
 	week_start = d - timedelta(days=d.weekday()) + timedelta(weeks=frappe.utils.cint(week_offset))

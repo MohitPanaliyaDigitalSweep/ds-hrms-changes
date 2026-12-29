@@ -950,14 +950,17 @@ def ensure_access_control():
 	for role in (*EMPLOYEE_ROLES, MANAGER_ROLE):
 		if frappe.db.exists("Role", role):
 			frappe.db.set_value("Role", role, "home_page", DRONE_HOME)
-	# Managers also open the team dashboards; their APIs only return rows
-	# for allowed (descendant) employees.
+	# All Employees Dashboard + Employee Track Record are HR/admin tools
+	# only (managers still action descendant requests from desk forms).
 	for page_name in ("daily-attendance-dashboard", "all-employees-dashboard"):
 		if frappe.db.exists("Page", page_name):
 			page = frappe.get_doc("Page", page_name)
-			existing = {row.role for row in (page.get("roles") or [])}
-			if MANAGER_ROLE not in existing and frappe.db.exists("Role", MANAGER_ROLE):
-				page.append("roles", {"role": MANAGER_ROLE})
+			kept = [
+				row for row in (page.get("roles") or [])
+				if row.role not in (*EMPLOYEE_ROLES, MANAGER_ROLE)
+			]
+			if len(kept) != len(page.get("roles") or []):
+				page.roles = kept
 				page.save(ignore_permissions=True)
 
 	# Organization Chart: every user may open it (directory fields only,
