@@ -851,7 +851,13 @@ def redirect_employee_desk_home():
 		return
 	target = employee_landing_path()
 	if target:
-		frappe.redirect(target)
+		# frappe.Redirect raised here (init_request) would land in the generic
+		# exception handler as a bodiless 301 error page; Werkzeug's Redirect
+		# is an HTTPException and renders a proper Location response.
+		from werkzeug.exceptions import HTTPException
+		from werkzeug.wrappers import Response
+
+		raise HTTPException(response=Response(status=302, headers={"Location": target}))
 
 
 def _restrict_reports_for_employees():
