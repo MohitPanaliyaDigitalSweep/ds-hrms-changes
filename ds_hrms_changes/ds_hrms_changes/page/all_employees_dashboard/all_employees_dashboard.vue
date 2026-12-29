@@ -534,7 +534,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import EmployeeTrackRecord from "./EmployeeTrackRecord.vue";
 
 const API = "ds_hrms_changes.api.employee_dashboards";
@@ -834,6 +834,22 @@ const hoverSheetDay = computed(() => {
 	const parts = hoverSheetDate.value.split("-").map(Number);
 	if (parts.length !== 3 || parts.some((n) => isNaN(n))) return null;
 	return parts[2];
+});
+function sheetDefaultDate() {
+	const cells = attendanceSheet.value?.rows?.[0]?.cells || [];
+	const dates = cells.map((c) => c.date).filter(Boolean);
+	if (!dates.length) return "";
+	if (dates.includes(selectedDate.value)) return selectedDate.value;
+	const today = todayIso();
+	if (dates.includes(today)) return today;
+	return dates[0];
+}
+// Highlight the selected day by default: follows the dashboard date and
+// resets sensibly when the sheet month changes. Clicking a column/cell
+// still moves/toggles it (and Esc clears) until the next load.
+watch([selectedDate, attendanceSheet], () => {
+	const d = sheetDefaultDate();
+	if (d) selectedSheetDate.value = d;
 });
 function sheetDateForDay(day) {
 	const cells = attendanceSheet.value?.rows?.[0]?.cells || [];
