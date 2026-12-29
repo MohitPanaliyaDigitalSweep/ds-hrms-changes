@@ -960,16 +960,44 @@ def ensure_access_control():
 				page.append("roles", {"role": MANAGER_ROLE})
 				page.save(ignore_permissions=True)
 
-	# The company org chart is an HR/manager view, not an employee one.
+	# Organization Chart: every user may open it (directory fields only,
+	# company-scoped for non-HR by the chart's own check_access), and the
+	# reports_to link must ignore user permissions so a user's manager
+	# never renders as non-existent under own-only Employee permissions.
+	if frappe.db.exists("DocType", "Property Setter"):
+		setter = frappe.db.get_value(
+			"Property Setter",
+			{"doc_type": "Employee", "field_name": "reports_to", "property": "ignore_user_permissions"},
+			["name", "value"],
+			as_dict=True,
+		)
+		if setter and str(setter.value) not in ("1", "True"):
+			frappe.db.set_value("Property Setter", setter.name, "value", "1")
+		elif not setter:
+			frappe.get_doc(
+				{
+					"doctype": "Property Setter",
+					"doctype_or_field": "DocField",
+					"doc_type": "Employee",
+					"field_name": "reports_to",
+					"property": "ignore_user_permissions",
+					"property_type": "Check",
+					"value": "1",
+				}
+			).insert(ignore_permissions=True)
 	if frappe.db.exists("Page", "organizational-chart"):
 		page = frappe.get_doc("Page", "organizational-chart")
-		kept = [
-			row for row in (page.get("roles") or [])
-			if row.role not in (*EMPLOYEE_ROLES, MANAGER_ROLE)
-		]
-		if len(kept) != len(page.get("roles") or []):
-			page.roles = kept
+		existing = {row.role for row in (page.get("roles") or [])}
+		changed = False
+		for role in (*EMPLOYEE_ROLES, MANAGER_ROLE):
+			if role not in existing and frappe.db.exists("Role", role):
+				page.append("roles", {"role": role})
+				changed = True
+		if changed:
 			page.save(ignore_permissions=True)
+	if frappe.get_meta("HR Settings").has_field("show_org_chart_to_all_employees"):
+		if not cint(frappe.db.get_single_value("HR Settings", "show_org_chart_to_all_employees")):
+			frappe.db.set_single_value("HR Settings", "show_org_chart_to_all_employees", 1)
 
 	if frappe.db.exists("Page", "employee-analytics"):
 		page = frappe.get_doc("Page", "employee-analytics")
