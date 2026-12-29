@@ -298,6 +298,7 @@ required_apps = ["hrms"]
 # ds_hrms_changes.permissions: employees see their own records, managers also
 # see every descendant in the reports_to tree, HR and admins see everyone.
 permission_query_conditions = {
+	"User": "ds_hrms_changes.permissions.user_query",
 	"Employee": "ds_hrms_changes.permissions.employee_query",
 	"Employee Checkin": "ds_hrms_changes.permissions.checkin_query",
 	"Attendance": "ds_hrms_changes.permissions.attendance_query",
@@ -310,6 +311,7 @@ permission_query_conditions = {
 	"Employee Performance Record": "ds_hrms_changes.permissions.performance_record_query",
 }
 has_permission = {
+	"User": "ds_hrms_changes.permissions.user_has_permission",
 	"Employee": "ds_hrms_changes.permissions.employee_has_permission",
 	"Employee Checkin": "ds_hrms_changes.permissions._employee_doc_has_permission",
 	"Attendance": "ds_hrms_changes.permissions._employee_doc_has_permission",

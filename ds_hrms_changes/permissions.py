@@ -166,6 +166,37 @@ def performance_record_query(user=None):
 
 # --- Per-document checks ---
 
+def user_query(user=None):
+	"""Plain employees/managers only ever list their own User record.
+
+	Doctype-level read for User is granted to every desk user through
+	DocShare (your own user doc is shared to yourself on save), bypassing
+	controller has_permission hooks - so list/search visibility has to be
+	trimmed here at the query level. HR/admin keep the full list.
+	"""
+	user = user or frappe.session.user
+	if is_unrestricted(user):
+		return ""
+	return f"`tabUser`.name = {frappe.db.escape(user)}"
+
+
+def user_has_permission(doc, user=None, permission_type=None, ptype=None):
+	"""Employees/managers must not see the User list (or other users) at all.
+
+	Stock Frappe's User has_permission hook returns True for every desk user
+	(only shielding the Administrator record itself), which makes the full
+	user list searchable/listable by plain employees despite them holding
+	no User DocPerm. Deny here for non-HR/non-admin users - except their own
+	record, which My Settings/profile pages need. HR/Admin keep stock
+	behaviour (their own hooks still run after this one).
+	"""
+	user = user or frappe.session.user
+	if is_unrestricted(user):
+		return True
+	name = doc.get("name") if doc else None
+	return bool(name and name == user)
+
+
 def employee_has_permission(doc, user=None, permission_type=None):
 	if not doc.get("name"):
 		return True
