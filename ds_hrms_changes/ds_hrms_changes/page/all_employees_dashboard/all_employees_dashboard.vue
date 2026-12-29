@@ -1412,20 +1412,26 @@ onUnmounted(() => {
 	text-overflow: ellipsis;
 }
 .ae-tl-track {
+	--tl-cell: #f8fbff;
+	--tl-grid: #e5e7eb;
 	position: relative;
 	flex: none;
 	width: 100%;
 	min-width: 0;
 	height: 32px;
-	border: 1px solid #eef2ff;
+	border: 1px solid var(--outline-gray-2, #e5e7eb);
 	border-radius: 7px;
 	background: repeating-linear-gradient(
 		to right,
-		#f8fbff 0,
-		#f8fbff calc(12.5% - 1px),
-		#e5e7eb calc(12.5% - 1px),
-		#e5e7eb 12.5%
+		var(--tl-cell) 0,
+		var(--tl-cell) calc(12.5% - 1px),
+		var(--tl-grid) calc(12.5% - 1px),
+		var(--tl-grid) 12.5%
 	);
+}
+[data-theme="dark"] .ae-tl-track {
+	--tl-cell: rgb(148 163 184 / 0.07);
+	--tl-grid: rgb(148 163 184 / 0.30);
 }
 .ae-tl-seg {
 	position: absolute;
@@ -1567,7 +1573,7 @@ onUnmounted(() => {
 .ae-tl-row-total {
 	flex: none;
 	min-width: 52px;
-	border: 1px solid #dbeafe;
+	border: 1px solid var(--outline-gray-2, #e5e7eb);
 	background: var(--surface-gray-2, #f8fbff);
 	border-radius: 8px;
 	padding: 3px 7px;
@@ -1606,7 +1612,7 @@ onUnmounted(() => {
 	align-items: center;
 	gap: 0.6rem;
 	padding: 0.5rem 0.25rem;
-	border-bottom: 1px solid #eef2ff;
+	border-bottom: 1px solid var(--outline-gray-2, #e5e7eb);
 	cursor: pointer;
 	font-size: 12px;
 }
@@ -1838,4 +1844,11 @@ onUnmounted(() => {
 [data-theme="dark"] .ae-cell-compoff { background: rgb(245 158 11 / 0.18); color: #fcd34d; }
 [data-theme="dark"] .ae-cell-absent { background: rgb(100 116 139 / 0.25); color: #94a3b8; }
 
+
+/* Dark mode: open-segment stripes + emerald timeline labels */
+[data-theme="dark"] .ae-tl-seg.open { background: repeating-linear-gradient(45deg, rgb(16 185 129 / 0.35) 0 6px, rgb(16 185 129 / 0.18) 6px 12px); border-color: #34d399; }
+[data-theme="dark"] .ae-lg-open { background: repeating-linear-gradient(45deg, rgb(16 185 129 / 0.35) 0 4px, rgb(16 185 129 / 0.18) 4px 8px); border-color: #34d399; }
+[data-theme="dark"] .ae-tl-seg-label { color: #ecfdf5; }
+[data-theme="dark"] .ae-tl-edge { color: #34d399; }
+[data-theme="dark"] .ae-tl-outside { color: #34d399; }
 </style>
