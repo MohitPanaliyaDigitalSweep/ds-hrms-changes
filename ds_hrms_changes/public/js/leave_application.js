@@ -16,6 +16,10 @@ setTimeout(() => {
 
 frappe.ui.form.on("Leave Application", {
 	refresh(frm) {
+		// Employees have no Leave Type read; serve the picker from our API.
+		frm.set_query("leave_type", () => ({
+			query: "ds_hrms_changes.api.leave_actions.get_leave_type_options",
+		}));
 		const is_hr =
 			frappe.user.has_role("HR Manager") ||
 			frappe.user.has_role("HR User") ||

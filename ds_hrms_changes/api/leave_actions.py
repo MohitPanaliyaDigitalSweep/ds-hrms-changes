@@ -14,6 +14,31 @@ HR_ROLES = {"HR Manager", "HR User", "System Manager"}
 
 
 @frappe.whitelist()
+def get_leave_type_options(doctype=None, txt="", searchfield=None, start=0, page_length=20, filters=None):
+	"""Leave Type picker for the Leave Application form.
+
+	Employees no longer hold Leave Type read (the master list is not
+	employee-facing; balances show on their home dashboard), so the form's
+	link query is served by this method instead - gated on actually being
+	allowed to create a leave application.
+	"""
+	if not frappe.has_permission("Leave Application", "create"):
+		return []
+	from frappe.utils import cint
+
+	filters = {"name": ["like", f"%{txt}%"]} if txt else {}
+	rows = frappe.get_all(
+		"Leave Type",
+		filters=filters,
+		fields=["name"],
+		order_by="name asc",
+		limit_start=cint(start),
+		limit_page_length=cint(page_length) or 20,
+	)
+	return [[row.name, row.name] for row in rows]
+
+
+@frappe.whitelist()
 def set_leave_status(name: str, action: str) -> dict:
 	"""Approve or reject a pending Leave Application."""
 	if action not in ("approve", "reject"):

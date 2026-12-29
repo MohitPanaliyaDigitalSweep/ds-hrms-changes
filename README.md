@@ -157,7 +157,10 @@ excludes that person everywhere.
 
 Enforced via `permission_query_conditions` and `has_permission` for
 Employee, Employee Checkin, Attendance, Leave Application, Salary Slip,
-Overtime Request, and Manual Attendance CheckIn Request. Employees only
+Overtime Request, and Manual Attendance CheckIn Request. Roster/shift
+masters, Salary Component, Appraisal Cycle, Leave Type and Leave
+Allocation are deliberately not employee-facing (balances show on the
+home dashboard; the leave form picks a type via a small API). Employees only
 see their own manual-attendance/overtime requests even when HR created the
 record — controllers key on the request's `employee`, not the owner.
 Managers get the `Manager` role synced by `setup.sync_manager_role_for_employee`;

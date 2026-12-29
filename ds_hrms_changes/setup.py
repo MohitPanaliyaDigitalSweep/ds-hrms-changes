@@ -237,26 +237,25 @@ EMPLOYEE_DOC_PERMS = {
 	"Employee Checkin": {"read": 1},
 	"Attendance": {"read": 1},
 	"Leave Application": {"read": 1, "write": 1, "create": 1},
-	"Leave Allocation": {"read": 1},
 	"Salary Slip": {"read": 1, "print": 1},
 	"Manual Attendance CheckIn Request": {"read": 1, "write": 1, "create": 1},
 	"Overtime Request": {"read": 1, "write": 1},
 	"Goal": {"read": 1, "write": 1, "create": 1},
 	"KRA": {"read": 1, "write": 1, "create": 1},
 	"File": {"read": 1, "write": 1, "create": 1},
-	# Read-only masters the allowed forms link to.
-	"Leave Type": {"read": 1},
+	# Read-only masters the allowed forms link to. Deliberately NOT here:
+	# Shift Type / roster (Shift Schedule, Shift Assignment), Leave Type,
+	# Leave Allocation, Salary Component and Appraisal Cycle - employees
+	# never manage these (leave balance is shown on their home dashboard;
+	# the leave form picks a type via api.leave_actions instead).
 	"Holiday List": {"read": 1},
 	"Company": {"read": 1},
 	"Department": {"read": 1},
 	"Designation": {"read": 1},
 	"Branch": {"read": 1},
-	"Shift Type": {"read": 1},
 	"Employment Type": {"read": 1},
 	"Gender": {"read": 1},
-	"Salary Component": {"read": 1},
 	"Employee Document Type": {"read": 1},
-	"Appraisal Cycle": {"read": 1},
 }
 # Managers (second user type): everything an employee can do, plus checking
 # descendants' records and approving their leave, manual-attendance and
