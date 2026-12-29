@@ -471,7 +471,9 @@ def get_daily_dashboard(date: str | None = None) -> dict:
 
 def _leave_summary(employee: str, date: str) -> dict:
 	try:
-		allocation = get_leave_details(employee, getdate(date)).get("leave_allocation", {})
+		from ds_hrms_changes.api.employee_drone_view import get_leave_allocation
+
+		allocation = get_leave_allocation(employee, getdate(date))
 	except Exception:
 		allocation = {}
 	total = sum(frappe.utils.flt(data.get("remaining_leaves")) for data in allocation.values())

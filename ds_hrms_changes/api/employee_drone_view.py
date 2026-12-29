@@ -22,6 +22,43 @@ from hrms.utils.holiday_list import get_holiday_dates_between_range
 
 EVENT_STATUS = ("Present", "Work From Home", "Half Day", "On Leave", "Absent")
 
+
+def get_leave_allocation(employee: str, date) -> dict:
+	"""Allocation dict like get_leave_details()["leave_allocation"].
+
+	Employees/managers no longer hold Leave Type / Leave Allocation read
+	(the masters are not employee-facing and balances show on the home
+	dashboard), and stock get_leave_details() tails into a Leave Type
+	get_list that would now fail for them. This replicates its allocation
+	math over the QB-based record helpers, which need no master reads.
+	"""
+	from hrms.hr.doctype.leave_application.leave_application import (
+		get_leave_allocation_records,
+		get_leave_balance_on,
+		get_leaves_for_period,
+	)
+
+	date = getdate(date)
+	records = get_leave_allocation_records(employee, date)
+	precision = cint(frappe.db.get_single_value("System Settings", "float_precision")) or 2
+	result = {}
+	for leave_type, allocation in (records or {}).items():
+		allocation = allocation or frappe._dict()
+		remaining = get_leave_balance_on(
+			employee,
+			leave_type,
+			date,
+			to_date=allocation.to_date,
+			consider_all_leaves_in_the_allocation_period=True,
+		)
+		taken = get_leaves_for_period(employee, leave_type, allocation.from_date, allocation.to_date) * -1
+		result[leave_type] = {
+			"total_leaves": flt(allocation.total_leaves_allocated, precision),
+			"leaves_taken": flt(taken, precision),
+			"remaining_leaves": flt(remaining, precision),
+		}
+	return result
+
 # These identities hold Employee records on the site but must never be treated
 # as employees in any dashboard, count or picker.
 EXCLUDED_EMPLOYEE_NAMES = {"Developer", "Girish Rameshbhai Lakhani", "Administrator"}
@@ -571,7 +608,7 @@ def get_drone_view(
 	try:
 		# Leave balance is a running figure as of today: the calendar's
 		# month/year filter must not change it.
-		allocation = get_leave_details(employee, today).get("leave_allocation", {})
+		allocation = get_leave_allocation(employee, today)
 	except Exception:
 		allocation = {}
 	leaves_balance = [
