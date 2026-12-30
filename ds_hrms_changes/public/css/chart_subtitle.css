@@ -1,10 +1,20 @@
 /* Hide the "Last synced …" subtitle on this app's workspace charts.
-   The stamp is also cleared server-side (api/chart_patch.py); this rule
-   covers already-cached chart docs in the browser. Stock charts keep
-   their caption. */
+   The stamp is also cleared server-side (api/chart_patch.py); these rules
+   cover already-cached chart docs/blocks in the browser. Stock charts
+   keep their caption. The Salary Slips by Month block is retired, so
+   any cached copy renders nothing at all. */
 .widget[data-widget-name="Attendance by Month"] .widget-subtitle,
 .widget[data-widget-name="Attendance by Status"] .widget-subtitle,
 .widget[data-widget-name="Goals by Status"] .widget-subtitle,
-.widget[data-widget-name="Leave Applications by Month"] .widget-subtitle {
+.widget[data-widget-name="Leave Applications by Month"] .widget-subtitle,
+[chart_name="Attendance by Month"] .widget-subtitle,
+[chart_name="Attendance by Status"] .widget-subtitle,
+[chart_name="Goals by Status"] .widget-subtitle,
+[chart_name="Leave Applications by Month"] .widget-subtitle {
+	display: none !important;
+}
+
+[chart_name="Salary Slips by Month"],
+.widget[data-widget-name="Salary Slips by Month"] {
 	display: none !important;
 }
