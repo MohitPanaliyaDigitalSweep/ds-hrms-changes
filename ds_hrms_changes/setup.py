@@ -951,7 +951,17 @@ EMPLOYEE_DASHBOARD_CHARTS = [
 	{"label": "Attendance by Status", "chart_type": "Group By", "document_type": "Attendance",
 	 "group_by_type": "Count", "group_by_based_on": "status",
 	 "filters_json": '[["Attendance", "docstatus", "=", 1]]', "module": "Shift and Attendance"},
+	{"label": "Attendance by Month", "chart_type": "Count", "document_type": "Attendance",
+	 "based_on": "attendance_date", "time_interval": "Monthly", "timespan": "Last Year",
+	 "filters_json": '[["Attendance", "docstatus", "=", 1]]', "module": "Shift and Attendance"},
 ]
+
+# Stock Report-type charts that error for employees (no report permission):
+# removed from the workspaces; Document-type replacements above cover them.
+EMPLOYEE_WORKSPACE_REMOVE_CHARTS = {
+	"Shift & Attendance": ["Attendance Count"],
+	"Performance": ["Appraisal Overview"],
+}
 
 # Workspace -> (number card labels, chart labels), attached first so the
 # employee-relevant widgets lead each dock item's home page.
@@ -959,7 +969,7 @@ EMPLOYEE_WORKSPACE_WIDGETS = {
 	"Leaves": (["Open Leave Applications", "Approved Leave Days"], []),
 	"Payroll": (["Salary Slips", "Total Net Salary"], ["Salary Slips by Month"]),
 	"Performance": (["Open Overtime Requests", "Justified Overtime Minutes"], ["Goals by Status"]),
-	"Shift & Attendance": (["Pending Manual Requests", "Check-ins This Month"], ["Attendance by Status"]),
+	"Shift & Attendance": (["Pending Manual Requests", "Check-ins This Month"], ["Attendance by Status", "Attendance by Month"]),
 }
 
 
@@ -1013,13 +1023,18 @@ def _ensure_employee_workspace_cards():
 			(card_labels, "number_cards", "number_card_name"),
 			(chart_labels, "charts", "chart_name"),
 		):
-			if not labels or not workspace.meta.has_field(fieldname):
+			if not workspace.meta.has_field(fieldname):
 				continue
+			remove = EMPLOYEE_WORKSPACE_REMOVE_CHARTS.get(workspace_name, []) if fieldname == "charts" else []
 			existing = [row.get(link_field) for row in (workspace.get(fieldname) or [])]
 			new_labels = [label for label in labels if label not in existing]
-			if not new_labels:
+			if not new_labels and not (remove and any(name in existing for name in remove)):
 				continue
-			rows = [{link_field: row.get(link_field), "label": row.get("label")} for row in (workspace.get(fieldname) or [])]
+			rows = [
+				{link_field: row.get(link_field), "label": row.get("label")}
+				for row in (workspace.get(fieldname) or [])
+				if row.get(link_field) not in remove
+			]
 			workspace.set(fieldname, [])
 			for label in new_labels:
 				workspace.append(fieldname, {link_field: label, "label": label})
