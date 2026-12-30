@@ -100,8 +100,7 @@ Extra guards:
   employee/manager sessions.
 - **Landing:** Role `home_page` + `role_home_page` hook + DRONE_HOME
   constant send Employee/ESS/Manager logins to Employee Analytics; a
-  `before_request` hook redirects bare `/desk`, `/desk/`, and
-  `/desk/home` there as well. (It raises a Werkzeug 302 `HTTPException`
+  `before_request` hook redirects bare `/desk`, `/desk/`, and `/desk/home` there for employees/managers, and redirects root `/` there for employees, managers, and HR (admins keep the desk home). (It raises a Werkzeug 302 `HTTPException`
   response — raising `frappe.Redirect` in `init_request` renders a
   bodiless 301 error page instead.)
 - **Administrator account:** kept enabled as a System User with its

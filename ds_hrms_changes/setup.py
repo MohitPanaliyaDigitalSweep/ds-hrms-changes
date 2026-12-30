@@ -842,13 +842,39 @@ def employee_landing_path(user=None):
 	return None
 
 
+def home_landing_path(user=None):
+	"""Root `/` landing: Employee Analytics for employee/manager/HR
+	system users. Admins (System Manager / named admins / Administrator)
+	keep the normal desk home; guests and website users are unaffected.
+	"""
+	user = user or frappe.session.user
+	if not user or user in ("Administrator", "Guest"):
+		return None
+	from ds_hrms_changes.permissions import ADMIN_USER_IDS
+
+	if user.lower() in ADMIN_USER_IDS:
+		return None
+	if frappe.get_cached_value("User", user, "user_type") != "System User":
+		return None
+	roles = set(frappe.get_roles(user))
+	if "System Manager" in roles:
+		return None
+	if roles & {"Employee", "Employee Self Service", "Employee Manager", "HR User", "HR Manager"}:
+		return DRONE_HOME
+	return None
+
+
 def redirect_employee_desk_home():
-	"""Employees landing on bare /desk go straight to Employee Analytics
-	instead of the generic desk home/workspace."""
+	"""Employees landing on bare /desk (and staff landing on `/`) go
+	straight to Employee Analytics instead of the generic desk home."""
 	request = getattr(frappe, "request", None)
-	if not request or getattr(request, "path", "") not in ("/desk", "/desk/", "/desk/home"):
+	path = getattr(request, "path", "") if request else ""
+	if path == "/":
+		target = home_landing_path()
+	elif path in ("/desk", "/desk/", "/desk/home"):
+		target = employee_landing_path()
+	else:
 		return
-	target = employee_landing_path()
 	if target:
 		# frappe.Redirect raised here (init_request) would land in the generic
 		# exception handler as a bodiless 301 error page; Werkzeug's Redirect
@@ -879,6 +905,129 @@ def _restrict_apps_screen(bootinfo):
 		app["desk_route"] = ""
 	dock = bootinfo.get("dock") or {}
 	bootinfo["dock"] = {name: entries for name, entries in dock.items() if name == "hrms"}
+
+
+# Employee-facing Number Cards / Dashboard Charts for the dock-item
+# workspaces (Leaves, Payroll, Performance, Shift & Attendance). Card and
+# chart queries run through frappe.get_list, so permission query
+# conditions scope them per user automatically (own rows for employees,
+# tree for managers, everyone for HR) - labels stay neutral for that reason.
+EMPLOYEE_NUMBER_CARDS = [
+	{"label": "Open Leave Applications", "document_type": "Leave Application", "function": "Count",
+	 "filters_json": '[["Leave Application", "docstatus", "=", 0], ["Leave Application", "status", "=", "Open"]]',
+	 "module": "Leaves", "color": "#2563eb"},
+	{"label": "Approved Leave Days", "document_type": "Leave Application", "function": "Sum",
+	 "aggregate_function_based_on": "total_leave_days",
+	 "filters_json": '[["Leave Application", "docstatus", "=", 1], ["Leave Application", "status", "=", "Approved"]]',
+	 "module": "Leaves", "color": "#10b981"},
+	{"label": "Salary Slips", "document_type": "Salary Slip", "function": "Count",
+	 "filters_json": '[["Salary Slip", "docstatus", "=", 1]]',
+	 "module": "Payroll", "color": "#7c3aed"},
+	{"label": "Total Net Salary", "document_type": "Salary Slip", "function": "Sum",
+	 "aggregate_function_based_on": "net_pay",
+	 "filters_json": '[["Salary Slip", "docstatus", "=", 1]]',
+	 "module": "Payroll", "color": "#059669"},
+	{"label": "Open Overtime Requests", "document_type": "Overtime Request", "function": "Count",
+	 "filters_json": '[["Overtime Request", "docstatus", "=", 0], ["Overtime Request", "hr_decision", "=", "Pending"]]',
+	 "module": "Performance", "color": "#f59e0b"},
+	{"label": "Justified Overtime Minutes", "document_type": "Overtime Request", "function": "Sum",
+	 "aggregate_function_based_on": "overtime_minutes",
+	 "filters_json": '[["Overtime Request", "docstatus", "=", 1], ["Overtime Request", "hr_decision", "=", "Justified"]]',
+	 "module": "Performance", "color": "#8b5cf6"},
+	{"label": "Pending Manual Requests", "document_type": "Manual Attendance CheckIn Request", "function": "Count",
+	 "filters_json": '[["Manual Attendance CheckIn Request", "docstatus", "=", 0], ["Manual Attendance CheckIn Request", "status", "=", "Pending"]]',
+	 "module": "Shift and Attendance", "color": "#b45309"},
+	{"label": "Check-ins This Month", "document_type": "Employee Checkin", "function": "Count",
+	 "filters_json": '[["Employee Checkin", "time", "Timespan", "this month"]]',
+	 "module": "Shift and Attendance", "color": "#0ea5e9"},
+]
+
+EMPLOYEE_DASHBOARD_CHARTS = [
+	{"label": "Salary Slips by Month", "chart_type": "Count", "document_type": "Salary Slip",
+	 "based_on": "posting_date", "time_interval": "Monthly", "timespan": "Last Year",
+	 "filters_json": '[["Salary Slip", "docstatus", "=", 1]]', "module": "Payroll"},
+	{"label": "Goals by Status", "chart_type": "Group By", "document_type": "Goal",
+	 "group_by_type": "Count", "group_by_based_on": "status", "module": "Performance"},
+	{"label": "Attendance by Status", "chart_type": "Group By", "document_type": "Attendance",
+	 "group_by_type": "Count", "group_by_based_on": "status",
+	 "filters_json": '[["Attendance", "docstatus", "=", 1]]', "module": "Shift and Attendance"},
+]
+
+# Workspace -> (number card labels, chart labels), attached first so the
+# employee-relevant widgets lead each dock item's home page.
+EMPLOYEE_WORKSPACE_WIDGETS = {
+	"Leaves": (["Open Leave Applications", "Approved Leave Days"], []),
+	"Payroll": (["Salary Slips", "Total Net Salary"], ["Salary Slips by Month"]),
+	"Performance": (["Open Overtime Requests", "Justified Overtime Minutes"], ["Goals by Status"]),
+	"Shift & Attendance": (["Pending Manual Requests", "Check-ins This Month"], ["Attendance by Status"]),
+}
+
+
+def _ensure_employee_workspace_cards():
+	"""Create the employee Number Cards/Charts and pin them to the top of
+	their dock-item workspaces, so every employee homepage shows related
+	data instead of blank/error widgets."""
+	if frappe.db.exists("DocType", "Number Card"):
+		for spec in EMPLOYEE_NUMBER_CARDS:
+			if not frappe.db.exists("Number Card", spec["label"]):
+				frappe.get_doc(
+					{
+						"doctype": "Number Card",
+						"label": spec["label"],
+						"type": "Document Type",
+						"document_type": spec["document_type"],
+						"function": spec["function"],
+						"aggregate_function_based_on": spec.get("aggregate_function_based_on") or "",
+						"filters_json": spec.get("filters_json") or "[]",
+						"module": spec["module"],
+						"is_public": 1,
+						"color": spec.get("color") or "",
+					}
+				).insert(ignore_permissions=True)
+	if frappe.db.exists("DocType", "Dashboard Chart"):
+		for spec in EMPLOYEE_DASHBOARD_CHARTS:
+			if not frappe.db.exists("Dashboard Chart", spec["label"]):
+				values = {
+					"doctype": "Dashboard Chart",
+					"chart_name": spec["label"],
+					"label": spec["label"],
+					"chart_type": spec["chart_type"],
+					"document_type": spec["document_type"],
+					"module": spec["module"],
+					"is_public": 1,
+				}
+				for key in ("based_on", "group_by_type", "group_by_based_on", "time_interval", "timespan"):
+					if spec.get(key):
+						values[key] = spec[key]
+				values["filters_json"] = spec.get("filters_json") or "[]"
+				frappe.get_doc(values).insert(ignore_permissions=True)
+
+	if not frappe.db.exists("DocType", "Workspace"):
+		return
+	for workspace_name, (card_labels, chart_labels) in EMPLOYEE_WORKSPACE_WIDGETS.items():
+		if not frappe.db.exists("Workspace", workspace_name):
+			continue
+		workspace = frappe.get_doc("Workspace", workspace_name)
+		changed = False
+		for labels, fieldname, link_field in (
+			(card_labels, "number_cards", "number_card_name"),
+			(chart_labels, "charts", "chart_name"),
+		):
+			if not labels or not workspace.meta.has_field(fieldname):
+				continue
+			existing = [row.get(link_field) for row in (workspace.get(fieldname) or [])]
+			new_labels = [label for label in labels if label not in existing]
+			if not new_labels:
+				continue
+			rows = [{link_field: row.get(link_field), "label": row.get("label")} for row in (workspace.get(fieldname) or [])]
+			workspace.set(fieldname, [])
+			for label in new_labels:
+				workspace.append(fieldname, {link_field: label, "label": label})
+			for row in rows:
+				workspace.append(fieldname, row)
+			changed = True
+		if changed:
+			workspace.save(ignore_permissions=True)
 
 
 def _restrict_reports_for_employees():
@@ -1012,6 +1161,8 @@ def ensure_access_control():
 				changed = True
 		if changed:
 			page.save(ignore_permissions=True)
+
+	_ensure_employee_workspace_cards()
 
 	# Keep the manager role/profile in sync with the reports_to tree.
 	_ensure_manager_role_profile()
