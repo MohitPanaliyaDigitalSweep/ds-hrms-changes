@@ -1078,10 +1078,17 @@ def _ensure_employee_workspace_cards():
 	if frappe.db.exists("DocType", "Dashboard Chart"):
 		for spec in EMPLOYEE_DASHBOARD_CHARTS:
 			if frappe.db.exists("Dashboard Chart", spec["label"]):
-				# Count/group charts are never amounts: clear any currency.
+				# Count/group charts are never amounts: clear any currency
+				# (and any stale sync stamp; the API wrapper keeps it clear).
 				doc = frappe.get_doc("Dashboard Chart", spec["label"])
+				changed = False
 				if doc.get("currency"):
 					doc.currency = ""
+					changed = True
+				if doc.get("last_synced_on"):
+					doc.last_synced_on = None
+					changed = True
+				if changed:
 					doc.save(ignore_permissions=True)
 				continue
 			if not frappe.db.exists("Dashboard Chart", spec["label"]):

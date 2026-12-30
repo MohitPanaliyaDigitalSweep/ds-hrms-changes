@@ -343,6 +343,8 @@ extend_bootinfo = ["ds_hrms_changes.setup._restrict_apps_screen"]
 
 # Short method names used by the ESP32 firmware (v4.1).
 override_whitelisted_methods = {
+	# Our workspace charts never show the "Last synced …" caption (see api/chart_patch.py).
+	"frappe.desk.doctype.dashboard_chart.dashboard_chart.get": "ds_hrms_changes.api.chart_patch.get_chart",
 	"biometric_heartbeat": "ds_hrms_changes.api.biometric.biometric_heartbeat",
 	"biometric_get_command": "ds_hrms_changes.api.biometric.biometric_get_command",
 	"biometric_get_device_status": "ds_hrms_changes.api.biometric.biometric_get_device_status",
