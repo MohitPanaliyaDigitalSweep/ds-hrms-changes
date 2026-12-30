@@ -41,7 +41,7 @@ All dashboard pages are Frappe UI islands, styled by the shared
 | --- | --- | --- | --- |
 | All Employees Dashboard | `/desk/all-employees-dashboard` | All Employees Dashboard | HR User, HR Manager, System Manager |
 | Employee Track Record | `/desk/daily-attendance-dashboard` | Employee Track Record | HR User, HR Manager, System Manager |
-| Employee Analytics | `/desk/performance/employee-analytics` | Employee Analytics | HR User, HR Manager, Employee |
+| Employee Analytics | `/desk/performance/employee-analytics` | Employee Analytics | HR User, HR Manager, Employee, Employee Self Service, Employee Manager |
 | Biometric Sync | `/desk/biometric-sync` | Biometric Sync | System Manager |
 
 ### All Employees Dashboard
@@ -60,7 +60,9 @@ and is carried in `?date=`:
   Employees-by-designation donut (clicking a legend row filters
   Employee Level Analytics), and the **Monthly Attendance Sheet**
   (selected-date month; Present green, Leave red, Comp Off yellow,
-  Half Day blue; rows are Excel-style selectable with keyboard navigation).
+  Half Day blue; the selected day is highlighted by default and follows
+  the header date; rows/dates are Excel-style selectable with a soft
+  row+column crosshair and keyboard navigation).
 - **Employee Level Analytics** — long search bar + department dropdown,
   profile cards only (photo, first+last name, department, first
   check-in/last checkout, Worked/Sessions/Out time). Clicking a card opens
@@ -87,7 +89,9 @@ Per-employee analytics by year/month (calendar picker in the header):
 
 - **Analytics Overview**: KPI groups (Attendance / Timing / Hours /
   Manual Requests & Overtime) with tinted icon chips, Quick Links
-  (incl. Employee Check-Ins), 12 uniform month calendars with all counts
+  (Employee Check-Ins, Leave Applications, Salary Slips, Overtime
+  Requests, Attendance, Goals, KRA, plus the Request Manual Attendance
+  action), 12 uniform month calendars with all counts
   always shown, leave-balance utilisation gauge, Attendance Overview and
   Monthly Overview charts.
 - **Today's Overview**: tab-local date filter (independent of the
@@ -163,9 +167,11 @@ Allocation are deliberately not employee-facing (balances show on the
 home dashboard; the leave form picks a type via a small API). Employees only
 see their own manual-attendance/overtime requests even when HR created the
 record — controllers key on the request's `employee`, not the owner.
-Managers get the `Manager` role synced by `setup.sync_manager_role_for_employee`;
-required employee documents (incl. Offer Letter) are enforced on HR saves
-by `overrides.employee_hooks.validate_employee_documents`.
+Managers get the `Employee Manager` role via the `DS Employee Manager`
+Role Profile, synced by `setup.sync_manager_role_for_employee`; required
+employee documents (incl. Offer Letter) are seeded as required types and
+enforced on HR saves only when the HR Settings switch below is on
+(`overrides.employee_hooks.validate_employee_documents`).
 
 Self-service check-in creation is **disabled for users** — punches come
 from the biometric device only. Employee/Manager roles cannot create
@@ -216,8 +222,10 @@ The small HRMS UI changes are shipped in this app, not as edits to a fork
 of HRMS:
 
 - `ds_hrms_changes/overrides/hrms_frontend/src/components/CheckInPanel.vue`
-  — live "time today" timer on the home page. Starts on check-in, stops on
-  check-out, restarts on a new check-in, and totals the day's sessions.
+  — display-only punch summary on the home page (last punch + elapsed
+  time today). The check-in/check-out action and its modal were removed:
+  nobody checks in from the app (the HR Settings mobile check-in switch
+  is also forced off in `setup._restrict_web_checkin_out`).
 - `BottomTabs.vue`, `views/Home.vue`, `views/attendance/Dashboard.vue`,
   `views/expense_claim/Dashboard.vue` — hide the Expense tab/shortcuts and
   attendance/expense buttons.
@@ -260,27 +268,32 @@ Key points (learned the hard way):
 Single custom app repo (`version-16` → `main`) is the source of truth,
 published to both GitHub accounts
 (`Mohit-Panaliya/ds-hrms-changes`,
-`MohitPanaliyaDigitalSweep/ds-hrms-changes`) and deployed to `hr.local`.
-Never hardcode PATs in files — pass them inline on the command line only.
-
-```bash
-# both GitHub repos
-git push https://Mohit-Panaliya:<PAT>@github.com/Mohit-Panaliya/ds-hrms-changes.git version-16:main
-git push https://MohitPanaliyaDigitalSweep:<PAT>@github.com/MohitPanaliyaDigitalSweep/ds-hrms-changes.git version-16:main
-
-# hr.local (bench /home/imran/frappe/frappe-bench, SSH as root, run bench as imran)
-git fetch <repo-url> main && git reset --hard FETCH_HEAD
-bench --site hr.local migrate
-bench build --app ds_hrms_changes   # needs node on PATH:
-                                     # export PATH=/home/imran/.nvm/versions/node/v24.23.0/bin:$PATH
-supervisorctl restart frappe-bench-web:* frappe-bench-workers:*   # as root
-bench --site hr.local clear-cache
-curl -H 'Host: hr.local' http://127.0.0.1:8000/login   # expect 200
-```
+`MohitPanaliyaDigitalSweep/ds-hrms-changes`) and deployed to two
+`hr.local` servers. Never hardcode PATs in files — pass them inline on
+the command line only. Full per-server runbooks (SSH users, bench paths,
+git remotes, restart order) live in
+[`docs/deployment.md`](docs/deployment.md); the short version per server
+is: fetch + reset to `main` as the bench owner, `bench --site hr.local migrate`,
+`bench build --app ds_hrms_changes` (Node on PATH), restart web/workers as
+root, **then** `bench --site hr.local clear-cache` (clearing before the
+restart lets a still-running old worker repopulate the hooks cache with
+the previous registry), and verify login + boot assets return 200.
 
 Verify the built island import graph has no missing imports (a missing
 chunk file surfaces in the browser as *"This page has not been built"*),
 and that all boot assets return 200.
+
+## Documentation
+
+- [`docs/roles-and-access.md`](docs/roles-and-access.md) — the four user
+  types, which roles/profiles the app creates vs. stock, permission
+  matrix, and approval rules
+- [`docs/pages-and-flows.md`](docs/pages-and-flows.md) — pages, APIs, and
+  end-to-end flows (leave, manual attendance, overtime, salary slips,
+  goals/KRA, org chart, documents, dark mode)
+- [`docs/deployment.md`](docs/deployment.md) — local stack, both-server
+  deployment runbooks, verification checklist, troubleshooting
+- [`docs/rust-anything.md`](docs/rust-anything.md) — Rust port analysis status
 
 ## Rust port status (rust-anything)
 
