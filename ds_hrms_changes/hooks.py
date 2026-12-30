@@ -38,7 +38,8 @@ after_install = ["ds_hrms_changes.setup.install_setup"]
 # ------------------
 
 # include js, css files in header of desk.html
-# app_include_css = "/assets/ds_hrms_changes/css/ds_hrms_changes.css"
+# Hide the "Last synced …" caption on this app's workspace charts.
+app_include_css = ["/assets/ds_hrms_changes/css/chart_subtitle.css"]
 # app_include_js = "/assets/ds_hrms_changes/js/ds_hrms_changes.js"
 
 # include js, css files in header of web template
