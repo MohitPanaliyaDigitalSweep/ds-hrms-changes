@@ -309,8 +309,16 @@ def get_employee_day_timeline(employee: str, date: str | None = None) -> dict:
 
 @frappe.whitelist()
 def get_employee_options() -> list[dict]:
-	"""Employees the current user may pick in the dashboard's first input."""
-	employees = frappe.get_list(
+	"""Employees the current user may pick in the dashboard's first input.
+
+	Managers default to their own account in lists (permission query
+	conditions), but descendant selection here is manual - so fetch with
+	get_all and scope to the allowed tree explicitly in code.
+	"""
+	from ds_hrms_changes.permissions import allowed_employees
+
+	allowed = allowed_employees()
+	employees = frappe.get_all(
 		"Employee",
 		filters={"status": "Active"},
 		fields=["name", "employee_name", "image", "designation", "department", "user_id", "is_employee"],
@@ -321,6 +329,7 @@ def get_employee_options() -> list[dict]:
 		emp
 		for emp in employees
 		if emp.is_employee != 0
+		and (allowed is None or emp.name in allowed)
 		and (emp.employee_name or "").strip() not in EXCLUDED_EMPLOYEE_NAMES
 		and (emp.user_id or "").strip().lower() not in EXCLUDED_USER_IDS
 	]

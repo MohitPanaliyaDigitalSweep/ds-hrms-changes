@@ -10,7 +10,7 @@ every migrate), and `ds_hrms_changes/hooks.py` (hook registration).
 | Tier | Who | Sees | Lands on |
 | --- | --- | --- | --- |
 | **Employee** | Everyone with an Employee record and no reports | Own records only | Employee Analytics (`/desk/performance/employee-analytics`); bare `/desk` redirects there |
-| **Manager** | Employee who has descendants in the `reports_to` tree | Own + every descendant's records; approves descendant requests | Employee Analytics (same as employee) |
+| **Manager** | Employee who has descendants in the `reports_to` tree | Own account by default; descendants manually via picker/doc links (doc-level tree access); approves descendant requests | Employee Analytics (same as employee) |
 | **HR** | `HR User` / `HR Manager` | All employee-domain records for everyone; no admin-level records | Normal desk |
 | **Admin** | `System Manager`, built-in `Administrator`, named admins | Everything | Normal desk |
 
@@ -77,13 +77,19 @@ permission) instead of a direct Leave Type list.
 ## Row-level rules (`permissions.py`)
 
 `allowed_employees(user)` returns `None` (unrestricted: HR/admin/device)
-or the employee's `reports_to` tree (self + all descendants). It backs
+or the employee's `reports_to` tree (self + all descendants) for
+doc-level/API checks. List query conditions (`_condition`) narrow
+managers to their **own** employee by default, so lists/cards/charts are
+never tree-aggregated; descendants are reached manually (analytics
+picker, direct doc links). It backs
 `permission_query_conditions` and `has_permission` for Employee,
 Employee Checkin, Attendance, Leave Application, Leave Allocation,
 Salary Slip, Overtime Request, Manual Attendance CheckIn Request, Goal,
 and Employee Performance Record — so the same rule holds in desk lists,
 reports, link fields, and the PWA APIs. Plain employees therefore only
-ever see their own rows; managers see their tree; HR sees everyone.
+ever see their own rows; managers default to their own rows in lists and
+reach descendants manually (picker/doc links, doc-level tree checks);
+HR sees everyone.
 
 Extra guards:
 

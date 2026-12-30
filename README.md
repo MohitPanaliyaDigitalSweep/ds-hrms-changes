@@ -139,7 +139,9 @@ excludes that person everywhere.
 
 1. **Employee** — own records only (minimal).
 2. **Manager** (role `Employee Manager`, synced automatically to anyone
-   with reports) — the full employee allowlist, extended to every
+   with reports) — the full employee allowlist, filtered to their own
+   account by default (lists/cards/charts are never tree-aggregated),
+   extended to every
    descendant in the `reports_to` tree (`team_employees()`): view/check
    descendants' records, approve/reject their leave
    applications, manual-attendance requests and overtime decisions, and
