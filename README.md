@@ -184,7 +184,7 @@ Employee corrections go through Manual Attendance requests. Mandatory
 employee documents are likewise **off for now**: HR Settings >
 "Enforce Mandatory Employee Documents" (default off) gates the check in
 `overrides.employee_hooks` — flip it on to enforce again. Employees land
-directly on Employee Analytics (bare `/desk` redirects there for employees/managers, and `/` redirects there for employees, managers, and HR) and only
+directly on Employee Analytics (bare `/desk` redirects there for employees/managers, `/` redirects there for employees, managers, and HR, and login lands there for every tier including admins) and only
 see the HR self-service shells. Overtime is tracked in minutes with mandatory
 Reason/HR Remarks and a duplicate check at submit
 (`doctype/overtime_request/`); manual attendance requests enforce quota,

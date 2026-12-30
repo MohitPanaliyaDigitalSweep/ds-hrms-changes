@@ -142,7 +142,25 @@ def leave_query(user=None):
 
 
 def salary_slip_query(user=None):
-	return _condition("Salary Slip", "employee", user)
+	"""Salary is own-only even for managers: descendants' slips are never
+	listed for a manager (HR/admin remain unrestricted)."""
+	user = user or frappe.session.user
+	if is_unrestricted(user):
+		return ""
+	own = employee_for_user(user)
+	if not own:
+		return "1=0"
+	return f"`tabSalary Slip`.`employee` = {frappe.db.escape(own)}"
+
+
+def salary_slip_has_permission(doc, user=None, permission_type=None, ptype=None):
+	"""Doc-level twin of salary_slip_query (covers print/download too)."""
+	if not doc.get("employee"):
+		return True
+	user = user or frappe.session.user
+	if is_unrestricted(user):
+		return True
+	return doc.employee == employee_for_user(user)
 
 
 def overtime_query(user=None):

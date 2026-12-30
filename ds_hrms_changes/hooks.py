@@ -316,7 +316,7 @@ has_permission = {
 	"Employee Checkin": "ds_hrms_changes.permissions._employee_doc_has_permission",
 	"Attendance": "ds_hrms_changes.permissions._employee_doc_has_permission",
 	"Leave Application": "ds_hrms_changes.permissions._employee_doc_has_permission",
-	"Salary Slip": "ds_hrms_changes.permissions._employee_doc_has_permission",
+	"Salary Slip": "ds_hrms_changes.permissions.salary_slip_has_permission",
 	"Overtime Request": "ds_hrms_changes.permissions._employee_doc_has_permission",
 	"Manual Attendance CheckIn Request": "ds_hrms_changes.permissions._employee_doc_has_permission",
 	"Leave Allocation": "ds_hrms_changes.permissions._employee_doc_has_permission",
@@ -329,6 +329,9 @@ role_home_page = {
 	"Employee": "/desk/performance/employee-analytics",
 	"Employee Self Service": "/desk/performance/employee-analytics",
 	"Employee Manager": "/desk/performance/employee-analytics",
+	"HR User": "/desk/performance/employee-analytics",
+	"HR Manager": "/desk/performance/employee-analytics",
+	"System Manager": "/desk/performance/employee-analytics",
 }
 
 # Employees/managers landing on bare /desk go straight to Employee Analytics.
@@ -336,6 +339,7 @@ before_request = ["ds_hrms_changes.setup.redirect_employee_desk_home"]
 
 # Employees/managers only ever see the HRMS app on the apps screen/dock.
 extend_bootinfo = ["ds_hrms_changes.setup._restrict_apps_screen"]
+
 
 # Short method names used by the ESP32 firmware (v4.1).
 override_whitelisted_methods = {

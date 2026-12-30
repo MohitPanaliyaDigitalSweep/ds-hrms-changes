@@ -231,7 +231,8 @@ def ensure_employee_document_types():
 # are read-only (no create/write from web or app - punches come from the
 # biometric device, corrections go through Manual Attendance requests).
 # Salary Slip is read + print so employees can download their own slips;
-# row access is still limited to their own records by permissions.py.
+# row access is own-only for every non-HR tier (managers included) per
+# permissions.py salary_slip_query / salary_slip_has_permission.
 EMPLOYEE_DOC_PERMS = {
 	"Employee": {"read": 1},
 	"Employee Checkin": {"read": 1},
@@ -857,18 +858,42 @@ def home_landing_path(user=None):
 	if frappe.get_cached_value("User", user, "user_type") != "System User":
 		return None
 	roles = set(frappe.get_roles(user))
-	if "System Manager" in roles:
+	if roles & {"Employee", "Employee Self Service", "Employee Manager", "HR User", "HR Manager", "System Manager"}:
+		return DRONE_HOME
+	return None
+
+
+def login_landing_path(user=None):
+	"""Login homepage for every system-user tier (incl. System Manager)."""
+	user = user or frappe.session.user
+	if not user or user == "Guest":
 		return None
-	if roles & {"Employee", "Employee Self Service", "Employee Manager", "HR User", "HR Manager"}:
+	if frappe.get_cached_value("User", user, "user_type") != "System User":
+		return None
+	roles = set(frappe.get_roles(user))
+	if roles & {"Employee", "Employee Self Service", "Employee Manager", "HR User", "HR Manager", "System Manager"}:
 		return DRONE_HOME
 	return None
 
 
 def redirect_employee_desk_home():
-	"""Employees landing on bare /desk (and staff landing on `/`) go
-	straight to Employee Analytics instead of the generic desk home."""
+	"""Homepages for every tier, enforced in before_request (which runs
+	after LoginManager has populated the login response):
+
+	- POST /api/method/login: landing page is Employee Analytics for
+	  employee/manager/HR/System Manager system users (pure System
+	  Manager users would otherwise land on app/hr via their default
+	  workspace, which set_user_info resolves after on_login hooks).
+	- `/`: same landing for employee/manager/HR system users.
+	- bare /desk: employees/managers only (HR/admins keep the desk).
+	"""
 	request = getattr(frappe, "request", None)
 	path = getattr(request, "path", "") if request else ""
+	if path == "/api/method/login":
+		response = getattr(frappe.local, "response", None)
+		if response and response.get("message") == "Logged In" and login_landing_path():
+			response["home_page"] = "desk/performance/employee-analytics"
+		return
 	if path == "/":
 		target = home_landing_path()
 	elif path in ("/desk", "/desk/", "/desk/home"):
@@ -923,7 +948,7 @@ EMPLOYEE_NUMBER_CARDS = [
 	{"label": "Salary Slips", "document_type": "Salary Slip", "function": "Count",
 	 "filters_json": '[["Salary Slip", "docstatus", "=", 1]]',
 	 "module": "Payroll", "color": "#7c3aed"},
-	{"label": "Total Net Salary", "document_type": "Salary Slip", "function": "Sum",
+	{"label": "Total Net Salary", "document_type": "Salary Slip", "function": "Sum", "currency": "INR",
 	 "aggregate_function_based_on": "net_pay",
 	 "filters_json": '[["Salary Slip", "docstatus", "=", 1]]',
 	 "module": "Payroll", "color": "#059669"},
@@ -1018,6 +1043,9 @@ def _ensure_employee_workspace_cards():
 	data instead of blank/error widgets."""
 	if frappe.db.exists("DocType", "Number Card"):
 		for spec in EMPLOYEE_NUMBER_CARDS:
+			# Plain numbers unless the card is money: blank currency (no ₹
+			# formatting) and no "% since yesterday" percentage stats.
+			currency = spec.get("currency") or ""
 			if not frappe.db.exists("Number Card", spec["label"]):
 				frappe.get_doc(
 					{
@@ -1031,10 +1059,31 @@ def _ensure_employee_workspace_cards():
 						"module": spec["module"],
 						"is_public": 1,
 						"color": spec.get("color") or "",
+						"currency": currency,
+						"show_percentage_stats": 0,
+						"stats_time_interval": "",
 					}
 				).insert(ignore_permissions=True)
+			else:
+				doc = frappe.get_doc("Number Card", spec["label"])
+				changed = False
+				if (doc.get("currency") or "") != currency:
+					doc.currency = currency
+					changed = True
+				if cint(doc.get("show_percentage_stats")):
+					doc.show_percentage_stats = 0
+					changed = True
+				if changed:
+					doc.save(ignore_permissions=True)
 	if frappe.db.exists("DocType", "Dashboard Chart"):
 		for spec in EMPLOYEE_DASHBOARD_CHARTS:
+			if frappe.db.exists("Dashboard Chart", spec["label"]):
+				# Count/group charts are never amounts: clear any currency.
+				doc = frappe.get_doc("Dashboard Chart", spec["label"])
+				if doc.get("currency"):
+					doc.currency = ""
+					doc.save(ignore_permissions=True)
+				continue
 			if not frappe.db.exists("Dashboard Chart", spec["label"]):
 				values = {
 					"doctype": "Dashboard Chart",
@@ -1179,8 +1228,8 @@ def ensure_access_control():
 		):
 			_sync_employee_blocked_modules(user)
 
-	# One landing place for every employee: the Drone View page.
-	for role in (*EMPLOYEE_ROLES, MANAGER_ROLE):
+	# One landing place for every employee (and HR): the Drone View page.
+	for role in (*EMPLOYEE_ROLES, MANAGER_ROLE, *HR_ROLES_ALL):
 		if frappe.db.exists("Role", role):
 			frappe.db.set_value("Role", role, "home_page", DRONE_HOME)
 	# All Employees Dashboard + Employee Track Record are HR/admin tools

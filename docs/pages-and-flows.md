@@ -137,7 +137,8 @@ the decision on their own request.
 
 ### Salary slips
 
-Employees/managers read (tree-scoped) and **print/download** their own
+Everyone below HR reads/prints **only their own** slips (managers
+included — descendants' salary is never visible to them); HR/admin see all
 slips — Salary Slip DocPerm is read + print for employee tiers, rows
 scoped by `permissions.py`. No create/write at any employee tier.
 

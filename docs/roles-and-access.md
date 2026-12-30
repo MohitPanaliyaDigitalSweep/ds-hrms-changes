@@ -123,7 +123,7 @@ Extra guards:
 | Overtime: set decision + submit | — | ✅ descendants, never own | ✅ all | ✅ |
 | Enter manual punch (Employee Checkin, desk) | — | — | ✅ | ✅ |
 | Create Attendance / Attendance Request directly | — | — | — | ✅ |
-| Salary slips: view + download (print) | own | tree | all | all |
+| Salary slips: view + download (print) | own only | **own only** (never descendants') | all | all |
 | Goals / KRA | own goals, KRA list | tree goals | all | all |
 | Employee Performance Records | — | read/write tree | full | full |
 | All Employees Dashboard / Track Record | — | — | ✅ | ✅ |
