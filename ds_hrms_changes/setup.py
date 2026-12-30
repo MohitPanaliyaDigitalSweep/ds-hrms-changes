@@ -951,10 +951,49 @@ EMPLOYEE_DASHBOARD_CHARTS = [
 	{"label": "Attendance by Status", "chart_type": "Group By", "document_type": "Attendance",
 	 "group_by_type": "Count", "group_by_based_on": "status",
 	 "filters_json": '[["Attendance", "docstatus", "=", 1]]', "module": "Shift and Attendance"},
+	{"label": "Leave Applications by Month", "chart_type": "Count", "document_type": "Leave Application",
+	 "based_on": "from_date", "time_interval": "Monthly", "timespan": "Last Year",
+	 "filters_json": '[["Leave Application", "docstatus", "=", 1]]', "module": "Leaves"},
 	{"label": "Attendance by Month", "chart_type": "Count", "document_type": "Attendance",
 	 "based_on": "attendance_date", "time_interval": "Monthly", "timespan": "Last Year",
 	 "filters_json": '[["Attendance", "docstatus", "=", 1]]', "module": "Shift and Attendance"},
 ]
+
+# Workspace content layouts (what the dock-item home pages actually
+# render): employee cards/charts first, working stock widgets kept,
+# onboarding blocks dropped. (type, doc name, column width)
+EMPLOYEE_WORKSPACE_CONTENT = {
+	"Leaves": [
+		("number_card", "Open Leave Applications", 4),
+		("number_card", "Approved Leave Days", 4),
+		("number_card", "Number of Employees on Leave (Today)", 4),
+		("number_card", "Holidays in this month", 4),
+		("chart", "Leave Applications by Type", 12),
+		("chart", "Leave Applications by Month", 12),
+	],
+	"Payroll": [
+		("number_card", "Salary Slips", 4),
+		("number_card", "Total Net Salary", 4),
+		("number_card", "Total Outgoing Salary(Last month)", 4),
+		("chart", "Outgoing Salary", 6),
+		("chart", "Salary Slips by Month", 6),
+	],
+	"Performance": [
+		("number_card", "Open Overtime Requests", 4),
+		("number_card", "Justified Overtime Minutes", 4),
+		("number_card", "Goals In Progress", 4),
+		("chart", "Goals by Status", 12),
+	],
+	"Shift & Attendance": [
+		("number_card", "Pending Manual Requests", 4),
+		("number_card", "Check-ins This Month", 4),
+		("number_card", "Total Present (This Month)", 4),
+		("number_card", "Total Absent (This Month)", 4),
+		("number_card", "Late Entry (This Month)", 4),
+		("chart", "Attendance by Status", 6),
+		("chart", "Attendance by Month", 6),
+	],
+}
 
 # Stock Report-type charts that error for employees (no report permission):
 # removed from the workspaces; Document-type replacements above cover them.
@@ -966,7 +1005,7 @@ EMPLOYEE_WORKSPACE_REMOVE_CHARTS = {
 # Workspace -> (number card labels, chart labels), attached first so the
 # employee-relevant widgets lead each dock item's home page.
 EMPLOYEE_WORKSPACE_WIDGETS = {
-	"Leaves": (["Open Leave Applications", "Approved Leave Days"], []),
+	"Leaves": (["Open Leave Applications", "Approved Leave Days"], ["Leave Applications by Month"]),
 	"Payroll": (["Salary Slips", "Total Net Salary"], ["Salary Slips by Month"]),
 	"Performance": (["Open Overtime Requests", "Justified Overtime Minutes"], ["Goals by Status"]),
 	"Shift & Attendance": (["Pending Manual Requests", "Check-ins This Month"], ["Attendance by Status", "Attendance by Month"]),
@@ -1041,6 +1080,36 @@ def _ensure_employee_workspace_cards():
 			for row in rows:
 				workspace.append(fieldname, row)
 			changed = True
+		desired_content = EMPLOYEE_WORKSPACE_CONTENT.get(workspace_name)
+		if desired_content and workspace.meta.has_field("content"):
+			import json
+			import secrets
+
+			try:
+				existing_blocks = json.loads(workspace.content or "[]")
+			except Exception:
+				existing_blocks = []
+			if not isinstance(existing_blocks, list):
+				existing_blocks = []
+			name_field = {"chart": "chart_name", "number_card": "number_card_name"}
+			by_key = {}
+			for blk in existing_blocks:
+				if isinstance(blk, dict) and blk.get("type") in name_field:
+					data = blk.get("data") or {}
+					by_key[(blk["type"], data.get(name_field[blk["type"]]))] = blk
+			final_blocks = []
+			for btype, bname, col in desired_content:
+				key = (btype, bname)
+				if key in by_key:
+					blk = dict(by_key[key])
+					blk["data"] = dict(blk.get("data") or {})
+					blk["data"]["col"] = col
+				else:
+					blk = {"id": secrets.token_hex(5), "type": btype, "data": {name_field[btype]: bname, "col": col}}
+				final_blocks.append(blk)
+			if final_blocks != existing_blocks:
+				workspace.content = json.dumps(final_blocks)
+				changed = True
 		if changed:
 			workspace.save(ignore_permissions=True)
 
