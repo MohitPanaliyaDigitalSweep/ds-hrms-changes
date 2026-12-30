@@ -970,15 +970,9 @@ EMPLOYEE_NUMBER_CARDS = [
 EMPLOYEE_DASHBOARD_CHARTS = [
 	{"label": "Goals by Status", "chart_type": "Group By", "document_type": "Goal",
 	 "group_by_type": "Count", "group_by_based_on": "status", "module": "Performance"},
-	{"label": "Attendance by Status", "chart_type": "Group By", "document_type": "Attendance",
-	 "group_by_type": "Count", "group_by_based_on": "status",
-	 "filters_json": '[["Attendance", "docstatus", "=", 1]]', "module": "Shift and Attendance"},
 	{"label": "Leave Applications by Month", "chart_type": "Count", "document_type": "Leave Application",
 	 "based_on": "from_date", "time_interval": "Monthly", "timespan": "Last Year",
 	 "filters_json": '[["Leave Application", "docstatus", "=", 1]]', "module": "Leaves"},
-	{"label": "Attendance by Month", "chart_type": "Count", "document_type": "Attendance",
-	 "based_on": "attendance_date", "time_interval": "Monthly", "timespan": "Last Year",
-	 "filters_json": '[["Attendance", "docstatus", "=", 1]]', "module": "Shift and Attendance"},
 ]
 
 # Workspace content layouts (what the dock-item home pages actually
@@ -1011,22 +1005,20 @@ EMPLOYEE_WORKSPACE_CONTENT = {
 		("number_card", "Total Present (This Month)", 4),
 		("number_card", "Total Absent (This Month)", 4),
 		("number_card", "Late Entry (This Month)", 4),
-		("chart", "Attendance by Status", 6),
-		("chart", "Attendance by Month", 6),
 	],
 }
 
 # Stock Report-type charts that error for employees (no report permission):
 # removed from the workspaces; Document-type replacements above cover them.
 EMPLOYEE_WORKSPACE_REMOVE_CHARTS = {
-	"Shift & Attendance": ["Attendance Count"],
+	"Shift & Attendance": ["Attendance Count", "Attendance by Status", "Attendance by Month"],
 	"Performance": ["Appraisal Overview"],
 	"Payroll": ["Salary Slips by Month"],
 }
 
 # Charts retired from employee workspaces: delete the docs so they do
 # not linger in search/lists.
-EMPLOYEE_DASHBOARD_CHARTS_REMOVE = ["Salary Slips by Month"]
+EMPLOYEE_DASHBOARD_CHARTS_REMOVE = ["Salary Slips by Month", "Attendance by Status", "Attendance by Month"]
 
 # Workspace -> (number card labels, chart labels), attached first so the
 # employee-relevant widgets lead each dock item's home page.
@@ -1034,7 +1026,7 @@ EMPLOYEE_WORKSPACE_WIDGETS = {
 	"Leaves": (["Open Leave Applications", "Approved Leave Days"], ["Leave Applications by Month"]),
 	"Payroll": (["Salary Slips", "Total Net Salary"], []),
 	"Performance": (["Open Overtime Requests", "Justified Overtime Minutes"], ["Goals by Status"]),
-	"Shift & Attendance": (["Pending Manual Requests", "Check-ins This Month"], ["Attendance by Status", "Attendance by Month"]),
+	"Shift & Attendance": (["Pending Manual Requests", "Check-ins This Month"], []),
 }
 
 
@@ -1081,9 +1073,13 @@ def _ensure_employee_workspace_cards():
 			if frappe.db.exists("Dashboard Chart", chart_name):
 				try:
 					frappe.db.delete("Dashboard Chart Link", {"chart": chart_name})
+					frappe.db.delete("Workspace Chart", {"chart_name": chart_name})
 					frappe.delete_doc("Dashboard Chart", chart_name, ignore_permissions=True)
 				except Exception:
-					pass
+					try:
+						frappe.db.delete("Dashboard Chart", {"name": chart_name})
+					except Exception:
+						pass
 		for spec in EMPLOYEE_DASHBOARD_CHARTS:
 			if frappe.db.exists("Dashboard Chart", spec["label"]):
 				# Count/group charts are never amounts: clear any currency

@@ -20,8 +20,6 @@ import json
 import frappe
 
 OUR_CHARTS = {
-	"Attendance by Month",
-	"Attendance by Status",
 	"Goals by Status",
 	"Leave Applications by Month",
 }

@@ -3,12 +3,9 @@
    cover already-cached chart docs/blocks in the browser. Stock charts
    keep their caption. The Salary Slips by Month block is retired, so
    any cached copy renders nothing at all. */
-.widget[data-widget-name="Attendance by Month"] .widget-subtitle,
-.widget[data-widget-name="Attendance by Status"] .widget-subtitle,
 .widget[data-widget-name="Goals by Status"] .widget-subtitle,
 .widget[data-widget-name="Leave Applications by Month"] .widget-subtitle,
-[chart_name="Attendance by Month"] .widget-subtitle,
-[chart_name="Attendance by Status"] .widget-subtitle,
+
 [chart_name="Goals by Status"] .widget-subtitle,
 [chart_name="Leave Applications by Month"] .widget-subtitle {
 	display: none !important;
