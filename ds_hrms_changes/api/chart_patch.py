@@ -23,6 +23,7 @@ OUR_CHARTS = {
 }
 
 
+@frappe.whitelist()
 def get_chart(*args, **kwargs):
 	from frappe.desk.doctype.dashboard_chart.dashboard_chart import get as _get_chart
 
