@@ -97,7 +97,12 @@ read-only Employee Checkin/Attendance; HR may enter **manual punches**
 (Employee Checkin create/write in desk) but cannot create Attendance or
 Attendance Request records directly (`setup._restrict_web_checkin_out`).
 Attendance is marked system-side from punches (shift processing), exactly
-as for device punches. On sites with HR Settings geolocation tracking on,
+as for device punches. Working hours are the **sum of valid IN→OUT
+sessions only** (Shift Types are pinned in setup to Strictly-by-Log-Type
++ Every Valid Pair): unpaired punches from a forgotten check-in/out
+contribute zero, breaks between sessions are not counted, and the
+per-shift absent/half-day thresholds decide the status. Already-submitted
+Attendance is never recalculated by this change. On sites with HR Settings geolocation tracking on,
 punches must carry latitude/longitude (devices send sentinel
 `0.000001` coords; desk manual entries need real coords). The HRMS
 mobile/PWA check-in panel is display-only and its setting

@@ -1163,6 +1163,32 @@ def _ensure_employee_workspace_cards():
 			workspace.save(ignore_permissions=True)
 
 
+def _ensure_strict_session_working_hours():
+	"""Working hours = sum of valid IN->OUT sessions only, on every shift.
+
+	All Shift Types are pinned to Strictly-by-Log-Type pairing with Every
+	Valid Pair calculation: unpaired punches (forgotten check-in/out)
+	contribute zero time, breaks between sessions are not counted, and
+	the existing per-shift absent/half-day thresholds decide the status.
+	Already-submitted Attendance is never recalculated by this.
+	"""
+	if not frappe.db.exists("DocType", "Shift Type"):
+		return
+	meta = frappe.get_meta("Shift Type")
+	updates = {}
+	if meta.has_field("determine_check_in_and_check_out"):
+		updates["determine_check_in_and_check_out"] = "Strictly based on Log Type in Employee Checkin"
+	if meta.has_field("working_hours_calculation_based_on"):
+		updates["working_hours_calculation_based_on"] = "Every Valid Check-in and Check-out"
+	if not updates:
+		return
+	for name in frappe.get_all("Shift Type", pluck="name", limit_page_length=0):
+		current = frappe.db.get_value("Shift Type", name, list(updates), as_dict=True) or {}
+		diff = {k: v for k, v in updates.items() if current.get(k) != v}
+		if diff:
+			frappe.db.set_value("Shift Type", name, diff)
+
+
 def _restrict_reports_for_employees():
 	"""Employees get no stock reports: drop their roles from every Report.
 
@@ -1214,6 +1240,7 @@ def ensure_access_control():
 	_mirror_hr_stock_perms()
 	_restrict_hr_admin_access()
 	_restrict_web_checkin_out()
+	_ensure_strict_session_working_hours()
 	_restrict_reports_for_employees()
 	for role in HR_ROLES_ALL:
 		for user in frappe.get_all(
