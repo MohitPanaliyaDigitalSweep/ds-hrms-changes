@@ -117,13 +117,6 @@ def _condition(doctype: str, field: str, user=None) -> str:
 	allowed = allowed_employees(user)
 	if allowed is None:
 		return ""
-	if is_manager(user):
-		# Managers default to their OWN account everywhere lists/cards are
-		# computed; descendants are reached manually (analytics picker,
-		# notification/doc links), where doc-level checks still allow the
-		# full tree. Never a tree-wide aggregate by default.
-		own = employee_for_user(user)
-		allowed = {own} if own else set()
 	if not allowed:
 		return "1=0"
 	names = ", ".join(frappe.db.escape(name) for name in sorted(allowed))

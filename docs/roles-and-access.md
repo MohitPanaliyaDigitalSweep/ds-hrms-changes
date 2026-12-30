@@ -78,18 +78,19 @@ permission) instead of a direct Leave Type list.
 
 `allowed_employees(user)` returns `None` (unrestricted: HR/admin/device)
 or the employee's `reports_to` tree (self + all descendants) for
-doc-level/API checks. List query conditions (`_condition`) narrow
-managers to their **own** employee by default, so lists/cards/charts are
-never tree-aggregated; descendants are reached manually (analytics
+doc-level/API checks. List query conditions (`_condition`) use that tree
+for managers, so lists/doc access include descendants; **cards and
+charts however default to the manager's own account** (the chart/card
+wrappers in `api/chart_patch.py` inject an own-employee filter for
+manager sessions), and descendants are reached manually (analytics
 picker, direct doc links). It backs
 `permission_query_conditions` and `has_permission` for Employee,
 Employee Checkin, Attendance, Leave Application, Leave Allocation,
 Salary Slip, Overtime Request, Manual Attendance CheckIn Request, Goal,
 and Employee Performance Record — so the same rule holds in desk lists,
 reports, link fields, and the PWA APIs. Plain employees therefore only
-ever see their own rows; managers default to their own rows in lists and
-reach descendants manually (picker/doc links, doc-level tree checks);
-HR sees everyone.
+ever see their own rows; managers see their tree in lists/doc access
+but own-account-only in card/chart aggregates; HR sees everyone.
 
 Extra guards:
 
