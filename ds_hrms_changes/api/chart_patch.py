@@ -17,7 +17,6 @@ import frappe
 OUR_CHARTS = {
 	"Attendance by Month",
 	"Attendance by Status",
-	"Salary Slips by Month",
 	"Goals by Status",
 	"Leave Applications by Month",
 }

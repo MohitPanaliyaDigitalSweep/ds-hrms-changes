@@ -968,9 +968,6 @@ EMPLOYEE_NUMBER_CARDS = [
 ]
 
 EMPLOYEE_DASHBOARD_CHARTS = [
-	{"label": "Salary Slips by Month", "chart_type": "Count", "document_type": "Salary Slip",
-	 "based_on": "posting_date", "time_interval": "Monthly", "timespan": "Last Year",
-	 "filters_json": '[["Salary Slip", "docstatus", "=", 1]]', "module": "Payroll"},
 	{"label": "Goals by Status", "chart_type": "Group By", "document_type": "Goal",
 	 "group_by_type": "Count", "group_by_based_on": "status", "module": "Performance"},
 	{"label": "Attendance by Status", "chart_type": "Group By", "document_type": "Attendance",
@@ -1000,8 +997,7 @@ EMPLOYEE_WORKSPACE_CONTENT = {
 		("number_card", "Salary Slips", 4),
 		("number_card", "Total Net Salary", 4),
 		("number_card", "Total Outgoing Salary(Last month)", 4),
-		("chart", "Outgoing Salary", 6),
-		("chart", "Salary Slips by Month", 6),
+		("chart", "Outgoing Salary", 12),
 	],
 	"Performance": [
 		("number_card", "Open Overtime Requests", 4),
@@ -1025,13 +1021,18 @@ EMPLOYEE_WORKSPACE_CONTENT = {
 EMPLOYEE_WORKSPACE_REMOVE_CHARTS = {
 	"Shift & Attendance": ["Attendance Count"],
 	"Performance": ["Appraisal Overview"],
+	"Payroll": ["Salary Slips by Month"],
 }
+
+# Charts retired from employee workspaces: delete the docs so they do
+# not linger in search/lists.
+EMPLOYEE_DASHBOARD_CHARTS_REMOVE = ["Salary Slips by Month"]
 
 # Workspace -> (number card labels, chart labels), attached first so the
 # employee-relevant widgets lead each dock item's home page.
 EMPLOYEE_WORKSPACE_WIDGETS = {
 	"Leaves": (["Open Leave Applications", "Approved Leave Days"], ["Leave Applications by Month"]),
-	"Payroll": (["Salary Slips", "Total Net Salary"], ["Salary Slips by Month"]),
+	"Payroll": (["Salary Slips", "Total Net Salary"], []),
 	"Performance": (["Open Overtime Requests", "Justified Overtime Minutes"], ["Goals by Status"]),
 	"Shift & Attendance": (["Pending Manual Requests", "Check-ins This Month"], ["Attendance by Status", "Attendance by Month"]),
 }
@@ -1076,6 +1077,13 @@ def _ensure_employee_workspace_cards():
 				if changed:
 					doc.save(ignore_permissions=True)
 	if frappe.db.exists("DocType", "Dashboard Chart"):
+		for chart_name in EMPLOYEE_DASHBOARD_CHARTS_REMOVE:
+			if frappe.db.exists("Dashboard Chart", chart_name):
+				try:
+					frappe.db.delete("Dashboard Chart Link", {"chart": chart_name})
+					frappe.delete_doc("Dashboard Chart", chart_name, ignore_permissions=True)
+				except Exception:
+					pass
 		for spec in EMPLOYEE_DASHBOARD_CHARTS:
 			if frappe.db.exists("Dashboard Chart", spec["label"]):
 				# Count/group charts are never amounts: clear any currency
