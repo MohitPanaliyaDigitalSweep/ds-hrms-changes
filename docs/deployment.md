@@ -114,6 +114,38 @@ HRMS’s frontend sources (build bundles before the copy hook runs).
   dashboards, salary slips, goals/KRA, documents gate, org chart, and
   biometric ingestion — exits non-zero on any failure
 
+## Before deleting a bench (preflight audit)
+
+Everything this app owns should be recreatable from
+`ds_hrms_changes` code + a site DB restore. Before wiping a bench,
+confirm nothing lives only outside the repo:
+
+- **Git status per app** — stock apps must be clean except generated
+  copies: `hrms/frontend/**` diffs are this app's overrides (source in
+  `ds_hrms_changes/overrides/`, copied on migrate/build — verify with
+  `diff -q` per file), and `islands/yarn.lock` churn is build noise.
+  Any other modified file is a server-only edit: port it into
+  `ds_hrms_changes` first.
+- **Database customizations** — inventory Custom Fields, Property
+  Setters, Server/Client Scripts, Custom DocTypes, non-standard
+  Reports/Number Cards/Dashboard Charts/Pages/Print Formats/Web Pages,
+  Roles/Role Profiles/Module Profiles, and DocPerm/Custom DocPerm counts
+  per role. Anything not created by `setup.py` (custom fields, field
+  order, DocPerm sweeps, profiles, biometric user/role, workspace
+  widgets, sidebar links) is UI-only: either port it into setup or rely
+  on the DB backup restore to carry it.
+- **Settings values** — HR Settings that differ from code defaults
+  (e.g. geolocation tracking, overtime/manual thresholds) are pinned in
+  setup where behaviour depends on them; check the rest by eye.
+- **Bench/site config** — `common_site_config.json` keys
+  (`server_script_enabled: 1` is required), site `installed_apps`
+  (decide the app set explicitly; e.g. `email_delivery_service` may be
+  present in `apps.txt` without being installed on the site), and a
+  fresh backup in `sites/<site>/private/backups` from today.
+- **Secrets/config files** — DB credentials, encryption key, and any
+  site secrets live in `site_config.json` and only survive via the
+  backup restore; never copy them into the repo.
+
 ## Troubleshooting
 
 - **Site stuck in read-only/maintenance after a failed migrate:**

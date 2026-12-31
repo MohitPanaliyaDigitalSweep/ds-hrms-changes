@@ -1198,6 +1198,11 @@ def _ensure_strict_session_working_hours():
 		diff = {k: v for k, v in updates.items() if current.get(k) != v}
 		if diff:
 			frappe.db.set_value("Shift Type", name, diff)
+	# Production sites run with geolocation tracking on (device punches
+	# always carry coords); pin it so reinstalls keep the validation.
+	if frappe.get_meta("HR Settings").has_field("allow_geolocation_tracking"):
+		if not cint(frappe.db.get_single_value("HR Settings", "allow_geolocation_tracking")):
+			frappe.db.set_single_value("HR Settings", "allow_geolocation_tracking", 1)
 
 
 def _restrict_reports_for_employees():
@@ -1343,8 +1348,92 @@ def ensure_access_control():
 		_sync_manager_role_for(employee)
 
 
+def _ensure_employee_field_order():
+	"""Pin Employee form layout: our custom fields at their designed
+	positions in the field_order Property Setter (ERPNext's setter, created
+	at install, predates our fields and drops them to the end). Regenerated
+	idempotently from the current order minus our fields, reinserted after
+	their anchors - matches the layout tuned on the production site."""
+	if not frappe.db.exists("DocType", "Employee"):
+		return
+	blocks = [
+		("employee_name", ["is_employee"]),
+		(
+			"status",
+			[
+				"overtime_performance_section",
+				"overtime_justified_minutes",
+				"overtime_partially_justified_minutes",
+				"overtime_not_justified_minutes",
+				"overtime_requests_count",
+				"overtime_performance_score",
+			],
+		),
+		(
+			"health_details",
+			[
+				"ds_family_background_section",
+				"father_name",
+				"mother_name",
+				"ds_family_column_break",
+				"father_occupation",
+				"mother_occupation",
+				"ds_family_column_break_2",
+				"spouse_name",
+				"number_of_children",
+				"ds_family_column_break_3",
+				"spouse_date_of_birth",
+				"marriage_anniversary_date",
+			],
+		),
+	]
+	import json
+
+	meta = frappe.get_meta("Employee")
+	meta_fields = [f.fieldname for f in meta.fields]
+	ours = {f for _, fields in blocks for f in fields}
+	setter = frappe.db.get_value(
+		"Property Setter",
+		{"doc_type": "Employee", "property": "field_order"},
+		["name", "value"],
+		as_dict=True,
+	)
+	order = []
+	if setter and setter.value:
+		try:
+			order = [f for f in json.loads(setter.value) if f in meta_fields]
+		except Exception:
+			order = []
+	if not order:
+		order = list(meta_fields)
+	order = [f for f in order if f not in ours]
+	for f in meta_fields:
+		if f not in order and f not in ours:
+			order.append(f)
+	for anchor, fields in blocks:
+		fields = [f for f in fields if f in meta_fields]
+		idx = order.index(anchor) + 1 if anchor in order else len(order)
+		order[idx:idx] = fields
+	new_value = json.dumps(order)
+	if setter:
+		if setter.value != new_value:
+			frappe.db.set_value("Property Setter", setter.name, "value", new_value)
+	else:
+		frappe.get_doc(
+			{
+				"doctype": "Property Setter",
+				"doctype_or_field": "DocType",
+				"doc_type": "Employee",
+				"property": "field_order",
+				"property_type": "Data",
+				"value": new_value,
+			}
+		).insert(ignore_permissions=True)
+
+
 def create_ds_custom_fields():
 	create_custom_fields(get_custom_fields(), ignore_validate=True)
+	_ensure_employee_field_order()
 	remove_old_overtime_hour_fields()
 	rebuild_overtime_performance()
 
